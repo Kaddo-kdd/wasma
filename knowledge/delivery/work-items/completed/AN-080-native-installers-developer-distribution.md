@@ -1,8 +1,10 @@
 ---
 id: AN-080
 type: feature
-status: in-progress
+status: completed
 created_at: '2026-12-18'
+ready_at: '2026-12-18'
+completed_at: '2026-12-18'
 title: Native Installers & Developer Distribution Experience
 knowledge_level: K4
 suggested_knowledge_level: K4
@@ -37,7 +39,6 @@ project_state: ai-assisted
 generated_by: human-import
 refined_by: work-item-agent
 template_version: 1
-ready_at: '2026-12-18'
 ---
 
 # AN-080 — Native Installers & Developer Distribution Experience
@@ -481,4 +482,18 @@ AN-080 debe completarse y validarse antes de incluir sus instaladores en la rele
 
 ## Learning
 
-_Pendiente — se completa al cerrar AN-080._
+### Decisiones confirmadas y resultados
+- **Identidad unificada en Windows (WiX v4 MSI + Burn `.exe`):** usar un único `UpgradeCode` con `InstallScope="perUser"` (`%LocalAppData%\Programs\Wasma\bin`) y envolver `Wasma-v0.1.0-x64.msi` dentro de `WasmaSetup-v0.1.0-x64.exe` eliminó cualquier conflicto de identidad, ARP o actualización entre ambos instaladores.
+- **Segregación de inventarios en `.github/workflows/release.yml`:** mantener intactos los jobs originales (`pre-flight → build → validate → smoke-test`, `sign-official` y `publish` bloqueados bajo `if: false`) y consumir `release-bundle` desde `package-installers → validate-installers → installer-smoke-test` garantizó cero recompilaciones divergentes y cero debilitamiento de los gates de `AN-069` / `AN-070` / `AN-076`.
+- **Experiencia web pre-`AN-076`:** `/download/` quedó integrada en el layout global (`Site.astro`), en el hero de la landing (`index.astro`) y en el sidebar de Starlight (`astro.config.mjs`), mostrando el estado honesto previo a publicación oficial sin enlaces rotos ni falsos releases.
+
+### Hallazgos operativos y correcciones aplicadas
+- **Archivos `.wixpdb` en inventario estricto:** WiX v4 emite archivos de depuración `.wixpdb` junto a `.msi` y `.exe` por defecto, lo cual disparó correctamente la validación de inventario estricto en el primer run (`50390315003`). Agregar `-pdbtype none` en `packaging/windows/build-windows-installers.ps1` (commit `72b2028`) resolvió el problema y confirmó el valor del validador fail-closed (`scripts/validate_installers.py`).
+- **Cola de runners `macos-latest` ARM64:** los runners hospedados de macOS pueden agotar el timeout de adquisición bajo carga; reejecutar los jobs fallidos (`gh run rerun --failed`) validó `.pkg` sin cambios de código.
+
+### Evidencia de cierre
+- Commits integrados en `main`: `6a81409` (implementación principal), `72b2028` (fix `-pdbtype none`), `eafbee5` (navegación global y CTA en landing).
+- CI (`50390284279`): 7/7 jobs en verde (`cargo test`, `release_packaging_test`, `test_validate_installers.py`).
+- Website (`50390284227`): 2/2 jobs en verde + verificación visual en navegador de `/download/` y `/docs/installation/`.
+- Release Multi-Platform `mode: validation` (`50394388492`): 15/15 jobs activos en verde (`installer-bundle` + `release-bundle` generados y validados con smoke tests reales de instalación, actualización, desinstalación y rechazo de paquetes corruptos en Linux, macOS y Windows; `sign-official` y `publish` en `skipped`).
+- Limitaciones documentadas para `AN-076`: firma Authenticode (Windows), Apple Developer ID + notarización (macOS), reserva real del identificador `Kaddo.Wasma` en WinGet y creación/publicación del tap `Kaddo-kdd/homebrew-tap`.

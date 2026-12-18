@@ -1,0 +1,28 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+  <Bundle
+    Name="Wasma"
+    Manufacturer="Kaddo"
+    Version="$(var.ProductVersion)"
+    UpgradeCode="B3A1D7E4-6C2F-4E8A-8B5D-1C9E4F7A2B60"
+    AboutUrl="https://wasma.org"
+    HelpUrl="https://wasma.org/docs/installation/"
+    DisableModify="yes">
+
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication
+        Theme="hyperlinkLicense"
+        LicenseUrl="https://github.com/Kaddo-kdd/wasma/blob/main/LICENSE"
+        SuppressOptionsUI="yes" />
+    </BootstrapperApplication>
+
+    <Chain>
+      <MsiPackage
+        Id="WasmaMsiPackage"
+        SourceFile="$(var.MsiPath)"
+        Compressed="yes"
+        Vital="yes"
+        Visible="no" />
+    </Chain>
+  </Bundle>
+</Wix>

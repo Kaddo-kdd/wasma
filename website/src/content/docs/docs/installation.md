@@ -1,40 +1,89 @@
 ---
 title: Instalación
-description: Instala la CLI wasma mediante paquetes precompilados o compila desde fuente.
+description: Instala, verifica, actualiza y desinstala Wasma en Windows, macOS o Linux mediante instaladores nativos, paquetes portables o compilación desde fuente.
 ---
 
-## Binarios precompilados (Recomendado para usuarios)
+> **Estado previo a `AN-076`:** Wasma `v0.1.0` aún no tiene una release pública oficial publicada en GitHub Releases. Los instaladores nativos y portables documentados aquí se generan y validan de forma reproducible en CI (`AN-070` / `AN-080`); los enlaces definitivos y firmas oficiales Minisign se activarán tras el cierre formal de `AN-076`. Consulta también la [página de descargas](/download/).
 
-La forma recomendada de utilizar Wasma es descargar el binario precompilado autónomo correspondiente a tu plataforma. Los paquetes son completamente independientes y no requieren tener instalado Rust, Cargo ni dependencias de compilación externas.
+## Instalación rápida
 
-### Paquetes oficiales de distribución (v0.1.0)
+Wasma distribuye binarios autónomos que **no requieren Rust, Cargo ni un LLM en tiempo de ejecución**. Por política de seguridad, **no utilizamos scripts remotos desatendidos** (`curl | sh` ni `iwr | iex`).
 
-| Plataforma | Arquitectura | Paquete de distribución | Integridad |
+| Plataforma | Arquitectura | Instalador nativo recomendado | Alternativa portable |
 | :--- | :--- | :--- | :--- |
-| **Linux** | x86_64 GNU (`glibc 2.31+`) | `wasma-v0.1.0-x86_64-unknown-linux-gnu.tar.gz` | `SHA256SUMS` |
-| **macOS** | Apple Silicon ARM64 (`macOS 12+`) | `wasma-v0.1.0-aarch64-apple-darwin.tar.gz` | `SHA256SUMS` |
-| **Windows** | x86_64 MSVC (`Windows 10/11+`) | `wasma-v0.1.0-x86_64-pc-windows-msvc.zip` | `SHA256SUMS` |
+| **Windows** | `x86_64` | `WasmaSetup-v0.1.0-x64.exe` / `Wasma-v0.1.0-x64.msi` | `wasma-v0.1.0-x86_64-pc-windows-msvc.zip` |
+| **macOS** | `ARM64` (Apple Silicon) | `Wasma-v0.1.0-arm64.pkg` | `wasma-v0.1.0-aarch64-apple-darwin.tar.gz` |
+| **Linux** *(recomendada, ADR-007)* | `x86_64 GNU` (`glibc 2.31+`) | `wasma_0.1.0_amd64.deb` / `wasma-0.1.0-1.x86_64.rpm` | `wasma-v0.1.0-x86_64-unknown-linux-gnu.tar.gz` |
 
-Cada paquete contiene el ejecutable (`wasma` o `wasma.exe`), la licencia MIT y la documentación básica.
+---
 
-### Verificación criptográfica
+## Windows
 
-Por política estricta de seguridad en la cadena de suministro de software, **Wasma no utiliza instaladores desatendidos por red** (`curl | sh` ni scripts remotos invocados con `iex`). La instalación se realiza comprobando el hash SHA-256 localmente frente al catálogo oficial `SHA256SUMS`:
+- **Instalador gráfico (por usuario, sin administrador):** ejecuta `WasmaSetup-v0.1.0-x64.exe`. Instala `wasma.exe` en `%LocalAppData%\Programs\Wasma\bin` y agrega esa ruta al `PATH` de usuario.
+- **Paquete MSI (empresarial / instalación silenciosa):**
+  ```powershell
+  msiexec /i Wasma-v0.1.0-x64.msi /qn /norestart
+  ```
+- **WinGet (preparado, disponible tras publicación oficial `AN-076`):** `winget install Kaddo.Wasma` *(identificador provisional)*.
+- **Firma Authenticode:** los paquetes candidatos de CI no están firmados con Authenticode; verifica el hash SHA-256 con `INSTALLER_SHA256SUMS` antes de ejecutar.
+
+## macOS
+
+- **Instalador `.pkg` (Apple Silicon ARM64, macOS 12+):** abre `Wasma-v0.1.0-arm64.pkg` o instala desde terminal:
+  ```sh
+  sudo installer -pkg Wasma-v0.1.0-arm64.pkg -target /
+  ```
+  Instala el binario en `/usr/local/bin/wasma` y la documentación en `/usr/local/share/doc/wasma/`.
+- **Homebrew (preparado, disponible tras publicación oficial `AN-076`):** `brew install kaddo-kdd/tap/wasma`.
+- **Gatekeeper y notarización:** los paquetes candidatos de CI no cuentan con firma Apple Developer ID ni notarización. No desactives Gatekeeper ni retires atributos de cuarentena automáticamente.
+
+## Linux
+
+- **Debian / Ubuntu (`.deb`):**
+  ```sh
+  sudo dpkg -i wasma_0.1.0_amd64.deb
+  ```
+- **Fedora / RHEL / openSUSE (`.rpm`):**
+  ```sh
+  sudo rpm -Uvh wasma-0.1.0-1.x86_64.rpm
+  ```
+  Ambos paquetes instalan `/usr/bin/wasma` sin scripts `postinst`/`postrm` invasivos. Los repositorios APT/DNF públicos se evaluarán después de `v0.1.0`.
+
+---
+
+## Verificación de la instalación
+
+Abre una **nueva terminal** y ejecuta:
 
 ```sh
-# En Linux / macOS
-sha256sum --check --ignore-missing SHA256SUMS
-
-# En Windows PowerShell
-(Get-FileHash wasma-v0.1.0-x86_64-pc-windows-msvc.zip -Algorithm SHA256).Hash
+wasma --version
+wasma --help
 ```
 
-> [!NOTE]
-> **Disponibilidad de descargas:** Los paquetes oficiales y sus firmas Minisign se publicarán formalmente en GitHub Releases con la culminación de la iniciativa INI-009 en **AN-076**. Durante la etapa de desarrollo previa, los artefactos de validación son generados de manera reproducible por los pipelines de CI (AN-070). Para instrucciones detalladas paso a paso por sistema operativo, consulte la [Guía de instalación del repositorio](https://github.com/Kaddo-kdd/wasma/blob/main/docs/installation.md) y la [Verificación criptográfica de releases](https://github.com/Kaddo-kdd/wasma/blob/main/docs/release-verification.md).
+Luego valida el flujo completo ejecutando el [Primer componente (Quickstart)](/docs/first-component/) hasta obtener el resultado esperado (`42`).
 
-## Compilar desde fuente (Para desarrolladores)
+## Actualización y desinstalación
 
-Si vas a contribuir al desarrollo de Wasma o deseas compilar la herramienta tú mismo, necesitas Git, Rust y Cargo. El repositorio fija Rust **1.85.0** mediante `rust-toolchain.toml`.
+- **Windows:** ejecuta el nuevo `.exe`/`.msi` para actualizar in-place (mismo `UpgradeCode`). Desinstala desde *Aplicaciones instaladas* o con `msiexec /x Wasma-v0.1.0-x64.msi /qn`.
+- **macOS:** ejecuta el nuevo `.pkg` sobre la instalación existente. Para desinstalar:
+  ```sh
+  sudo rm -f /usr/local/bin/wasma
+  sudo rm -rf /usr/local/share/doc/wasma
+  sudo pkgutil --forget org.wasma.cli
+  ```
+- **Linux:** instala el paquete nuevo (`dpkg -i` / `rpm -Uvh`) para actualizar. Para desinstalar:
+  ```sh
+  sudo dpkg -r wasma     # Debian / Ubuntu
+  sudo rpm -e wasma      # Fedora / RHEL
+  ```
+
+## Instalación portable
+
+Si prefieres no usar instaladores, descarga el `.zip` (Windows) o `.tar.gz` (Linux/macOS), verifica su hash contra `SHA256SUMS`, descomprime `wasma` y añádelo manualmente a tu `PATH`.
+
+## Compilación desde fuente
+
+Requiere Git, Rust y Cargo (el repositorio fija Rust **1.85.0** en `rust-toolchain.toml`):
 
 ```sh
 git clone https://github.com/Kaddo-kdd/wasma.git
@@ -42,27 +91,25 @@ cd wasma
 cargo build --locked --release -p wasma-cli --bin wasma
 ```
 
-El binario queda en `target/release/wasma` (o `wasma.exe` en Windows). Puedes añadir ese directorio a tu `PATH` o invocarlo con la ruta absoluta.
+El binario queda en `target/release/wasma` (`wasma.exe` en Windows).
+
+## Verificación avanzada de integridad y seguridad
 
 ```sh
-./target/release/wasma --help
-./target/release/wasma --version
+# Linux / macOS
+sha256sum --check --ignore-missing INSTALLER_SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-## Plataformas iniciales
+```powershell
+# Windows PowerShell
+(Get-FileHash Wasma-v0.1.0-x64.msi -Algorithm SHA256).Hash
+```
 
-Wasma recomienda **Linux x86_64 GNU** para las primeras integraciones y despliegues controlados. Windows x86_64 y macOS ARM64 se mantienen compatibles y se validan funcionalmente en la matriz de CI ([ADR-007](https://github.com/Kaddo-kdd/wasma/blob/main/knowledge/tech/decisions/ADR-007-plataforma-operativa-inicial-wasma.md)). Esta recomendación no afirma mejor rendimiento en Linux ni certifica WASI para cualquier carga de producción; las limitaciones de rendimiento permanecen documentadas.
+Para la verificación criptográfica offline con Minisign (`SHA256SUMS.minisig` + `knowledge/tech/release-signing-key.pub`), consulta [`docs/release-verification.md`](https://github.com/Kaddo-kdd/wasma/blob/main/docs/release-verification.md).
 
-## Comprobar la instalación
+## Troubleshooting
 
-La ayuda debe listar los cinco comandos reales: `build`, `verify`, `test`, `run` y `publish`. No existe un subcomando `spec` en el parser de la CLI.
-
-Los siguientes ejemplos asumen que `wasma` está en el PATH. Si no lo está, sustituye ese comando por la ruta absoluta al binario compilado.
-
-## Alias de compatibilidad retroactiva
-
-De acuerdo con [ADR-008](https://github.com/Kaddo-kdd/wasma/blob/main/knowledge/tech/decisions/ADR-008-identidad-tecnica-migracion-wasma.md), el binario canónico es `wasma`. Quienes requieran el alias retrocompatible `agent-native` pueden compilarlo con `cargo build --release -p wasma-cli --bin agent-native --features legacy-alias`, el cual emite una advertencia de deprecación en `stderr` indicando su reemplazo por `wasma`.
-
-## Continúa
-
-[Ejecuta tu primer componente](/docs/first-component/). El tutorial se completa en 5 minutos y no requiere claves LLM ni servicios de red tras instalar la CLI.
+- **`wasma` no se reconoce tras instalar en Windows:** abre una terminal nueva para recargar el `PATH` de usuario (`%LocalAppData%\Programs\Wasma\bin`).
+- **Aviso de Gatekeeper en macOS / SmartScreen en Windows:** esperado en artefactos candidatos sin firma Apple Developer ID / Authenticode; verifica siempre el hash `SHA-256` contra el catálogo del bundle.
+- **Error de `glibc` en Linux:** Wasma requiere `glibc 2.31` o superior (Ubuntu 20.04+, Debian 11+, Fedora 34+, RHEL 9+).

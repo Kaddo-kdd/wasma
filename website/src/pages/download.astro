@@ -1,0 +1,333 @@
+---
+import Site from "../layouts/Site.astro";
+---
+
+<Site
+  title="Descargar Wasma"
+  description="Descarga Wasma para Windows, macOS o Linux mediante instaladores nativos o paquetes portables verificables."
+>
+  <div class="container">
+    <header class="page-hero">
+      <div class="eyebrow">Distribución multiplataforma · v0.1.0 (pre-release)</div>
+      <h1>
+        Instala Wasma.
+        <br />
+        <span class="gradient">Sin Rust ni LLM en runtime.</span>
+      </h1>
+      <p>
+        Selecciona tu sistema operativo para ver el instalador nativo recomendado,
+        los paquetes portables y la verificación criptográfica de integridad.
+      </p>
+    </header>
+
+    <div class="notice" role="status">
+      <strong>Disponibilidad previa a AN-076:</strong> La publicación oficial de{" "}
+      <strong>Wasma v0.1.0</strong> en GitHub Releases aún no ha sido autorizada.
+      Esta página presenta los formatos nativos preparados y validados en CI bajo{" "}
+      <code>AN-080</code>. Los enlaces de descarga definitivos, firmas Minisign y
+      canales de gestores de paquetes se activarán tras el cierre formal de{" "}
+      <code>AN-076</code>.
+    </div>
+
+    <section class="download-shell" aria-label="Selector de plataforma">
+      <div class="os-tabs" role="tablist" aria-label="Sistema operativo">
+        <button
+          type="button"
+          class="os-tab is-active"
+          role="tab"
+          aria-selected="true"
+          data-os="windows"
+        >
+          Windows <span class="arch-pill">x86_64</span>
+        </button>
+        <button
+          type="button"
+          class="os-tab"
+          role="tab"
+          aria-selected="false"
+          data-os="macos"
+        >
+          macOS <span class="arch-pill">ARM64</span>
+        </button>
+        <button
+          type="button"
+          class="os-tab"
+          role="tab"
+          aria-selected="false"
+          data-os="linux"
+        >
+          Linux <span class="arch-pill">x86_64 GNU</span>
+        </button>
+      </div>
+
+      <p class="os-detected" id="os-detected" aria-live="polite">
+        Selección manual disponible para Windows, macOS y Linux.
+      </p>
+
+      <!-- WINDOWS -->
+      <div class="os-panel is-active" data-panel="windows" role="tabpanel">
+        <div class="card-grid">
+          <article class="dl-card primary">
+            <div class="badge">Recomendado · Windows 10/11 x64</div>
+            <h2>Instalador nativo Windows</h2>
+            <p>
+              Instalación por usuario sin privilegios de administrador, configuración
+              automática de <code>PATH</code>, soporte silencioso y desinstalación nativa.
+            </p>
+            <ul class="artifact-list">
+              <li><code>WasmaSetup-v0.1.0-x64.exe</code> — Instalador gráfico (WiX Burn)</li>
+              <li><code>Wasma-v0.1.0-x64.msi</code> — Paquete MSI empresarial / WinGet</li>
+            </ul>
+            <p class="availability-tag">Disponible tras publicación oficial AN-076</p>
+            <p class="note">
+              <strong>Firma Authenticode:</strong> pendiente de certificado oficial para
+              distribución pública. Mientras tanto, verifica integridad con{" "}
+              <code>INSTALLER_SHA256SUMS</code>.
+            </p>
+          </article>
+
+          <article class="dl-card">
+            <div class="badge">Alternativas avanzadas</div>
+            <h3>Binario portable y WinGet</h3>
+            <p>
+              <strong>Portable ZIP:</strong>{" "}
+              <code>wasma-v0.1.0-x86_64-pc-windows-msvc.zip</code> (sin instalador).
+            </p>
+            <p><strong>WinGet (provisional, pendiente de publicación tras AN-076):</strong></p>
+            <pre><code>winget install Kaddo.Wasma</code></pre>
+            <p class="note">
+              Wasma no distribuye scripts remotos desatendidos (<code>iwr | iex</code>).
+            </p>
+          </article>
+        </div>
+      </div>
+
+      <!-- MACOS -->
+      <div class="os-panel" data-panel="macos" role="tabpanel">
+        <div class="card-grid">
+          <article class="dl-card primary">
+            <div class="badge">Recomendado · Apple Silicon (ARM64)</div>
+            <h2>Paquete instalador macOS</h2>
+            <p>
+              Instala <code>wasma</code> en <code>/usr/local/bin/wasma</code> y la
+              documentación en <code>/usr/local/share/doc/wasma/</code> en macOS 12+.
+            </p>
+            <ul class="artifact-list">
+              <li><code>Wasma-v0.1.0-arm64.pkg</code> — Instalador nativo macOS ARM64</li>
+            </ul>
+            <p class="availability-tag">Disponible tras publicación oficial AN-076</p>
+            <p class="note">
+              <strong>Gatekeeper y notarización:</strong> los paquetes candidatos de CI no
+              están firmados con Apple Developer ID ni notarizados. No desactives
+              Gatekeeper ni retires cuarentena automáticamente.
+            </p>
+          </article>
+
+          <article class="dl-card">
+            <div class="badge">Alternativas avanzadas</div>
+            <h3>Tarball portable y Homebrew</h3>
+            <p>
+              <strong>Portable:</strong>{" "}
+              <code>wasma-v0.1.0-aarch64-apple-darwin.tar.gz</code>.
+            </p>
+            <p><strong>Homebrew Tap (preparado, pendiente de publicación tras AN-076):</strong></p>
+            <pre><code>brew install kaddo-kdd/tap/wasma</code></pre>
+            <p class="note">
+              macOS Intel (<code>x86_64</code>) no está contemplado en v0.1.0 (ADR-007).
+            </p>
+          </article>
+        </div>
+      </div>
+
+      <!-- LINUX -->
+      <div class="os-panel" data-panel="linux" role="tabpanel">
+        <div class="card-grid">
+          <article class="dl-card primary">
+            <div class="badge">Plataforma recomendada (ADR-007) · x86_64 GNU</div>
+            <h2>Paquetes nativos Linux (.deb y .rpm)</h2>
+            <p>
+              Instala <code>/usr/bin/wasma</code> sin scripts invasivos de mantenimiento.
+              Requiere <code>glibc 2.31+</code> (Ubuntu 20.04+, Debian 11+, Fedora 34+, RHEL 9+).
+            </p>
+            <ul class="artifact-list">
+              <li><code>wasma_0.1.0_amd64.deb</code> — Debian / Ubuntu</li>
+              <li><code>wasma-0.1.0-1.x86_64.rpm</code> — Fedora / RHEL / openSUSE</li>
+            </ul>
+            <p class="availability-tag">Disponible tras publicación oficial AN-076</p>
+            <pre><code>sudo dpkg -i wasma_0.1.0_amd64.deb
+# o en sistemas RPM:
+sudo rpm -Uvh wasma-0.1.0-1.x86_64.rpm</code></pre>
+          </article>
+
+          <article class="dl-card">
+            <div class="badge">Alternativas avanzadas</div>
+            <h3>Tarball portable y compilación</h3>
+            <p>
+              <strong>Portable:</strong>{" "}
+              <code>wasma-v0.1.0-x86_64-unknown-linux-gnu.tar.gz</code>.
+            </p>
+            <p class="note">
+              Los repositorios APT/DNF públicos se evaluarán tras v0.1.0. Wasma no
+              promueve scripts remotos <code>curl | sh</code>.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="next-steps">
+      <div class="card-grid">
+        <article class="dl-card">
+          <h3>Verifica tu instalación</h3>
+          <pre><code>wasma --version
+wasma --help</code></pre>
+          <p>
+            Luego ejecuta tu primer componente WebAssembly verificable paso a paso.
+          </p>
+          <p>
+            <a href="/docs/first-component/">Ir al Quickstart →</a>
+          </p>
+        </article>
+
+        <article class="dl-card">
+          <h3>Integridad, firmas y documentación</h3>
+          <p>
+            Consulta la guía completa de instalación, actualización, desinstalación,
+            verificación SHA-256 / Minisign y compilación desde fuente.
+          </p>
+          <p>
+            <a href="/docs/installation/">Guía completa de instalación →</a>
+          </p>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>(".os-tab"));
+      const panels = Array.from(document.querySelectorAll<HTMLElement>(".os-panel"));
+      const detectedEl = document.getElementById("os-detected");
+
+      const selectOs = (os: string, source: "auto" | "manual") => {
+        tabs.forEach((tab) => {
+          const active = tab.dataset.os === os;
+          tab.classList.toggle("is-active", active);
+          tab.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        panels.forEach((panel) => {
+          panel.classList.toggle("is-active", panel.dataset.panel === os);
+        });
+        if (detectedEl && source === "auto") {
+          const names: Record<string, string> = {
+            windows: "Windows",
+            macos: "macOS",
+            linux: "Linux",
+          };
+          detectedEl.textContent = `Sistema detectado orientativamente: ${names[os] ?? os}. Puedes cambiar la selección manualmente.`;
+        }
+      };
+
+      tabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+          if (tab.dataset.os) selectOs(tab.dataset.os, "manual");
+        });
+      });
+
+      const ua = navigator.userAgent.toLowerCase();
+      if (ua.includes("mac")) {
+        selectOs("macos", "auto");
+      } else if (ua.includes("linux")) {
+        selectOs("linux", "auto");
+      } else if (ua.includes("win")) {
+        selectOs("windows", "auto");
+      }
+    })();
+  </script>
+
+  <style>
+    .download-shell {
+      margin: 2rem 0 3rem;
+    }
+    .os-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+    .os-tab {
+      appearance: none;
+      border: 1px solid var(--border, rgba(148, 163, 184, 0.3));
+      background: transparent;
+      color: inherit;
+      padding: 0.65rem 1.1rem;
+      border-radius: 0.65rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .os-tab.is-active {
+      border-color: var(--accent, #38bdf8);
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .arch-pill {
+      font-size: 0.75rem;
+      opacity: 0.8;
+      font-weight: 500;
+    }
+    .os-detected {
+      font-size: 0.9rem;
+      opacity: 0.85;
+      margin-bottom: 1.25rem;
+    }
+    .os-panel {
+      display: none;
+    }
+    .os-panel.is-active {
+      display: block;
+    }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.25rem;
+    }
+    .dl-card {
+      border: 1px solid var(--border, rgba(148, 163, 184, 0.25));
+      border-radius: 0.9rem;
+      padding: 1.5rem;
+      background: rgba(15, 23, 42, 0.03);
+    }
+    .dl-card.primary {
+      border-color: var(--accent, #38bdf8);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin-bottom: 0.6rem;
+      opacity: 0.85;
+    }
+    .artifact-list {
+      padding-left: 1.2rem;
+      margin: 0.85rem 0;
+    }
+    .availability-tag {
+      display: inline-block;
+      margin: 0.5rem 0 0.85rem;
+      padding: 0.35rem 0.7rem;
+      border-radius: 0.45rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 1px dashed var(--border, rgba(148, 163, 184, 0.5));
+    }
+    .note {
+      font-size: 0.88rem;
+      opacity: 0.85;
+    }
+    .next-steps {
+      margin: 2rem 0 4rem;
+    }
+  </style>
+</Site>

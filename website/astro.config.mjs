@@ -49,6 +49,7 @@ export default defineConfig({
           label: "Empezar",
           items: [
             { label: "Qué es Wasma", slug: "docs" },
+            { label: "Descargas", link: "/download/" },
             { label: "Instalación", slug: "docs/installation" },
             { label: "Primer componente", slug: "docs/first-component" },
           ],

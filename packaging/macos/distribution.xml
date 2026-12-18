@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Wasma __VERSION__</title>
+  <organization>org.wasma</organization>
+  <domains enable_localSystem="true" enable_anywhere="false" enable_currentUserHome="false" />
+  <options customize="never" require-scripts="false" hostArchitectures="arm64" />
+  <license file="LICENSE" mime-type="text/plain" />
+  <choices-outline>
+    <line choice="default">
+      <line choice="org.wasma.cli" />
+    </line>
+  </choices-outline>
+  <choice id="default" />
+  <choice id="org.wasma.cli" visible="false">
+    <pkg-ref id="org.wasma.cli" />
+  </choice>
+  <pkg-ref id="org.wasma.cli" version="__VERSION__" onConclusion="none">wasma-component.pkg</pkg-ref>
+</installer-gui-script>

@@ -1281,3 +1281,107 @@ exit 0
         let _ = fs::remove_file(&parser_script_path);
     }
 }
+
+// ============================================================================
+// AN-080 — Native Installers, Package Manager Readiness & Safety Preservation
+// ============================================================================
+
+#[test]
+fn an080_native_packaging_assets_and_shared_windows_identity_exist() {
+    let root = repo_root();
+
+    let required_files = [
+        "packaging/windows/Package.wxs",
+        "packaging/windows/Bundle.wxs",
+        "packaging/windows/build-windows-installers.ps1",
+        "packaging/macos/distribution.xml",
+        "packaging/macos/build-macos-pkg.sh",
+        "packaging/linux/wasma.spec",
+        "packaging/linux/build-linux-packages.sh",
+        "packaging/winget/Kaddo.Wasma.yaml",
+        "packaging/winget/Kaddo.Wasma.installer.yaml",
+        "packaging/winget/Kaddo.Wasma.locale.en-US.yaml",
+        "packaging/homebrew/Formula/wasma.rb",
+        "scripts/validate_installers.py",
+        "scripts/test_validate_installers.py",
+    ];
+    for rel in required_files {
+        assert!(
+            root.join(rel).is_file(),
+            "Missing AN-080 packaging asset: {rel}"
+        );
+    }
+
+    let pkg_wxs = fs::read_to_string(root.join("packaging/windows/Package.wxs")).unwrap();
+    assert!(
+        pkg_wxs.contains("Scope=\"perUser\""),
+        "Windows MSI must default to per-user scope"
+    );
+    assert!(
+        pkg_wxs.contains("UpgradeCode=\"7E9B4C2A-8D1F-4B6E-9A3C-5F2D1E8C4A90\""),
+        "Windows MSI must declare a stable UpgradeCode"
+    );
+    assert!(
+        pkg_wxs.contains("Name=\"PATH\""),
+        "Windows MSI must register user PATH entry"
+    );
+
+    let bundle_wxs = fs::read_to_string(root.join("packaging/windows/Bundle.wxs")).unwrap();
+    assert!(
+        bundle_wxs.contains("<MsiPackage"),
+        "Windows Burn EXE bundle must wrap the shared MSI to prevent identity conflicts"
+    );
+
+    let winget_installer =
+        fs::read_to_string(root.join("packaging/winget/Kaddo.Wasma.installer.yaml")).unwrap();
+    assert!(
+        winget_installer.contains("InstallerType: msi")
+            && winget_installer.contains("Scope: user")
+            && winget_installer.contains("Kaddo.Wasma"),
+        "WinGet installer manifest must target per-user MSI with provisional Kaddo.Wasma ID"
+    );
+
+    let formula = fs::read_to_string(root.join("packaging/homebrew/Formula/wasma.rb")).unwrap();
+    assert!(
+        formula.contains("class Wasma < Formula")
+            && formula.contains("aarch64-apple-darwin.tar.gz"),
+        "Homebrew formula must consume prebuilt macOS ARM64 tarball"
+    );
+}
+
+#[test]
+fn an080_release_workflow_preserves_safety_gates_and_reuses_validated_binaries() {
+    let workflow = fs::read_to_string(repo_root().join(".github/workflows/release.yml")).unwrap();
+
+    // New segregated jobs exist
+    assert!(workflow.contains("package-installers:"));
+    assert!(workflow.contains("validate-installers:"));
+    assert!(workflow.contains("installer-smoke-test:"));
+
+    // Official gates remain strictly fail-closed and disabled
+    assert!(workflow.contains("sign-official:"));
+    assert!(workflow.contains("publish:"));
+    let if_false_count = workflow.matches("if: false").count();
+    assert!(
+        if_false_count >= 2,
+        "Both sign-official and publish must retain `if: false` (found {if_false_count})"
+    );
+
+    // Installer packaging must not recompile wasma via cargo build
+    let pkg_section = workflow
+        .split("package-installers:")
+        .nth(1)
+        .expect("package-installers section");
+    assert!(
+        !pkg_section.contains("cargo build"),
+        "package-installers must reuse validated binaries from release-bundle, never recompile"
+    );
+    assert!(
+        pkg_section.contains("name: release-bundle"),
+        "package-installers must download validated release-bundle"
+    );
+    assert!(
+        !pkg_section.contains("softprops/action-gh-release"),
+        "AN-080 installer jobs must never publish GitHub Releases"
+    );
+}

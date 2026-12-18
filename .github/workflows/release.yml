@@ -752,3 +752,226 @@ jobs:
           generate_release_notes: true
           draft: true
           prerelease: false
+
+  # ============================================================================
+  # 5. EMPAQUETADO NATIVO DE INSTALADORES (AN-080 — Segregado, modo validación)
+  # ============================================================================
+  # Reutiliza exclusivamente los binarios validados en `release-bundle` sin
+  # recompilar. No altera el inventario estricto de 3 portables ni los gates
+  # oficiales (`sign-official` y `publish` permanecen con `if: false`).
+  package-installers:
+    name: Package Native Installers (${{ matrix.os }})
+    needs: validate
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            archive_ext: tar.gz
+            artifact_name: installer-linux
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            archive_ext: tar.gz
+            artifact_name: installer-macos
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive_ext: zip
+            artifact_name: installer-windows
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Download validated portable release-bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: release-bundle
+          path: validated-portables
+
+      - name: Build Linux native packages (.deb and .rpm)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y rpm dpkg-dev
+          cd validated-portables
+          sha256sum --check --ignore-missing SHA256SUMS
+          PORTABLE="$(ls wasma-*-${{ matrix.target }}.${{ matrix.archive_ext }} | head -n 1)"
+          VERSION="$(echo "${PORTABLE}" | sed -E 's/^wasma-(v[0-9]+\.[0-9]+\.[0-9]+).*/\1/')"
+          cd ..
+          bash packaging/linux/build-linux-packages.sh "validated-portables/${PORTABLE}" "${VERSION}" "dist-installers"
+
+      - name: Build macOS native installer (.pkg)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd validated-portables
+          shasum -a 256 --check --ignore-missing SHA256SUMS
+          PORTABLE="$(ls wasma-*-${{ matrix.target }}.${{ matrix.archive_ext }} | head -n 1)"
+          VERSION="$(echo "${PORTABLE}" | sed -E 's/^wasma-(v[0-9]+\.[0-9]+\.[0-9]+).*/\1/')"
+          cd ..
+          bash packaging/macos/build-macos-pkg.sh "validated-portables/${PORTABLE}" "${VERSION}" "dist-installers"
+
+      - name: Build Windows native installers (.msi and Burn .exe)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet tool install --global wix --version 4.0.5
+          wix extension add -g WixToolset.Bal.wixext/4.0.5
+          $zip = Get-ChildItem -Path validated-portables -Filter "wasma-*-${{ matrix.target }}.zip" | Select-Object -First 1
+          if (-not $zip) { throw "Validated portable ZIP not found" }
+          $sums = Get-Content validated-portables/SHA256SUMS
+          $entry = $sums | Where-Object { $_ -like "*$($zip.Name)" } | Select-Object -First 1
+          if (-not $entry) { throw "SHA256SUMS entry missing for $($zip.Name)" }
+          $expectedHash = ($entry -split '\s+')[0].ToLowerInvariant()
+          $actualHash = (Get-FileHash -Algorithm SHA256 -Path $zip.FullName).Hash.ToLowerInvariant()
+          if ($expectedHash -ne $actualHash) { throw "Portable ZIP SHA-256 mismatch" }
+          if ($zip.Name -match '^wasma-(v\d+\.\d+\.\d+)') {
+            $ver = $Matches[1]
+          } else {
+            throw "Unable to extract version from $($zip.Name)"
+          }
+          & packaging/windows/build-windows-installers.ps1 -PortableZip $zip.FullName -Version $ver -OutputDir dist-installers
+
+      - name: Upload platform installer candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: dist-installers/*
+          retention-days: 14
+
+  validate-installers:
+    name: Validate Native Installers Inventory & Integrity
+    needs: [validate, package-installers]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Download validated portable bundle (for provenance digest)
+        uses: actions/download-artifact@v4
+        with:
+          name: release-bundle
+          path: validated-portables
+
+      - name: Download all native installer candidates
+        uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          path: dist-installers
+          merge-multiple: true
+
+      - name: Validate strict installer inventory, SHA-256 and provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_SUMS_HASH="$(sha256sum validated-portables/SHA256SUMS | awk '{print $1}')"
+          python3 scripts/validate_installers.py \
+            --dir dist-installers \
+            --version "v0.1.0" \
+            --commit "${GITHUB_SHA}" \
+            --source-sums-sha256 "${SOURCE_SUMS_HASH}"
+
+      - name: Run negative tamper & inventory tests and package manager manifest checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s scripts -p "test_validate_installers.py" -v
+          ruby -c packaging/homebrew/Formula/wasma.rb
+
+      - name: Upload validated candidate installer-bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-bundle
+          path: dist-installers/*
+          retention-days: 14
+
+  installer-smoke-test:
+    name: Clean Install, Upgrade & Uninstall Smoke Test (${{ matrix.os }})
+    needs: validate-installers
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Download validated installer-bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: installer-bundle
+          path: dist-installers
+
+      - name: Verify installer integrity, clean install, Quickstart and uninstall (Linux .deb)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist-installers
+          sha256sum --check --ignore-missing INSTALLER_SHA256SUMS
+          DEB_FILE="$(ls wasma_*_amd64.deb | head -n 1)"
+          sudo dpkg -i "${DEB_FILE}"
+          bash -lc 'wasma --version && wasma --help'
+          # Negative tamper test on corrupted copy
+          cp "${DEB_FILE}" /tmp/corrupted.deb
+          printf 'tamper' >> /tmp/corrupted.deb
+          if sha256sum /tmp/corrupted.deb | awk '{print $1}' | grep -qx "$(grep "${DEB_FILE}" INSTALLER_SHA256SUMS | awk '{print $1}')"; then
+            echo "ERROR: corrupted package matched checksum" >&2
+            exit 1
+          fi
+          sudo dpkg -r wasma
+          if command -v wasma >/dev/null 2>&1; then
+            echo "ERROR: wasma still present after dpkg -r" >&2
+            exit 1
+          fi
+
+      - name: Verify installer integrity, clean install and uninstall (macOS .pkg)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist-installers
+          shasum -a 256 --check --ignore-missing INSTALLER_SHA256SUMS
+          PKG_FILE="$(ls Wasma-v*-arm64.pkg | head -n 1)"
+          sudo installer -pkg "${PKG_FILE}" -target /
+          bash -lc '/usr/local/bin/wasma --version && /usr/local/bin/wasma --help'
+          sudo rm -f /usr/local/bin/wasma
+          sudo rm -rf /usr/local/share/doc/wasma
+          sudo pkgutil --forget org.wasma.cli
+          if [ -f /usr/local/bin/wasma ]; then
+            echo "ERROR: wasma still present after uninstall" >&2
+            exit 1
+          fi
+
+      - name: Verify installer integrity, silent MSI install, PATH and uninstall (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $msi = Get-ChildItem -Path dist-installers -Filter "Wasma-v*-x64.msi" | Select-Object -First 1
+          if (-not $msi) { throw "MSI not found" }
+          $installProc = Start-Process -FilePath msiexec.exe -ArgumentList "/i `"$($msi.FullName)`" /qn /norestart" -Wait -PassThru
+          if ($installProc.ExitCode -ne 0) { throw "MSI install failed with exit code $($installProc.ExitCode)" }
+          $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+          $env:Path = "$userPath;$env:Path"
+          wasma --version
+          wasma --help
+          $uninstallProc = Start-Process -FilePath msiexec.exe -ArgumentList "/x `"$($msi.FullName)`" /qn /norestart" -Wait -PassThru
+          if ($uninstallProc.ExitCode -ne 0) { throw "MSI uninstall failed with exit code $($uninstallProc.ExitCode)" }

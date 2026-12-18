@@ -1,12 +1,7 @@
-# WinGet Manifests (Provisional — AN-080)
+# WinGet Manifests (`Kaddo.Wasma`)
 
-> **Estado:** Preparados y validados estructuralmente bajo `AN-080`. **NO publicados** en `microsoft/winget-pkgs`.
-
-- **Identificador provisional:** `Kaddo.Wasma` (sujeto a verificación y reserva real en `winget-pkgs` tras `AN-076`).
-- **Comando futuro previsto:** `winget install Kaddo.Wasma`
-- **Instalador objetivo:** `Wasma-v0.1.0-x64.msi` (`Scope: user`, arquitectura `x64`, `UpgradeCode: 7E9B4C2A-8D1F-4B6E-9A3C-5F2D1E8C4A90`).
-- **Precondiciones antes de enviar PR a `winget-pkgs` (`AN-076`):**
-  1. Publicación oficial del tag `v0.1.0` y del `.msi` en GitHub Releases.
-  2. Reemplazo del `InstallerSha256` placeholder por el hash real de `INSTALLER_SHA256SUMS`.
-  3. Firma Authenticode oficial (si se aprueba para distribución pública Windows).
-  4. Validación con `winget validate --manifest packaging/winget/`.
+- **Identificador:** `Kaddo.Wasma` (`Moniker: wasma`)
+- **Comandos previstos:** `winget install Kaddo.Wasma` / `winget install wasma`
+- **Instalador objetivo:** `Wasma-v0.1.0-x64.msi` (`Scope: user`, arquitectura `x64`, `ProductCode: {C180C013-2205-42B1-B500-246DAF817D9F}`, `UpgradeCode: {7E9B4C2A-8D1F-4B6E-9A3C-5F2D1E8C4A90}`).
+- **Release publicado:** `https://github.com/Kaddo-kdd/wasma/releases/tag/v0.1.0`
+- **Validación:** `winget validate --manifest <carpeta-con-los-3-yaml>`

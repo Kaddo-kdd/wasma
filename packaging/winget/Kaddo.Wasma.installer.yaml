@@ -1,6 +1,4 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
-# Provisional manifest prepared under AN-080 — NOT published to winget-pkgs before AN-076.
-# InstallerSha256 and final Release URL MUST be populated from the signed AN-076 release.
 PackageIdentifier: Kaddo.Wasma
 PackageVersion: 0.1.0
 InstallerLocale: en-US
@@ -16,10 +14,17 @@ InstallModes:
 UpgradeBehavior: install
 Commands:
   - wasma
+ProductCode: '{C180C013-2205-42B1-B500-246DAF817D9F}'
+AppsAndFeaturesEntries:
+  - DisplayName: Wasma
+    Publisher: Kaddo
+    DisplayVersion: 0.1.0
+    ProductCode: '{C180C013-2205-42B1-B500-246DAF817D9F}'
+    UpgradeCode: '{7E9B4C2A-8D1F-4B6E-9A3C-5F2D1E8C4A90}'
+    InstallerType: msi
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/Kaddo-kdd/wasma/releases/download/v0.1.0/Wasma-v0.1.0-x64.msi
-    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
-    ProductCode: '{7E9B4C2A-8D1F-4B6E-9A3C-5F2D1E8C4A90}'
+    InstallerSha256: 50482A5C949169389B3ECFC63C417B56E2E98C7994FA715140EB4113CE65C609
 ManifestType: installer
 ManifestVersion: 1.6.0

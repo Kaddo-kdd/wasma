@@ -53,6 +53,12 @@ const deployMeta = getDeploymentMeta();
           Menú <span aria-hidden="true">☰</span>
         </button>
         <nav id="main-nav" aria-label="Principal">
+          <a
+            href="/download/"
+            aria-current={path === "/download/" ? "page" : undefined}
+          >
+            Descargar
+          </a>
           <a href="/docs/">Documentación</a>
           <a
             href="/roadmap/"
@@ -107,6 +113,7 @@ const deployMeta = getDeploymentMeta();
       </div>
       <div>
         <strong>Construye</strong>
+        <a href="/download/">Descargar Wasma</a>
         <a href="/docs/first-component/">Primer componente</a>
         <a href="/docs/cli/">Referencia CLI</a>
         <a href="/docs/security/">Seguridad</a>

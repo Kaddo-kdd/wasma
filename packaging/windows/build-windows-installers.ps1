@@ -54,6 +54,7 @@ try {
     Write-Host "Building MSI: $MsiOut (ProductVersion=$MsiVersion)"
     & wix build `
         -arch x64 `
+        -pdbtype none `
         -d "ProductVersion=$MsiVersion" `
         -d "StagingDir=$StagingDir" `
         -o $MsiOut `
@@ -65,6 +66,7 @@ try {
     Write-Host "Building Burn EXE bundle: $ExeOut"
     & wix build `
         -arch x64 `
+        -pdbtype none `
         -ext WixToolset.Bal.wixext `
         -d "ProductVersion=$MsiVersion" `
         -d "MsiPath=$MsiOut" `

@@ -1,7 +1,5 @@
 ---
 import Site from "../layouts/Site.astro";
-import { Image } from "astro:assets";
-import banner from "../assets/wasma-banner.png";
 import pkg from "../../package.json";
 const releaseTag = `v${pkg.version}`;
 const capabilities = [
@@ -91,16 +89,6 @@ const agentPrompt = `Trabajarás en este proyecto siguiendo el ciclo completo de
         </a>
       </div>
       <p class="hero-note">WebAssembly · Component Model · Rust · MIT</p>
-      <figure class="hero-art">
-        <Image
-          src={banner}
-          alt="Identidad de Wasma: llama violeta y cian. From spec to wasm. Deterministic, portable, open."
-          widths={[720, 1200, 1774]}
-          sizes="(max-width: 768px) 100vw, 1200px"
-          format="webp"
-          loading="eager"
-        />
-      </figure>
       <div class="status-strip">
         <a
           class="pill"

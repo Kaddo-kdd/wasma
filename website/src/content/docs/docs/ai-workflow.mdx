@@ -1,0 +1,167 @@
+---
+title: De la especificación a WebAssembly con IA
+description: Flujo completo y reproducible desde una especificación Markdown hasta un componente WebAssembly verificado, probado y ejecutado con agent-native CLI.
+---
+
+import WorkflowDemo from "../../../components/WorkflowDemo.astro";
+
+Esta guía muestra cómo transformar una especificación funcional escrita en Markdown
+en un componente WebAssembly verificable y determinista, combinando un LLM en tiempo
+de construcción con **Wasma** (`agent-native` CLI) para la validación, compilación,
+pruebas y ejecución controlada.
+
+## Ejecútalo en 2 minutos (sin clave de IA)
+
+El ejemplo completo vive en
+[`examples/specification-to-wasm/`](https://github.com/Kaddo-kdd/agent-native/tree/main/examples/specification-to-wasm)
+e incluye los artefactos de referencia ya generados para que puedas reproducir todo el
+recorrido de forma local y determinista.
+
+**Prerrequisitos:** tener instalada la [CLI `agent-native`](/docs/installation/) y el repositorio clonado.
+
+### Linux / macOS
+
+```sh
+cd examples/specification-to-wasm
+agent-native verify generated/specification.json
+agent-native build generated/specification.json --output ./discount-calculator.wasm
+agent-native test --suite generated/tests/discount-calculator.yaml --component ./discount-calculator.wasm
+agent-native --format json run --component ./discount-calculator.wasm --function "wasma:pricing/calculator@0.1.0#calculate-quote" --fuel 100000 12000 true
+```
+
+### Windows (PowerShell)
+
+```powershell
+Set-Location examples/specification-to-wasm
+agent-native verify generated/specification.json
+agent-native build generated/specification.json --output .\discount-calculator.wasm
+agent-native test --suite generated/tests/discount-calculator.yaml --component .\discount-calculator.wasm
+agent-native --format json run --component .\discount-calculator.wasm --function "wasma:pricing/calculator@0.1.0#calculate-quote" --fuel 100000 12000 true
+```
+
+> **Descargar o inspeccionar los archivos del ejemplo:** todos los archivos (`specification.md`, `prompt.md`, `agent-prompt.md`, `generated/`, `recovery/` y `expected/outputs.md`) están disponibles en
+> [GitHub (`examples/specification-to-wasm`)](https://github.com/Kaddo-kdd/agent-native/tree/main/examples/specification-to-wasm)
+> o descargando el archivo del repositorio en
+> [ZIP (`main.zip`)](https://github.com/Kaddo-kdd/agent-native/archive/refs/heads/main.zip).
+
+## Responsabilidades: Humano vs LLM vs Wasma
+
+| Actor | Responsabilidad | Qué **no** hace |
+| --- | --- | --- |
+| **Humano** | Define la intención funcional, reglas de negocio, casos límite y criterios de aceptación (`specification.md`). | No compila ni escribe bytecode WASM a mano. |
+| **LLM / Agente** | Traduce la especificación a artefactos declarativos (`JSON` Semantic IR, `WIT`, `YAML`) y corrige diagnósticos. | No ejecuta en producción ni decide si el artefacto es válido. |
+| **Wasma (`agent-native`)** | Verifica el esquema y los tipos (`verify`), compila determinísticamente (`build`), ejecuta pruebas independientes (`test`) y corre con cuotas de fuel (`run`). | No llama a un LLM en tiempo de ejecución ni relaja contratos. |
+
+## Demostración interactiva por etapas
+
+Recorre las 7 etapas del ejemplo **`discount-calculator`** (reglas de elegibilidad de
+descuentos y cotización en centavos). Puedes copiar el contenido de cada etapa y
+compararlo con tu ejecución local.
+
+<WorkflowDemo />
+
+## Artefactos generados y su propósito
+
+| Archivo | Formato | Propósito |
+| --- | --- | --- |
+| `generated/specification.json` | Semantic IR v0.5 (`JSON`) | Modelo declarativo tipado de tipos y funciones verificable estáticamente. |
+| `generated/wit/discount-calculator.wit` | WIT Component Model | Contrato de interfaz (`wasma:pricing/calculator@0.1.0`) independiente del lenguaje consumidor. |
+| `generated/tests/discount-calculator.yaml` | Suite YAML | 11 casos de aceptación independientes (rutas exitosas, límites `0`/`5000`/`9999`/`10000` y entrada inválida `-100`). |
+
+## Flujo autónomo con agentes de IA
+
+Cuando un agente con acceso a terminal (Codex, Claude Code, OpenCode, Antigravity u
+otro) tiene `agent-native` disponible en `PATH`, puede ejecutar el ciclo completo de
+construcción y retroalimentación de forma cerrada:
+
+```text
+  specification.md
+        │
+        ▼
+  [1-2] Agente genera JSON + WIT + YAML
+        │
+        ▼
+  [3] agent-native verify ──(exit 1: diagnóstico)──► [4-6] Agente corrige IR/WIT
+        │ (exit 0)                                          ▲ (sin cambiar reglas)
+        ▼                                                   │
+  [7] agent-native build ───────────────────────────────────┘
+        │ (exit 0: .wasm + SHA-256)
+        ▼
+  [8] agent-native test ──(fail)──► [9] Agente corrige IR y recompila
+        │ (11/11 passed)                (nunca debilita las pruebas YAML)
+        ▼
+  [10] Inspección WIT + agent-native run --fuel <budget> → Artefacto verificado
+```
+
+### Prompt reutilizable para agentes (agnóstico al proveedor)
+
+Copia este prompt desde [`examples/specification-to-wasm/agent-prompt.md`](https://github.com/Kaddo-kdd/agent-native/blob/main/examples/specification-to-wasm/agent-prompt.md):
+
+```text
+You are operating inside a repository with `agent-native` (Wasma CLI) available in the terminal.
+
+Goal:
+Transform `specification.md` into a verified, compiled, tested, and fuel-budgeted WebAssembly component.
+
+Workflow:
+1. Read `specification.md` completely and list all business rules, types, edge cases, and requirement IDs.
+2. Generate or update `generated/wit/discount-calculator.wit`, `generated/specification.json` (Semantic IR v0.5), and `generated/tests/discount-calculator.yaml`.
+3. Run `agent-native verify generated/specification.json`.
+4. If verification fails (exit code 1), read every diagnostic code and JSON path, fix only the defective IR/WIT artifact without changing any business rule, and re-run `verify` until exit code 0.
+5. Compile with `agent-native build generated/specification.json --output ./discount-calculator.wasm` and record the size and SHA-256.
+6. Run `agent-native test --suite generated/tests/discount-calculator.yaml --component ./discount-calculator.wasm`. If any case fails, fix the IR and rebuild. NEVER weaken or delete acceptance tests.
+7. Inspect `generated/wit/discount-calculator.wit` (or `wasm-tools component wit ./discount-calculator.wasm`) to verify exact function names, parameter order, and types.
+8. Estimate and validate a bounded fuel budget with `agent-native --format json run --fuel <budget>`: measure `fuel_consumed` on representative and boundary inputs, apply a safety margin within policy limits, and never disable `--fuel` or raise budgets unboundedly.
+9. Report artifact paths, deterministic SHA-256, test summary, and JSON run outputs.
+```
+
+## Escenario reproducible de error y recuperación
+
+Un error habitual cuando un LLM genera Semantic IR es mezclar tipos en ramas de un
+condicional `if`. El ejemplo incluye `recovery/broken-specification.json`, donde la
+rama `then` de `discount_percent` devuelve `false` (`bool`) en lugar de `-1` (`i32`).
+
+### 1. Detección real con `agent-native verify`
+
+```sh
+agent-native verify recovery/broken-specification.json
+```
+
+Salida real capturada (código de salida `1`):
+
+```text
+Verification FAILED: recovery/broken-specification.json
+Found 1 error(s):
+  [E_IF_BRANCH_TYPE] 'if' branches must return the same type, found then='bool' and else='i32'. (at $.functions[0].body)
+```
+
+### 2. Diagnóstico y corrección sin debilitar el contrato
+
+- El código `E_IF_BRANCH_TYPE` y la ruta `$.functions[0].body` señalan exactamente el desajuste de tipos.
+- El agente corrige la rama `then` para devolver `{ "op": "const", "type": "i32", "value": -1 }` según `REQ-DISC-01` (tal como aparece en `generated/specification.json`).
+- Las reglas de `specification.md` y los 11 casos de `generated/tests/discount-calculator.yaml` permanecen intactos.
+
+### 3. Nueva verificación, compilación y pruebas
+
+```sh
+agent-native verify generated/specification.json
+agent-native build generated/specification.json --output ./discount-calculator.wasm
+agent-native test --suite generated/tests/discount-calculator.yaml --component ./discount-calculator.wasm
+```
+
+Resultado: `Verification SUCCESSFUL (0 errors)`, `Build SUCCESSFUL` (`1286 bytes`,
+SHA-256 `41854a519f27c400d6b677997f2f77a9b7ec8ad8a37136e47239ba1308d1a943`) y
+`11 total, 11 passed, 0 failed, 0 errored`.
+
+## Limitaciones actuales
+
+- **No hay LLM ni compilador en el navegador:** este sitio muestra resultados capturados y verificados; la ejecución real ocurre en tu máquina con `agent-native`.
+- **Resolución de `wit_file`:** `agent-native build` resuelve `wit_contract.wit_file` respecto al directorio de trabajo actual; ejecuta los comandos desde `examples/specification-to-wasm/`.
+- **Inspección de `.wasm`:** `agent-native` aún no incluye un subcomando `inspect`. Consulta [Inspección, ejecución y control de fuel](/docs/execution-and-fuel/) para inspeccionar contratos WIT y artefactos `.wasm` con las herramientas soportadas hoy.
+- **Semantic IR v0.5 estable:** `string` y `result<T, E>` pertenecen a IR v0.6 bajo `--experimental`.
+
+## Siguientes pasos
+
+- [Inspección, ejecución y control de fuel](/docs/execution-and-fuel/) — cómo inspeccionar un `.wasm`, invocar funciones con `agent-native run`, manejar errores y estimar presupuestos de fuel.
+- [Referencia CLI](/docs/cli/) — los cinco subcomandos reales y sus opciones.
+- [Tu primer componente](/docs/first-component/) — recorrido mínimo offline con `identity.json`.

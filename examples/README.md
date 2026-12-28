@@ -12,6 +12,12 @@ Este directorio y sus miembros proporcionan aplicaciones de referencia y ejemplo
 
 ---
 
+### 2. `specification-to-wasm` (Flujo asistido por IA: Especificación a WebAssembly)
+- **Ubicación:** [`examples/specification-to-wasm/`](./specification-to-wasm/)
+- **Descripción:** Ejemplo autocontenido de reglas de negocio (`discount-calculator`, Semantic IR v0.5 + WIT + YAML) que demuestra el flujo completo desde especificación Markdown hasta componente WebAssembly verificado, con prompts copiables para LLM y agentes, recuperación de errores (`E_IF_BRANCH_TYPE`) y control de fuel (`--fuel`).
+
+---
+
 ### 2. `embedded-host` (Integración Host Embebida en Rust)
 - **Ubicación:** [`examples/embedded-host/`](./embedded-host/)
 - **Descripción:** Demostración de cómo un servicio backend en Rust embebe `wasma-runtime` como biblioteca de bajo nivel.

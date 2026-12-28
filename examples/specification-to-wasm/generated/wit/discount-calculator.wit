@@ -1,0 +1,16 @@
+package wasma:pricing@0.1.0;
+
+interface calculator {
+    record price-quote {
+        discount-pct: s32,
+        discount-cents: s32,
+        final-cents: s32,
+    }
+
+    discount-percent: func(subtotal-cents: s32, is-member: bool) -> s32;
+    calculate-quote: func(subtotal-cents: s32, is-member: bool) -> price-quote;
+}
+
+world discount-calculator {
+    export calculator;
+}

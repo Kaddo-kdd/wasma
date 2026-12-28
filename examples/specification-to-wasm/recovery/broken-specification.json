@@ -1,0 +1,44 @@
+{
+  "ir_version": "0.5",
+  "spec_version": 1,
+  "wit_contract": {
+    "package": "wasma:pricing@0.1.0",
+    "world": "discount-calculator",
+    "export_interface": "calculator",
+    "import_interfaces": [],
+    "wit_file": "generated/wit/discount-calculator.wit"
+  },
+  "types": [
+    {
+      "name": "price_quote",
+      "fields": [
+        { "name": "discount_pct", "type": "i32" },
+        { "name": "discount_cents", "type": "i32" },
+        { "name": "final_cents", "type": "i32" }
+      ]
+    }
+  ],
+  "functions": [
+    {
+      "name": "discount_percent",
+      "export": true,
+      "wit_interface": "calculator",
+      "params": [
+        { "name": "subtotal_cents", "type": "i32" },
+        { "name": "is_member", "type": "bool" }
+      ],
+      "returns": "i32",
+      "requirements": ["REQ-DISC-01"],
+      "body": {
+        "op": "if",
+        "condition": {
+          "op": "lt_s",
+          "left": { "op": "param", "name": "subtotal_cents" },
+          "right": { "op": "const", "type": "i32", "value": 0 }
+        },
+        "then": { "op": "const", "type": "bool", "value": false },
+        "else": { "op": "const", "type": "i32", "value": 20 }
+      }
+    }
+  ]
+}

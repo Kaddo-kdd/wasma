@@ -247,6 +247,31 @@ p {
   border-radius: 8px;
   overflow: hidden;
 }
+.pipeline.pipeline-7 {
+  grid-template-columns: repeat(7, 1fr);
+}
+.role-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  margin-top: 28px;
+}
+.role-strip > div {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.role-strip strong {
+  display: block;
+  font-size: 0.92rem;
+  margin-bottom: 8px;
+  color: var(--accent);
+}
+.role-strip p {
+  margin: 0;
+  font-size: 0.88rem;
+}
 .pipeline div {
   padding: 28px 15px;
   border-right: 1px solid var(--line);
@@ -664,8 +689,12 @@ p {
   .nav-wrap nav {
     gap: 18px;
   }
-  .pipeline {
+  .pipeline,
+  .pipeline.pipeline-7 {
     grid-template-columns: repeat(3, 1fr);
+  }
+  .role-strip {
+    grid-template-columns: 1fr;
   }
   .pipeline div:nth-child(-n + 3) {
     border-bottom: 1px solid var(--line);
@@ -761,7 +790,8 @@ p {
   .section {
     padding: 50px 0;
   }
-  .pipeline {
+  .pipeline,
+  .pipeline.pipeline-7 {
     grid-template-columns: repeat(2, 1fr);
   }
   .pipeline div:nth-child(4) {

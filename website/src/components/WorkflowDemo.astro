@@ -1,0 +1,512 @@
+---
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const exampleRoot = resolve(process.cwd(), "../examples/specification-to-wasm");
+const specMd = readFileSync(
+  resolve(exampleRoot, "specification.md"),
+  "utf8",
+).trim();
+const promptMd = readFileSync(resolve(exampleRoot, "prompt.md"), "utf8").trim();
+const irJson = readFileSync(
+  resolve(exampleRoot, "generated/specification.json"),
+  "utf8",
+).trim();
+const witContract = readFileSync(
+  resolve(exampleRoot, "generated/wit/discount-calculator.wit"),
+  "utf8",
+).trim();
+const yamlTests = readFileSync(
+  resolve(exampleRoot, "generated/tests/discount-calculator.yaml"),
+  "utf8",
+).trim();
+
+const verifyOutput = `$ agent-native verify generated/specification.json
+Verification SUCCESSFUL: generated/specification.json
+Type: Semantic IR
+Status: Valid (0 errors)
+# Exit code: 0`;
+
+const buildOutput = `$ agent-native build generated/specification.json --output ./discount-calculator.wasm
+Build SUCCESSFUL: Component 'unnamed_component'
+Mode:       synthesizer
+WASM Size:  1286 bytes
+SHA-256:    41854a519f27c400d6b677997f2f77a9b7ec8ad8a37136e47239ba1308d1a943
+Output:     ./discount-calculator.wasm
+# Exit code: 0`;
+
+const testOutput = `$ agent-native test --suite generated/tests/discount-calculator.yaml --component ./discount-calculator.wasm
+Test Suite:  discount-calculator-acceptance
+Component:   ./discount-calculator.wasm
+Results:     11 total, 11 passed, 0 failed, 0 errored
+
+  [Pass] high-tier-member-percent
+  [Pass] high-tier-non-member-boundary-percent
+  [Pass] mid-tier-member-upper-boundary
+  [Pass] mid-tier-non-member-lower-boundary
+  [Pass] base-tier-member
+  [Pass] base-tier-non-member
+  [Pass] zero-subtotal-boundary
+  [Pass] negative-subtotal-error-sentinel
+  [Pass] quote-high-tier-member
+  [Pass] quote-mid-tier-non-member
+  [Pass] quote-negative-subtotal
+
+Suite Result: PASSED
+# Exit code: 0`;
+
+const runOutput = `$ agent-native --format json run --component ./discount-calculator.wasm \\
+  --function "wasma:pricing/calculator@0.1.0#calculate-quote" \\
+  --fuel 100000 12000 true
+
+{
+  "success": true,
+  "component_path": "./discount-calculator.wasm",
+  "function_name": "wasma:pricing/calculator@0.1.0#calculate-quote",
+  "results": [
+    {
+      "discount-cents": 2400,
+      "discount-pct": 20,
+      "final-cents": 9600
+    }
+  ],
+  "results_formatted": [
+    "Record([(\\"discount-pct\\", S32(20)), (\\"discount-cents\\", S32(2400)), (\\"final-cents\\", S32(9600))])"
+  ],
+  "fuel_consumed": 73
+}
+# Exit code: 0`;
+
+const stages = [
+  {
+    id: "spec",
+    num: "01",
+    label: "Specification",
+    title: "Etapa 1 — Especificación Markdown",
+    summary:
+      "El humano define las reglas de negocio, tipos de entrada, casos límite y criterios de aceptación en Markdown versionado.",
+    file: "examples/specification-to-wasm/specification.md",
+    content: specMd,
+  },
+  {
+    id: "prompt",
+    num: "02",
+    label: "Prompt",
+    title: "Etapa 2 — Prompt de generación",
+    summary:
+      "Instrucción copiable e independiente del proveedor de LLM para transformar specification.md en Semantic IR v0.5, contrato WIT y suite YAML.",
+    file: "examples/specification-to-wasm/prompt.md",
+    content: promptMd,
+  },
+  {
+    id: "artifacts",
+    num: "03",
+    label: "Artifacts",
+    title: "Etapa 3 — Artefactos generados (JSON + WIT + YAML)",
+    summary:
+      "El LLM produce artefactos declarativos inspeccionables. Cada archivo cumple un rol distinto: modelo semántico, contrato de interfaz y pruebas independientes.",
+    file: "examples/specification-to-wasm/generated/",
+    content: irJson,
+    subtabs: [
+      { id: "json", label: "specification.json", content: irJson },
+      { id: "wit", label: "discount-calculator.wit", content: witContract },
+      { id: "yaml", label: "discount-calculator.yaml", content: yamlTests },
+    ],
+  },
+  {
+    id: "verify",
+    num: "04",
+    label: "Verify",
+    title: "Etapa 4 — Verificación estática",
+    summary:
+      "agent-native verify comprueba el esquema, los tipos y los operadores de Semantic IR antes de compilar una sola instrucción WebAssembly.",
+    file: "agent-native verify generated/specification.json",
+    content: verifyOutput,
+  },
+  {
+    id: "build",
+    num: "05",
+    label: "Build",
+    title: "Etapa 5 — Compilación determinista",
+    summary:
+      "agent-native build compila el IR verificado y el contrato WIT en un componente WebAssembly determinista con hash SHA-256 reproducible.",
+    file: "agent-native build generated/specification.json --output ./discount-calculator.wasm",
+    content: buildOutput,
+  },
+  {
+    id: "test",
+    num: "06",
+    label: "Test",
+    title: "Etapa 6 — Ejecución de pruebas declarativas",
+    summary:
+      "agent-native test ejecuta los 11 casos de aceptación YAML (rutas exitosas, fronteras y manejo de errores) contra el componente compilado.",
+    file: "agent-native test --suite generated/tests/discount-calculator.yaml --component ./discount-calculator.wasm",
+    content: testOutput,
+  },
+  {
+    id: "run",
+    num: "07",
+    label: "Run",
+    title: "Etapa 7 — Ejecución controlada con fuel",
+    summary:
+      "agent-native run invoca la función exportada en un Store efímero con presupuesto de fuel explícito y devuelve el resultado estructurado y el fuel consumido real.",
+    file: "agent-native --format json run --component ./discount-calculator.wasm ...",
+    content: runOutput,
+  },
+];
+---
+
+<div class="wf-demo" data-wf-demo>
+  <div class="wf-banner" role="note">
+    <strong>Demostración reproducida (salidas capturadas):</strong> los
+    artefactos se leen directamente desde
+    <code>examples/specification-to-wasm/</code> y las salidas de CLI fueron
+    capturadas ejecutando <code>agent-native</code> localmente. Esta página no
+    ejecuta un LLM ni compila WebAssembly en el navegador.
+  </div>
+
+  <div
+    class="wf-tabs"
+    role="tablist"
+    aria-label="Etapas del flujo asistido por IA"
+  >
+    {stages.map((s, idx) => (
+      <button
+        type="button"
+        role="tab"
+        id={`wf-tab-${s.id}`}
+        aria-selected={idx === 0 ? "true" : "false"}
+        aria-controls={`wf-panel-${s.id}`}
+        tabindex={idx === 0 ? "0" : "-1"}
+        class:list={["wf-tab", idx === 0 && "is-active"]}
+        data-wf-tab={s.id}
+      >
+        <span class="wf-num">{s.num}</span>
+        <span>{s.label}</span>
+      </button>
+    ))}
+  </div>
+
+  {stages.map((s, idx) => (
+    <section
+      id={`wf-panel-${s.id}`}
+      role="tabpanel"
+      aria-labelledby={`wf-tab-${s.id}`}
+      hidden={idx !== 0}
+      class="wf-panel"
+      data-wf-panel={s.id}
+    >
+      <div class="wf-panel-head">
+        <div>
+          <h3>{s.title}</h3>
+          <p>{s.summary}</p>
+        </div>
+        <button
+          type="button"
+          class="wf-copy"
+          data-wf-copy={s.id}
+          aria-live="polite"
+        >
+          Copiar
+        </button>
+      </div>
+
+      {s.subtabs ? (
+        <div class="wf-subwrap" data-wf-subwrap>
+          <div
+            class="wf-subtabs"
+            role="tablist"
+            aria-label="Artefactos generados"
+          >
+            {s.subtabs.map((sub, sIdx) => (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={sIdx === 0 ? "true" : "false"}
+                class:list={["wf-subtab", sIdx === 0 && "is-active"]}
+                data-wf-subtab={sub.id}
+              >
+                {sub.label}
+              </button>
+            ))}
+          </div>
+          {s.subtabs.map((sub, sIdx) => <pre
+            class="wf-code"
+            hidden={sIdx !== 0}
+            data-wf-subpanel={sub.id}
+          ><code>{sub.content}</code></pre>)}
+        </div>
+      ) : (
+        <div class="wf-code-wrap">
+          <div class="wf-file">{s.file}</div>
+          <pre
+            class="wf-code"
+            data-wf-code={s.id}
+          ><code>{s.content}</code></pre>
+        </div>
+      )}
+
+      <div class="wf-nav">
+        <button
+          type="button"
+          class="wf-step-btn"
+          data-wf-prev
+          disabled={idx === 0}
+        >
+          ← Etapa anterior
+        </button>
+        <span class="wf-progress">
+          Etapa {idx + 1} de {stages.length}
+        </span>
+        <button
+          type="button"
+          class="wf-step-btn"
+          data-wf-next
+          disabled={idx === stages.length - 1}
+        >
+          Siguiente etapa →
+        </button>
+      </div>
+    </section>
+  ))}
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-wf-demo]").forEach((root) => {
+    const tabs = Array.from(
+      root.querySelectorAll<HTMLButtonElement>("[data-wf-tab]"),
+    );
+    const panels = Array.from(
+      root.querySelectorAll<HTMLElement>("[data-wf-panel]"),
+    );
+
+    function activate(index: number) {
+      tabs.forEach((t, i) => {
+        const active = i === index;
+        t.setAttribute("aria-selected", String(active));
+        t.tabIndex = active ? 0 : -1;
+        t.classList.toggle("is-active", active);
+      });
+      panels.forEach((p, i) => {
+        p.hidden = i !== index;
+      });
+    }
+
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener("click", () => activate(idx));
+      tab.addEventListener("keydown", (ev) => {
+        if (ev.key === "ArrowRight") {
+          ev.preventDefault();
+          const next = (idx + 1) % tabs.length;
+          activate(next);
+          tabs[next].focus();
+        } else if (ev.key === "ArrowLeft") {
+          ev.preventDefault();
+          const prev = (idx - 1 + tabs.length) % tabs.length;
+          activate(prev);
+          tabs[prev].focus();
+        }
+      });
+    });
+
+    panels.forEach((panel, idx) => {
+      panel
+        .querySelector<HTMLButtonElement>("[data-wf-prev]")
+        ?.addEventListener("click", () => {
+          if (idx > 0) activate(idx - 1);
+        });
+      panel
+        .querySelector<HTMLButtonElement>("[data-wf-next]")
+        ?.addEventListener("click", () => {
+          if (idx < panels.length - 1) activate(idx + 1);
+        });
+
+      const subwrap = panel.querySelector<HTMLElement>("[data-wf-subwrap]");
+      if (subwrap) {
+        const subtabs = Array.from(
+          subwrap.querySelectorAll<HTMLButtonElement>("[data-wf-subtab]"),
+        );
+        const subpanels = Array.from(
+          subwrap.querySelectorAll<HTMLElement>("[data-wf-subpanel]"),
+        );
+        subtabs.forEach((st, sIdx) => {
+          st.addEventListener("click", () => {
+            subtabs.forEach((b, i) => {
+              b.setAttribute("aria-selected", String(i === sIdx));
+              b.classList.toggle("is-active", i === sIdx);
+            });
+            subpanels.forEach((sp, i) => {
+              sp.hidden = i !== sIdx;
+            });
+          });
+        });
+      }
+
+      const copyBtn = panel.querySelector<HTMLButtonElement>("[data-wf-copy]");
+      copyBtn?.addEventListener("click", async () => {
+        let codeEl: Element | null = null;
+        if (subwrap) {
+          codeEl = subwrap.querySelector(
+            "[data-wf-subpanel]:not([hidden]) code",
+          );
+        } else {
+          codeEl = panel.querySelector("[data-wf-code] code");
+        }
+        const text = codeEl?.textContent ?? "";
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+          copyBtn.textContent = "Copiado";
+          setTimeout(() => {
+            copyBtn.textContent = "Copiar";
+          }, 1800);
+        } catch {
+          copyBtn.textContent = "Selecciona el texto";
+        }
+      });
+    });
+  });
+</script>
+
+<style>
+  .wf-demo {
+    border: 1px solid var(--sl-color-hairline-shade, #302a3b);
+    border-radius: 12px;
+    background: var(--sl-color-bg-nav, #131019);
+    overflow: hidden;
+    margin: 1.5rem 0;
+  }
+  .wf-banner {
+    padding: 0.85rem 1.15rem;
+    font-size: 0.85rem;
+    border-bottom: 1px solid var(--sl-color-hairline-shade, #302a3b);
+    background: var(--sl-color-accent-low, #29123f);
+    color: var(--sl-color-text, #edece8);
+  }
+  .wf-tabs {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border-bottom: 1px solid var(--sl-color-hairline-shade, #302a3b);
+    overflow-x: auto;
+  }
+  .wf-tab {
+    appearance: none;
+    border: 0;
+    border-right: 1px solid var(--sl-color-hairline-shade, #302a3b);
+    background: transparent;
+    color: var(--sl-color-gray-3, #b3adbf);
+    padding: 0.75rem 0.5rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+    cursor: pointer;
+    text-align: left;
+  }
+  .wf-tab:last-child {
+    border-right: 0;
+  }
+  .wf-tab.is-active {
+    background: var(--sl-color-bg, #0a080f);
+    color: var(--sl-color-text, #edece8);
+    box-shadow: inset 0 -2px 0 var(--sl-color-accent, #a856ff);
+  }
+  .wf-num {
+    font-family: var(--sl-font-mono, monospace);
+    font-size: 0.7rem;
+    color: var(--sl-color-accent, #a856ff);
+  }
+  .wf-panel {
+    padding: 1.25rem;
+  }
+  .wf-panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+  .wf-panel-head h3 {
+    margin: 0 0 0.35rem;
+    font-size: 1.08rem;
+  }
+  .wf-panel-head p {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--sl-color-gray-2, #b3adbf);
+  }
+  .wf-copy,
+  .wf-step-btn,
+  .wf-subtab {
+    border: 1px solid var(--sl-color-hairline-shade, #302a3b);
+    background: var(--sl-color-bg, #0a080f);
+    color: var(--sl-color-text, #edece8);
+    border-radius: 6px;
+    padding: 0.4rem 0.8rem;
+    font-size: 0.8rem;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .wf-copy:hover,
+  .wf-step-btn:hover:not(:disabled),
+  .wf-subtab:hover {
+    border-color: var(--sl-color-accent, #a856ff);
+  }
+  .wf-step-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .wf-subtabs {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.65rem;
+  }
+  .wf-subtab.is-active {
+    background: var(--sl-color-accent-low, #29123f);
+    border-color: var(--sl-color-accent, #a856ff);
+  }
+  .wf-file {
+    font-family: var(--sl-font-mono, monospace);
+    font-size: 0.75rem;
+    color: var(--sl-color-gray-3, #b3adbf);
+    margin-bottom: 0.4rem;
+  }
+  .wf-code {
+    margin: 0;
+    padding: 1rem;
+    border-radius: 8px;
+    border: 1px solid var(--sl-color-hairline-shade, #302a3b);
+    background: #0d1018;
+    color: #e8e6ed;
+    font-family: var(--sl-font-mono, monospace);
+    font-size: 0.78rem;
+    line-height: 1.55;
+    max-height: 360px;
+    overflow: auto;
+  }
+  .wf-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--sl-color-hairline-shade, #302a3b);
+  }
+  .wf-progress {
+    font-family: var(--sl-font-mono, monospace);
+    font-size: 0.78rem;
+    color: var(--sl-color-gray-3, #b3adbf);
+  }
+  @media (max-width: 720px) {
+    .wf-tabs {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .wf-panel-head {
+      flex-direction: column;
+    }
+  }
+</style>

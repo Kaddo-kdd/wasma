@@ -1,0 +1,77 @@
+suite: discount-calculator-acceptance
+spec_version: 1
+cases:
+  - id: high-tier-member-percent
+    requirement: REQ-DISC-01
+    function: "wasma:pricing/calculator@0.1.0#discount-percent"
+    args: [12000, true]
+    expected: 20
+
+  - id: high-tier-non-member-boundary-percent
+    requirement: REQ-DISC-01
+    function: "wasma:pricing/calculator@0.1.0#discount-percent"
+    args: [10000, false]
+    expected: 10
+
+  - id: mid-tier-member-upper-boundary
+    requirement: REQ-DISC-01
+    function: "wasma:pricing/calculator@0.1.0#discount-percent"
+    args: [9999, true]
+    expected: 10
+
+  - id: mid-tier-non-member-lower-boundary
+    requirement: REQ-DISC-01
+    function: "wasma:pricing/calculator@0.1.0#discount-percent"
+    args: [5000, false]
+    expected: 5
+
+  - id: base-tier-member
+    requirement: REQ-DISC-01
+    function: "wasma:pricing/calculator@0.1.0#discount-percent"
+    args: [2000, true]
+    expected: 5
+
+  - id: base-tier-non-member
+    requirement: REQ-DISC-01
+    function: "wasma:pricing/calculator@0.1.0#discount-percent"
+    args: [2000, false]
+    expected: 0
+
+  - id: zero-subtotal-boundary
+    requirement: REQ-DISC-01
+    function: "wasma:pricing/calculator@0.1.0#discount-percent"
+    args: [0, true]
+    expected: 5
+
+  - id: negative-subtotal-error-sentinel
+    requirement: REQ-DISC-01
+    function: "wasma:pricing/calculator@0.1.0#discount-percent"
+    args: [-100, true]
+    expected: -1
+
+  - id: quote-high-tier-member
+    requirement: REQ-DISC-02
+    function: "wasma:pricing/calculator@0.1.0#calculate-quote"
+    args: [12000, true]
+    expected:
+      discount-pct: 20
+      discount-cents: 2400
+      final-cents: 9600
+
+  - id: quote-mid-tier-non-member
+    requirement: REQ-DISC-02
+    function: "wasma:pricing/calculator@0.1.0#calculate-quote"
+    args: [5000, false]
+    expected:
+      discount-pct: 5
+      discount-cents: 250
+      final-cents: 4750
+
+  - id: quote-negative-subtotal
+    requirement: REQ-DISC-02
+    function: "wasma:pricing/calculator@0.1.0#calculate-quote"
+    args: [-100, true]
+    expected:
+      discount-pct: -1
+      discount-cents: 0
+      final-cents: -1

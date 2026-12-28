@@ -72,3 +72,94 @@ try {
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
+
+// Validate examples/specification-to-wasm end-to-end (AN-081 / WI-001)
+const exampleDir = resolve("../examples/specification-to-wasm");
+const tmpOut = mkdtempSync(join(tmpdir(), "wasma-spec-to-wasm-"));
+const outWasm = join(tmpOut, "discount-calculator.wasm");
+try {
+  const broken = spawnSync(
+    executable,
+    ["verify", "recovery/broken-specification.json"],
+    { cwd: exampleDir, encoding: "utf8" },
+  );
+  assert.equal(broken.status, 1, "broken-specification.json must fail verify");
+  assert.match(broken.stdout + broken.stderr, /E_IF_BRANCH_TYPE/);
+
+  const valid = spawnSync(
+    executable,
+    ["verify", "generated/specification.json"],
+    { cwd: exampleDir, encoding: "utf8" },
+  );
+  assert.equal(valid.status, 0, valid.stdout + valid.stderr);
+
+  const built = spawnSync(
+    executable,
+    ["build", "generated/specification.json", "--output", outWasm],
+    { cwd: exampleDir, encoding: "utf8" },
+  );
+  assert.equal(built.status, 0, built.stdout + built.stderr);
+
+  const tested = spawnSync(
+    executable,
+    [
+      "test",
+      "--suite",
+      "generated/tests/discount-calculator.yaml",
+      "--component",
+      outWasm,
+    ],
+    { cwd: exampleDir, encoding: "utf8" },
+  );
+  assert.equal(tested.status, 0, tested.stdout + tested.stderr);
+  assert.match(tested.stdout, /11 passed/);
+
+  const runOk = spawnSync(
+    executable,
+    [
+      "--format",
+      "json",
+      "run",
+      "--component",
+      outWasm,
+      "--function",
+      "wasma:pricing/calculator@0.1.0#calculate-quote",
+      "--fuel",
+      "100000",
+      "12000",
+      "true",
+    ],
+    { cwd: exampleDir, encoding: "utf8" },
+  );
+  assert.equal(runOk.status, 0, runOk.stdout + runOk.stderr);
+  const okJson = JSON.parse(runOk.stdout);
+  assert.equal(okJson.success, true);
+  assert.equal(okJson.results[0]["final-cents"], 9600);
+  assert.ok(okJson.fuel_consumed > 0);
+
+  const runExhausted = spawnSync(
+    executable,
+    [
+      "--format",
+      "json",
+      "run",
+      "--component",
+      outWasm,
+      "--function",
+      "wasma:pricing/calculator@0.1.0#calculate-quote",
+      "--fuel",
+      "1",
+      "12000",
+      "true",
+    ],
+    { cwd: exampleDir, encoding: "utf8" },
+  );
+  assert.equal(runExhausted.status, 1, "fuel=1 must exhaust fuel");
+  assert.match(runExhausted.stdout + runExhausted.stderr, /fuel exhausted/i);
+
+  console.log(
+    "PASS: examples/specification-to-wasm verified (broken recovery, build, 11 tests, run, fuel exhaustion).",
+  );
+} finally {
+  rmSync(tmpOut, { recursive: true, force: true });
+}

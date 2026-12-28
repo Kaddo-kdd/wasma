@@ -1,0 +1,155 @@
+{
+  "ir_version": "0.5",
+  "spec_version": 1,
+  "wit_contract": {
+    "package": "wasma:pricing@0.1.0",
+    "world": "discount-calculator",
+    "export_interface": "calculator",
+    "import_interfaces": [],
+    "wit_file": "generated/wit/discount-calculator.wit"
+  },
+  "types": [
+    {
+      "name": "price_quote",
+      "fields": [
+        { "name": "discount_pct", "type": "i32" },
+        { "name": "discount_cents", "type": "i32" },
+        { "name": "final_cents", "type": "i32" }
+      ]
+    }
+  ],
+  "functions": [
+    {
+      "name": "discount_percent",
+      "export": true,
+      "wit_interface": "calculator",
+      "params": [
+        { "name": "subtotal_cents", "type": "i32" },
+        { "name": "is_member", "type": "bool" }
+      ],
+      "returns": "i32",
+      "requirements": ["REQ-DISC-01"],
+      "body": {
+        "op": "if",
+        "condition": {
+          "op": "lt_s",
+          "left": { "op": "param", "name": "subtotal_cents" },
+          "right": { "op": "const", "type": "i32", "value": 0 }
+        },
+        "then": { "op": "const", "type": "i32", "value": -1 },
+        "else": {
+          "op": "if",
+          "condition": {
+            "op": "gte_s",
+            "left": { "op": "param", "name": "subtotal_cents" },
+            "right": { "op": "const", "type": "i32", "value": 10000 }
+          },
+          "then": {
+            "op": "if",
+            "condition": { "op": "param", "name": "is_member" },
+            "then": { "op": "const", "type": "i32", "value": 20 },
+            "else": { "op": "const", "type": "i32", "value": 10 }
+          },
+          "else": {
+            "op": "if",
+            "condition": {
+              "op": "gte_s",
+              "left": { "op": "param", "name": "subtotal_cents" },
+              "right": { "op": "const", "type": "i32", "value": 5000 }
+            },
+            "then": {
+              "op": "if",
+              "condition": { "op": "param", "name": "is_member" },
+              "then": { "op": "const", "type": "i32", "value": 10 },
+              "else": { "op": "const", "type": "i32", "value": 5 }
+            },
+            "else": {
+              "op": "if",
+              "condition": { "op": "param", "name": "is_member" },
+              "then": { "op": "const", "type": "i32", "value": 5 },
+              "else": { "op": "const", "type": "i32", "value": 0 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "calculate_quote",
+      "export": true,
+      "wit_interface": "calculator",
+      "params": [
+        { "name": "subtotal_cents", "type": "i32" },
+        { "name": "is_member", "type": "bool" }
+      ],
+      "returns": "price_quote",
+      "requirements": ["REQ-DISC-02"],
+      "body": {
+        "op": "if",
+        "condition": {
+          "op": "lt_s",
+          "left": { "op": "param", "name": "subtotal_cents" },
+          "right": { "op": "const", "type": "i32", "value": 0 }
+        },
+        "then": {
+          "op": "record.construct",
+          "type": "price_quote",
+          "fields": {
+            "discount_pct": { "op": "const", "type": "i32", "value": -1 },
+            "discount_cents": { "op": "const", "type": "i32", "value": 0 },
+            "final_cents": { "op": "const", "type": "i32", "value": -1 }
+          }
+        },
+        "else": {
+          "op": "record.construct",
+          "type": "price_quote",
+          "fields": {
+            "discount_pct": {
+              "op": "call",
+              "function": "discount_percent",
+              "args": [
+                { "op": "param", "name": "subtotal_cents" },
+                { "op": "param", "name": "is_member" }
+              ]
+            },
+            "discount_cents": {
+              "op": "div_s",
+              "left": {
+                "op": "mul",
+                "left": { "op": "param", "name": "subtotal_cents" },
+                "right": {
+                  "op": "call",
+                  "function": "discount_percent",
+                  "args": [
+                    { "op": "param", "name": "subtotal_cents" },
+                    { "op": "param", "name": "is_member" }
+                  ]
+                }
+              },
+              "right": { "op": "const", "type": "i32", "value": 100 }
+            },
+            "final_cents": {
+              "op": "sub",
+              "left": { "op": "param", "name": "subtotal_cents" },
+              "right": {
+                "op": "div_s",
+                "left": {
+                  "op": "mul",
+                  "left": { "op": "param", "name": "subtotal_cents" },
+                  "right": {
+                    "op": "call",
+                    "function": "discount_percent",
+                    "args": [
+                      { "op": "param", "name": "subtotal_cents" },
+                      { "op": "param", "name": "is_member" }
+                    ]
+                  }
+                },
+                "right": { "op": "const", "type": "i32", "value": 100 }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

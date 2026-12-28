@@ -2,6 +2,8 @@
 import Site from "../layouts/Site.astro";
 import { Image } from "astro:assets";
 import banner from "../assets/wasma-banner.png";
+import pkg from "../../package.json";
+const releaseTag = `v${pkg.version}`;
 const capabilities = [
   [
     "01",
@@ -89,7 +91,12 @@ const code =
         />
       </figure>
       <div class="status-strip">
-        <span class="pill">En desarrollo activo</span>
+        <a
+          class="pill"
+          href={`https://github.com/Kaddo-kdd/wasma/releases/tag/${releaseTag}`}
+        >
+          {releaseTag}
+        </a>
         <p>
           Un núcleo funcional. Una evolución abierta. Consulta el estado y los
           límites de cada capacidad.
@@ -104,26 +111,33 @@ const code =
     <div class="container">
       <div class="section-heading">
         <div>
-          <div class="eyebrow">01 / Del contrato al componente</div>
+          <div class="eyebrow">
+            01 / De la especificación a WebAssembly verificado
+          </div>
           <h2>
-            Una intención.
+            From specification
             <br />
-            Un recorrido verificable.
+            to verified WebAssembly.
           </h2>
         </div>
         <p>
-          La IA participa en la construcción. La validación y la ejecución
-          tienen contratos explícitos.
+          El humano define la intención en Markdown, el LLM genera artefactos
+          declarativos y Wasma (<code>agent-native</code>) verifica, compila y
+          prueba el componente antes de ejecutarlo.
         </p>
       </div>
-      <div class="pipeline" aria-label="Flujo de construcción y ejecución">
+      <div
+        class="pipeline pipeline-7"
+        aria-label="Flujo de especificación a WebAssembly verificado"
+      >
         {[
-          ["Specification", "La intención"],
-          ["Semantic IR", "La estructura"],
-          ["Verification", "Las reglas"],
-          ["Compilation", "El artefacto"],
-          ["WebAssembly", "El componente"],
-          ["Runtime", "La ejecución"],
+          ["Markdown Spec", "Intención humana"],
+          ["LLM", "Genera artefactos"],
+          ["JSON + WIT + YAML", "Modelo, contrato y pruebas"],
+          ["Wasma Verify", "Reglas y tipos"],
+          ["Wasma Build", "Compilación determinista"],
+          ["Wasma Test", "Suites de aceptación"],
+          ["Verified WASM", "Artefacto ejecutable"],
         ].map(([name, desc], i) => (
           <div>
             <span>0{i + 1} /</span>
@@ -131,6 +145,34 @@ const code =
             <small>{desc}</small>
           </div>
         ))}
+      </div>
+      <div class="role-strip">
+        <div>
+          <strong>Humano</strong>
+          <p>Define reglas de negocio, fronteras y criterios de aceptación.</p>
+        </div>
+        <div>
+          <strong>LLM</strong>
+          <p>
+            Traduce la especificación a <code>JSON</code> (modelo declarativo),{" "}
+            <code>WIT</code> (contratos) y <code>YAML</code> (pruebas).
+          </p>
+        </div>
+        <div>
+          <strong>Wasma CLI</strong>
+          <p>
+            Valida, compila y ejecuta con límites de fuel — sin depender del LLM
+            en producción.
+          </p>
+        </div>
+      </div>
+      <div class="actions">
+        <a class="button primary" href="/docs/ai-workflow/">
+          Probar el flujo asistido por IA <span aria-hidden="true">↗</span>
+        </a>
+        <a class="button" href="/docs/execution-and-fuel/">
+          Inspección, ejecución y fuel <span aria-hidden="true">→</span>
+        </a>
       </div>
     </div>
   </section>

@@ -8,6 +8,8 @@ const expected = [
   "docs",
   "docs/installation",
   "docs/first-component",
+  "docs/ai-workflow",
+  "docs/execution-and-fuel",
   "docs/concepts",
   "docs/cli",
   "docs/security",

@@ -52,6 +52,7 @@ export default defineConfig({
             { label: "Descargas", link: "/download/" },
             { label: "Instalación", slug: "docs/installation" },
             { label: "Primer componente", slug: "docs/first-component" },
+            { label: "Flujo asistido por IA", slug: "docs/ai-workflow" },
           ],
         },
         {
@@ -59,6 +60,10 @@ export default defineConfig({
           items: [
             { label: "Conceptos", slug: "docs/concepts" },
             { label: "Referencia CLI", slug: "docs/cli" },
+            {
+              label: "Inspección, ejecución y fuel",
+              slug: "docs/execution-and-fuel",
+            },
             { label: "Runtime", slug: "docs/runtime" },
             { label: "Seguridad", slug: "docs/security" },
             { label: "Rendimiento", slug: "docs/performance" },

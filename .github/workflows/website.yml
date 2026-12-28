@@ -5,6 +5,7 @@ on:
     paths:
       [
         "website/**",
+        "examples/specification-to-wasm/**",
         "netlify.toml",
         ".github/workflows/website.yml",
         "knowledge/delivery/initiatives/**",
@@ -18,6 +19,7 @@ on:
     paths:
       [
         "website/**",
+        "examples/specification-to-wasm/**",
         "netlify.toml",
         ".github/workflows/website.yml",
         "knowledge/delivery/initiatives/**",

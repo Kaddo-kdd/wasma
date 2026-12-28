@@ -250,6 +250,13 @@ p {
 .pipeline.pipeline-7 {
   grid-template-columns: repeat(7, 1fr);
 }
+.flow-diagram {
+  margin: 0;
+}
+.flow-diagram .zoomable-image-frame {
+  margin: 0;
+  border-radius: 14px;
+}
 .role-strip {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

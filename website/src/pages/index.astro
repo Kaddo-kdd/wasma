@@ -126,26 +126,13 @@ const code =
           componente antes de ejecutarlo.
         </p>
       </div>
-      <div
-        class="pipeline pipeline-7"
-        aria-label="Flujo de especificación a WebAssembly verificado"
-      >
-        {[
-          ["Markdown Spec", "Intención humana"],
-          ["LLM", "Genera artefactos"],
-          ["JSON + WIT + YAML", "Modelo, contrato y pruebas"],
-          ["Wasma Verify", "Reglas y tipos"],
-          ["Wasma Build", "Compilación determinista"],
-          ["Wasma Test", "Suites de aceptación"],
-          ["Verified WASM", "Artefacto ejecutable"],
-        ].map(([name, desc], i) => (
-          <div>
-            <span>0{i + 1} /</span>
-            <strong>{name}</strong>
-            <small>{desc}</small>
-          </div>
-        ))}
-      </div>
+      <figure class="flow-diagram">
+        <img
+          src="/images/wasma-flow-diagram.jpg"
+          alt="Diagrama del flujo de Wasma: Fase 1 de construcción con LLM (Especificación Markdown, LLM o Agente, artefactos JSON, WIT y YAML) y Fase 2 determinista sin LLM en Wasma CLI y Runtime (wasma verify, wasma build, wasma test y wasma run con Store efímero y fuel), con ciclo de retroalimentación de diagnósticos de error hacia el LLM"
+          loading="lazy"
+        />
+      </figure>
       <div class="role-strip">
         <div>
           <strong>Humano</strong>

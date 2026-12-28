@@ -228,7 +228,9 @@ function attachExpandControls(target, dialog) {
 
 function initZoomableImages() {
   const imgs = Array.from(
-    document.querySelectorAll(".sl-markdown-content img, .prose img"),
+    document.querySelectorAll(
+      ".sl-markdown-content img, .prose img, .flow-diagram img",
+    ),
   ).filter((img) => {
     if (img.closest(".zoomable-image-frame, dialog, header, footer, nav")) {
       return false;

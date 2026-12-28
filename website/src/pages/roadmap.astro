@@ -1,7 +1,26 @@
 ---
 import Site from "../layouts/Site.astro";
 import { readActiveRoadmap, readRoadmap } from "../lib/roadmap.mjs";
-const activeMilestones = readActiveRoadmap();
+
+interface RoadmapInitiative {
+  id: string;
+  title: string;
+  status: string;
+  label: string;
+  source: string;
+}
+
+interface ActiveMilestone {
+  id: string;
+  milestone: string;
+  title: string;
+  status: string;
+  label: string;
+  source: string;
+  initiatives: RoadmapInitiative[];
+}
+
+const activeMilestones: ActiveMilestone[] = readActiveRoadmap();
 const historyRows = readRoadmap();
 
 const activeMeta: Record<

@@ -5,7 +5,8 @@ description: Ejemplo completo e interactivo desde una especificación Markdown h
 
 import WorkflowDemo from "../../../components/WorkflowDemo.astro";
 
-> **¿Buscas un Hola Mundo rápido?** Empieza por [Primer componente](/docs/first-component/) (`identity.json` en 1 minuto). Aquí recorres un **caso de negocio completo** (`discount-calculator`) con especificación Markdown, contrato WIT, suite de 11 pruebas, recuperación de errores y uso con LLMs o agentes.
+> **¿Buscas un Hola Mundo rápido?** Empieza por [Primer componente](/docs/first-component/) (`identity.json` en 1 minuto).
+> **¿Ya entiendes el flujo y quieres construir tu propio componente?** Salta directo al [Prompt para agentes](#prompt-para-agentes).
 
 Convierte una especificación Markdown en un componente WebAssembly determinista:
 el **humano** define reglas, un **LLM o agente** propone artefactos declarativos (`JSON` + `WIT` + `YAML`)
@@ -59,12 +60,11 @@ flowchart LR
   T -- "11/11 pass" --> R["Inspección WIT +\nwasma run --fuel"]
 ```
 
-<details>
-<summary>Copiar prompt reutilizable para agentes (agnóstico al proveedor de LLM)</summary>
+### Prompt para agentes
 
-Fuente: [`examples/specification-to-wasm/agent-prompt.md`](https://github.com/Kaddo-kdd/wasma/blob/main/examples/specification-to-wasm/agent-prompt.md)
+Copia este prompt en **Claude Code, Codex, OpenCode, Antigravity** o cualquier agente con acceso a terminal para pasar de tu propia `specification.md` a un componente WebAssembly verificado y probado ([fuente en GitHub](https://github.com/Kaddo-kdd/wasma/blob/main/examples/specification-to-wasm/agent-prompt.md)):
 
-```text
+```text title="agent-prompt.md"
 You are operating inside a repository with `wasma` CLI available in the terminal.
 
 Goal: Transform `specification.md` into a verified, compiled, tested, and fuel-budgeted WebAssembly component.
@@ -78,8 +78,6 @@ Goal: Transform `specification.md` into a verified, compiled, tested, and fuel-b
 7. Estimate and validate a bounded fuel budget via `wasma --format json run --fuel <budget>`: record `fuel_consumed`, apply a safety margin within policy limits, and never disable `--fuel`.
 8. Report artifact paths, SHA-256, test summary, and JSON run outputs.
 ```
-
-</details>
 
 ## Error y recuperación real
 

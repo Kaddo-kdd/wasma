@@ -33,8 +33,9 @@ que una especificación refleje correctamente la intención humana.
 
 1. [Instala la CLI](/docs/installation/) desde el repositorio.
 2. [Construye tu primer componente](/docs/first-component/) con un ejemplo mínimo offline (`identity.json`).
-3. Recorre el ejemplo completo [De especificación a WASM](/docs/ai-workflow/) (reglas de negocio, contrato WIT, demo interactiva y ciclo con agentes).
-4. Consulta [inspección, ejecución y control de fuel](/docs/execution-and-fuel/), los [conceptos](/docs/concepts/) y las [fronteras de seguridad](/docs/security/).
+3. Recorre el ejemplo completo [De especificación a WASM](/docs/ai-workflow/) (reglas de negocio, contrato WIT y demo interactiva).
+4. **Empieza a construir:** copia el [prompt para agentes](/docs/ai-workflow/#prompt-para-agentes) y úsalo con tu propia especificación Markdown.
+5. Consulta [inspección, ejecución y control de fuel](/docs/execution-and-fuel/), los [conceptos](/docs/concepts/) y las [fronteras de seguridad](/docs/security/).
 
 ## Dos momentos diferentes
 

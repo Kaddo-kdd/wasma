@@ -411,10 +411,10 @@ p {
 .author-panel {
   display: grid;
   grid-template-columns: 1fr 1.15fr;
-  gap: 48px;
+  gap: 32px;
   background: var(--surface);
   border: 1px solid var(--line);
-  padding: 48px 44px;
+  padding: 28px 32px;
   border-radius: 12px;
 }
 .author-profile {
@@ -422,44 +422,38 @@ p {
   flex-direction: column;
 }
 .author-profile .eyebrow {
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 .author-name {
-  font-size: clamp(2rem, 3.2vw, 2.6rem);
+  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
   line-height: 1.15;
   letter-spacing: -0.02em;
   color: var(--text);
-  margin: 0 0 8px;
+  margin: 0 0 6px;
 }
 .author-role {
   font-family: var(--font-mono);
-  font-size: 0.88rem;
+  font-size: 0.8rem;
   color: var(--accent);
-  margin: 0 0 20px;
+  margin: 0 0 14px;
   letter-spacing: 0.02em;
 }
-.author-lead-group {
-  margin: 0 0 28px;
-}
 .author-lead {
-  font-size: 1.02rem;
-  line-height: 1.75;
+  font-size: 0.9rem;
+  line-height: 1.6;
   color: var(--muted);
-  margin: 0 0 14px;
-}
-.author-lead:last-child {
-  margin-bottom: 0;
+  margin: 0 0 16px;
 }
 .author-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px 20px;
+  gap: 10px 16px;
   margin-top: auto;
-  padding-top: 20px;
+  padding-top: 14px;
   border-top: 1px solid var(--line);
 }
 .author-link {
-  font-size: 0.88rem;
+  font-size: 0.82rem;
   color: var(--accent);
   display: inline-flex;
   align-items: center;
@@ -477,10 +471,10 @@ p {
 .author-narrative {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 14px;
 }
 .narrative-card {
-  padding-bottom: 24px;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
 }
 .narrative-card:last-child {
@@ -489,22 +483,22 @@ p {
 }
 .narrative-tag {
   display: inline-block;
-  font: 0.76rem var(--font-mono);
+  font: 0.7rem var(--font-mono);
   color: var(--accent);
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 .narrative-card h3 {
-  font-size: 1.15rem;
+  font-size: 0.98rem;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.3;
   color: var(--text);
-  margin: 0 0 10px;
+  margin: 0 0 4px;
 }
 .narrative-card p {
-  font-size: 0.92rem;
-  line-height: 1.7;
+  font-size: 0.84rem;
+  line-height: 1.5;
   color: var(--muted);
   margin: 0;
 }

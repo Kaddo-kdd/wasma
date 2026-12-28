@@ -35,6 +35,13 @@ export default defineConfig({
             content: "https://wasma.org/brand/social.png",
           },
         },
+        {
+          tag: "script",
+          attrs: {
+            type: "module",
+            src: "/mermaid-init.js",
+          },
+        },
         ...(process.env.CONTEXT === "deploy-preview"
           ? [
               {
@@ -73,7 +80,10 @@ export default defineConfig({
           label: "Ejemplos",
           items: [
             { label: "Motor de reglas", slug: "docs/examples/business-rules" },
-            { label: "Host Rust embebido", slug: "docs/examples/embedded-host" },
+            {
+              label: "Host Rust embebido",
+              slug: "docs/examples/embedded-host",
+            },
           ],
         },
         {

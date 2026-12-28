@@ -17,3 +17,17 @@
   --sl-color-bg-nav: #fff;
   --sl-color-bg-sidebar: #f1eee9;
 }
+.mermaid {
+  display: flex;
+  justify-content: center;
+  padding: 1.25rem;
+  margin: 1.25rem 0;
+  border-radius: 10px;
+  border: 1px solid var(--sl-color-hairline-shade, #302a3b);
+  background: var(--sl-color-bg-nav, #131019);
+  overflow-x: auto;
+}
+.mermaid svg {
+  max-width: 100%;
+  height: auto;
+}

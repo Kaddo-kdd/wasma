@@ -16,6 +16,9 @@ import {
   CANONICAL_REPO_URL,
 } from "../src/lib/deployment.ts";
 
+const pkgVersion = readPackageVersion();
+const webVersionLabel = `web v${pkgVersion}`;
+
 test("link check rejects missing files and fragments, accepts real fragments", () => {
   const root = mkdtempSync(join(tmpdir(), "wasma-links-"));
   try {
@@ -60,7 +63,7 @@ test("1. deployment: COMMIT_REF válido de Netlify", () => {
   assert.equal(meta.fullSha, sha);
   assert.equal(meta.shortSha, "0123456");
   assert.equal(meta.commitUrl, `https://github.com/Kaddo-kdd/wasma/commit/${sha}`);
-  assert.equal(meta.versionLabel, "web v0.1.0");
+  assert.equal(meta.versionLabel, webVersionLabel);
 });
 
 test("2. deployment: GITHUB_SHA válido", () => {
@@ -93,7 +96,7 @@ test("4. deployment: Ausencia de variables de CI", () => {
   assert.equal(meta.fullSha, null);
   assert.equal(meta.shortSha, null);
   assert.equal(meta.commitUrl, null);
-  assert.equal(meta.versionLabel, "web v0.1.0");
+  assert.equal(meta.versionLabel, webVersionLabel);
 });
 
 test("5. deployment: SHA inválido, truncado o con caracteres no hexadecimales", () => {
@@ -159,8 +162,8 @@ test("7. deployment: Git no disponible", () => {
 
 test("8. deployment: Versión web separada de la CLI", () => {
   const meta = resolveDeploymentMeta({});
-  assert.equal(meta.version, "0.1.0");
-  assert.equal(meta.versionLabel, "web v0.1.0");
+  assert.equal(meta.version, pkgVersion);
+  assert.equal(meta.versionLabel, webVersionLabel);
   assert.ok(meta.versionLabel.startsWith("web v"));
   assert.ok(!meta.versionLabel.toLowerCase().includes("wasma"));
 });
@@ -182,7 +185,7 @@ test("10. deployment: Renderizado de dev sin enlace", () => {
   const meta = resolveDeploymentMeta({}, { gitFn: () => null });
   assert.equal(meta.isCommit, false);
   const html = renderDeploymentHtml(meta);
-  assert.ok(html.includes("web v0.1.0"));
+  assert.ok(html.includes(webVersionLabel));
   assert.ok(html.includes("dev"));
   assert.ok(!html.includes("<a"));
   assert.ok(!html.includes("href"));
@@ -200,7 +203,7 @@ test("11. deployment: HTML estático generado con los metadatos correctos", () =
     commitMetaEl.attr("aria-label"),
     "Versión y procedencia del despliegue",
   );
-  assert.equal($commit(".deploy-version").text(), "web v0.1.0");
+  assert.equal($commit(".deploy-version").text(), webVersionLabel);
   assert.equal(
     $commit("a.commit-link").attr("href"),
     "https://github.com/Kaddo-kdd/wasma/commit/4900ab0e57b65587f4b6debcef00521f0ad45ab7",

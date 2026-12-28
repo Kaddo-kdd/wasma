@@ -29,6 +29,7 @@ const deployMeta = getDeploymentMeta();
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content="https://wasma.org/brand/social.png" />
     <meta name="twitter:card" content="summary_large_image" />
+    <script type="module" src="/mermaid-init.js"></script>
     {preview && <meta name="robots" content="noindex,nofollow" />}
     <script is:inline>
       try {
@@ -93,9 +94,14 @@ const deployMeta = getDeploymentMeta();
         <Brand />
         <p>De la especificación al mundo real.</p>
         <small>Open source · Licencia MIT</small>
-        <div class="deploy-meta" aria-label="Versión y procedencia del despliegue">
+        <div
+          class="deploy-meta"
+          aria-label="Versión y procedencia del despliegue"
+        >
           <span class="deploy-version">{deployMeta.versionLabel}</span>
-          <span class="meta-sep" aria-hidden="true">·</span>
+          <span class="meta-sep" aria-hidden="true">
+            ·
+          </span>
           {deployMeta.isCommit ? (
             <a
               class="commit-link"
@@ -133,9 +139,7 @@ const deployMeta = getDeploymentMeta();
         <a href="https://github.com/Kaddo-kdd/wasma#contribuir">
           Contribuir ↗
         </a>
-        <a href="https://github.com/Kaddo-kdd/wasma/releases">
-          Releases ↗
-        </a>
+        <a href="https://github.com/Kaddo-kdd/wasma/releases">Releases ↗</a>
         <a href="https://github.com/Kaddo-kdd/wasma/blob/main/LICENSE">
           Licencia ↗
         </a>

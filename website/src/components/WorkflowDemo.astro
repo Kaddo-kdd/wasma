@@ -21,13 +21,13 @@ const yamlTests = readFileSync(
   "utf8",
 ).trim();
 
-const verifyOutput = `$ agent-native verify generated/specification.json
+const verifyOutput = `$ wasma verify generated/specification.json
 Verification SUCCESSFUL: generated/specification.json
 Type: Semantic IR
 Status: Valid (0 errors)
 # Exit code: 0`;
 
-const buildOutput = `$ agent-native build generated/specification.json --output ./discount-calculator.wasm
+const buildOutput = `$ wasma build generated/specification.json --output ./discount-calculator.wasm
 Build SUCCESSFUL: Component 'unnamed_component'
 Mode:       synthesizer
 WASM Size:  1286 bytes
@@ -35,7 +35,7 @@ SHA-256:    41854a519f27c400d6b677997f2f77a9b7ec8ad8a37136e47239ba1308d1a943
 Output:     ./discount-calculator.wasm
 # Exit code: 0`;
 
-const testOutput = `$ agent-native test --suite generated/tests/discount-calculator.yaml --component ./discount-calculator.wasm
+const testOutput = `$ wasma test --suite generated/tests/discount-calculator.yaml --component ./discount-calculator.wasm
 Test Suite:  discount-calculator-acceptance
 Component:   ./discount-calculator.wasm
 Results:     11 total, 11 passed, 0 failed, 0 errored
@@ -55,7 +55,7 @@ Results:     11 total, 11 passed, 0 failed, 0 errored
 Suite Result: PASSED
 # Exit code: 0`;
 
-const runOutput = `$ agent-native --format json run --component ./discount-calculator.wasm \\
+const runOutput = `$ wasma --format json run --component ./discount-calculator.wasm \\
   --function "wasma:pricing/calculator@0.1.0#calculate-quote" \\
   --fuel 100000 12000 true
 
@@ -119,8 +119,8 @@ const stages = [
     label: "Verify",
     title: "Etapa 4 — Verificación estática",
     summary:
-      "agent-native verify comprueba el esquema, los tipos y los operadores de Semantic IR antes de compilar una sola instrucción WebAssembly.",
-    file: "agent-native verify generated/specification.json",
+      "wasma verify comprueba el esquema, los tipos y los operadores de Semantic IR antes de compilar una sola instrucción WebAssembly.",
+    file: "wasma verify generated/specification.json",
     content: verifyOutput,
   },
   {
@@ -129,8 +129,8 @@ const stages = [
     label: "Build",
     title: "Etapa 5 — Compilación determinista",
     summary:
-      "agent-native build compila el IR verificado y el contrato WIT en un componente WebAssembly determinista con hash SHA-256 reproducible.",
-    file: "agent-native build generated/specification.json --output ./discount-calculator.wasm",
+      "wasma build compila el IR verificado y el contrato WIT en un componente WebAssembly determinista con hash SHA-256 reproducible.",
+    file: "wasma build generated/specification.json --output ./discount-calculator.wasm",
     content: buildOutput,
   },
   {
@@ -139,8 +139,8 @@ const stages = [
     label: "Test",
     title: "Etapa 6 — Ejecución de pruebas declarativas",
     summary:
-      "agent-native test ejecuta los 11 casos de aceptación YAML (rutas exitosas, fronteras y manejo de errores) contra el componente compilado.",
-    file: "agent-native test --suite generated/tests/discount-calculator.yaml --component ./discount-calculator.wasm",
+      "wasma test ejecuta los 11 casos de aceptación YAML (rutas exitosas, fronteras y manejo de errores) contra el componente compilado.",
+    file: "wasma test --suite generated/tests/discount-calculator.yaml --component ./discount-calculator.wasm",
     content: testOutput,
   },
   {
@@ -149,8 +149,8 @@ const stages = [
     label: "Run",
     title: "Etapa 7 — Ejecución controlada con fuel",
     summary:
-      "agent-native run invoca la función exportada en un Store efímero con presupuesto de fuel explícito y devuelve el resultado estructurado y el fuel consumido real.",
-    file: "agent-native --format json run --component ./discount-calculator.wasm ...",
+      "wasma run invoca la función exportada en un Store efímero con presupuesto de fuel explícito y devuelve el resultado estructurado y el fuel consumido real.",
+    file: "wasma --format json run --component ./discount-calculator.wasm ...",
     content: runOutput,
   },
 ];
@@ -161,8 +161,8 @@ const stages = [
     <strong>Demostración reproducida (salidas capturadas):</strong> los
     artefactos se leen directamente desde
     <code>examples/specification-to-wasm/</code> y las salidas de CLI fueron
-    capturadas ejecutando <code>agent-native</code> localmente. Esta página no
-    ejecuta un LLM ni compila WebAssembly en el navegador.
+    capturadas ejecutando <code>wasma</code> localmente. Esta página no ejecuta
+    un LLM ni compila WebAssembly en el navegador.
   </div>
 
   <div

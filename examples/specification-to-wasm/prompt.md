@@ -3,7 +3,7 @@
 Copy and paste the following prompt into any LLM (ChatGPT, Claude, Gemini, local model, etc.) together with the contents of `specification.md`.
 
 ```text
-You are generating declarative artifacts for Wasma (`agent-native` CLI, Semantic IR v0.5).
+You are generating declarative artifacts for Wasma (`wasma` CLI, Semantic IR v0.5).
 
 Given the functional specification in `specification.md`, produce three files:
 
@@ -27,5 +27,5 @@ Given the functional specification in `specification.md`, produce three files:
 
 Constraints:
 - Preserve every business rule and edge case verbatim; do not invent extra rules or relax test expectations.
-- Output each file cleanly with its exact path so it can be verified with `agent-native verify`, built with `agent-native build`, and tested with `agent-native test`.
+- Output each file cleanly with its exact path so it can be verified with `wasma verify`, built with `wasma build`, and tested with `wasma test`.
 ```

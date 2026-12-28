@@ -1,11 +1,11 @@
 # Expected Outputs (Captured Reference Evidence)
 
-> **Transparency notice:** These outputs were captured by executing the real `agent-native` CLI (`target/release/agent-native`) against the versioned files in this directory. They are provided as reproducible reference evidence — run the commands locally to verify on your machine.
+> **Transparency notice:** These outputs were captured by executing the real `wasma` CLI against the versioned files in this directory. They are provided as reproducible reference evidence — run the commands locally to verify on your machine.
 
 ## 1. Error Detection (`recovery/broken-specification.json`)
 
 ```text
-$ agent-native verify recovery/broken-specification.json
+$ wasma verify recovery/broken-specification.json
 Verification FAILED: recovery/broken-specification.json
 Found 1 error(s):
   [E_IF_BRANCH_TYPE] 'if' branches must return the same type, found then='bool' and else='i32'. (at $.functions[0].body)
@@ -15,7 +15,7 @@ Found 1 error(s):
 ## 2. Verification (`generated/specification.json`)
 
 ```text
-$ agent-native verify generated/specification.json
+$ wasma verify generated/specification.json
 Verification SUCCESSFUL: generated/specification.json
 Type: Semantic IR
 Status: Valid (0 errors)
@@ -25,7 +25,7 @@ Status: Valid (0 errors)
 ## 3. Build
 
 ```text
-$ agent-native build generated/specification.json --output ./discount-calculator.wasm
+$ wasma build generated/specification.json --output ./discount-calculator.wasm
 Build SUCCESSFUL: Component 'unnamed_component'
 Mode:       synthesizer
 WASM Size:  1286 bytes
@@ -37,7 +37,7 @@ Output:     ./discount-calculator.wasm
 ## 4. Acceptance Test Suite
 
 ```text
-$ agent-native test --suite generated/tests/discount-calculator.yaml --component ./discount-calculator.wasm
+$ wasma test --suite generated/tests/discount-calculator.yaml --component ./discount-calculator.wasm
 Test Suite:  discount-calculator-acceptance
 Component:   ./discount-calculator.wasm
 Results:     11 total, 11 passed, 0 failed, 0 errored
@@ -58,7 +58,7 @@ Suite Result: PASSED
 # Exit code: 0
 ```
 
-## 5. Execution (`agent-native run`) & Fuel Control
+## 5. Execution (`wasma run`) & Fuel Control
 
 ### Successful invocation (`calculate-quote`, `--fuel 100000`)
 

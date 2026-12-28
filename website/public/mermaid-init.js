@@ -32,10 +32,10 @@ function createLightbox() {
 
   dialog = document.createElement("dialog");
   dialog.className = "mermaid-modal";
-  dialog.setAttribute("aria-label", "Vista ampliada del diagrama");
+  dialog.setAttribute("aria-label", "Vista ampliada en pantalla completa");
   dialog.innerHTML = `
     <div class="mermaid-modal-bar">
-      <span class="mermaid-modal-title">Diagrama</span>
+      <span class="mermaid-modal-title">Vista ampliada</span>
       <div class="mermaid-modal-controls">
         <button type="button" data-zoom="out" aria-label="Alejar">−</button>
         <span class="mermaid-zoom-pct" aria-live="polite">100%</span>
@@ -50,6 +50,7 @@ function createLightbox() {
   `;
   document.body.appendChild(dialog);
 
+  const titleEl = dialog.querySelector(".mermaid-modal-title");
   const stage = dialog.querySelector(".mermaid-modal-stage");
   const canvas = dialog.querySelector(".mermaid-modal-canvas");
   const pct = dialog.querySelector(".mermaid-zoom-pct");
@@ -72,21 +73,28 @@ function createLightbox() {
     applyTransform();
   }
 
-  function computeFitScale(svg) {
-    const vb = svg.viewBox?.baseVal;
-    const rect = svg.getBoundingClientRect();
-    const svgW = (vb && vb.width > 0 ? vb.width : rect.width) || 800;
-    const svgH = (vb && vb.height > 0 ? vb.height : rect.height) || 400;
+  function computeFitScale(el) {
+    let natW = 0;
+    let natH = 0;
+    if (el.tagName.toLowerCase() === "svg") {
+      const vb = el.viewBox?.baseVal;
+      const rect = el.getBoundingClientRect();
+      natW = (vb && vb.width > 0 ? vb.width : rect.width) || 800;
+      natH = (vb && vb.height > 0 ? vb.height : rect.height) || 400;
+    } else if (el.tagName.toLowerCase() === "img") {
+      natW = el.naturalWidth || el.width || 1200;
+      natH = el.naturalHeight || el.height || 675;
+    }
     const pad = 48;
     const availW = Math.max(200, stage.clientWidth - pad);
     const availH = Math.max(200, stage.clientHeight - pad);
-    const ratio = Math.min(availW / svgW, availH / svgH);
-    return Math.min(4, Math.max(0.5, Math.round(ratio * 100) / 100));
+    const ratio = Math.min(availW / natW, availH / natH);
+    return Math.min(4, Math.max(0.25, Math.round(ratio * 100) / 100));
   }
 
   function fitToScreen() {
-    const svg = canvas.querySelector("svg");
-    fitScale = svg ? computeFitScale(svg) : 1;
+    const media = canvas.querySelector("svg, img");
+    fitScale = media ? computeFitScale(media) : 1;
     scale = fitScale;
     tx = 0;
     ty = 0;
@@ -94,6 +102,7 @@ function createLightbox() {
   }
 
   dialog.openDiagram = (svgEl) => {
+    titleEl.textContent = "Diagrama";
     canvas.innerHTML = "";
     const clone = svgEl.cloneNode(true);
     const vb = svgEl.viewBox?.baseVal;
@@ -111,6 +120,33 @@ function createLightbox() {
     canvas.appendChild(clone);
     dialog.showModal();
     requestAnimationFrame(fitToScreen);
+  };
+
+  dialog.openImage = (imgEl) => {
+    titleEl.textContent = imgEl.getAttribute("alt")
+      ? "Imagen ampliada"
+      : "Imagen";
+    canvas.innerHTML = "";
+    const clone = document.createElement("img");
+    clone.src = imgEl.currentSrc || imgEl.src;
+    clone.alt = imgEl.alt || "";
+    clone.draggable = false;
+    clone.style.maxWidth = "none";
+    clone.style.maxHeight = "none";
+    clone.style.display = "block";
+    if (imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+      clone.width = imgEl.naturalWidth;
+      clone.height = imgEl.naturalHeight;
+    }
+    canvas.appendChild(clone);
+    dialog.showModal();
+    if (clone.complete) {
+      requestAnimationFrame(fitToScreen);
+    } else {
+      clone.addEventListener("load", () => requestAnimationFrame(fitToScreen), {
+        once: true,
+      });
+    }
   };
 
   window.addEventListener("resize", () => {
@@ -190,6 +226,58 @@ function attachExpandControls(target, dialog) {
   });
 }
 
+function initZoomableImages() {
+  const imgs = Array.from(
+    document.querySelectorAll(".sl-markdown-content img, .prose img"),
+  ).filter((img) => {
+    if (img.closest(".zoomable-image-frame, dialog, header, footer, nav")) {
+      return false;
+    }
+    return true;
+  });
+  if (!imgs.length) return;
+
+  const dialog = createLightbox();
+
+  for (const img of imgs) {
+    const wrap = () => {
+      if (img.naturalWidth > 0 && img.naturalWidth < 200) return;
+      if (img.closest(".zoomable-image-frame")) return;
+
+      const frame = document.createElement("div");
+      frame.className = "zoomable-image-frame";
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "mermaid-expand-btn";
+      btn.setAttribute("aria-label", "Ampliar imagen en pantalla completa");
+      btn.textContent = "Ampliar ⤢";
+
+      img.parentNode?.insertBefore(frame, img);
+      frame.append(btn, img);
+
+      img.tabIndex = 0;
+      img.classList.add("zoomable-img");
+
+      const open = () => dialog.openImage(img);
+      btn.addEventListener("click", open);
+      img.addEventListener("click", open);
+      img.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          open();
+        }
+      });
+    };
+
+    if (img.complete) {
+      wrap();
+    } else {
+      img.addEventListener("load", wrap, { once: true });
+    }
+  }
+}
+
 async function initMermaid() {
   const blocks = collectMermaidBlocks();
   const existing = Array.from(
@@ -255,8 +343,13 @@ async function initMermaid() {
   });
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", () => void initMermaid());
-} else {
+function boot() {
+  initZoomableImages();
   void initMermaid();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", boot);
+} else {
+  boot();
 }

@@ -17,13 +17,20 @@
   --sl-color-bg-nav: #fff;
   --sl-color-bg-sidebar: #f1eee9;
 }
-.mermaid-frame {
+.mermaid-frame,
+.zoomable-image-frame {
   position: relative;
   margin: 1.25rem 0;
   border-radius: 10px;
   border: 1px solid var(--sl-color-hairline-shade, #302a3b);
   background: var(--sl-color-bg-nav, #131019);
   overflow: hidden;
+}
+.zoomable-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: zoom-in;
 }
 .mermaid-expand-btn {
   position: absolute;

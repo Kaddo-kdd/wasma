@@ -50,6 +50,17 @@ const capabilities = [
 ];
 const code =
   "wasma verify identity.json\nwasma build identity.json --output identity.wasm\nwasma run --component identity.wasm \\\n  --function identity --fuel 100000 42";
+const agentPrompt = `Trabajarás en este proyecto siguiendo el ciclo completo de Wasma (\`wasma\` CLI).
+
+1. A partir de mis requisitos, genera o actualiza:
+   - Semantic IR v0.5 (*.json)
+   - Contrato WIT (*.wit)
+   - Suite de pruebas independiente (*.yaml) con casos exitosos, fronteras y errores
+2. Verifica con \`wasma verify <ir.json>\`. Si falla, corrige el IR/WIT según el diagnóstico sin alterar las reglas de negocio.
+3. Compila con \`wasma build <ir.json> --output <componente.wasm>\` y registra el SHA-256.
+4. Prueba con \`wasma test --suite <suite.yaml> --component <componente.wasm>\`. Si falla un caso, corrige el IR y recompila; nunca debilites ni borres pruebas.
+5. Ejecuta con \`wasma --format json run --component <componente.wasm> --function "<export>" --fuel <presupuesto> <args...>\` para medir \`fuel_consumed\` y fijar un presupuesto acotado (nunca deshabilites \`--fuel\`).
+6. Entrega los artefactos, el SHA-256, el resumen de pruebas y la salida JSON de ejecución.`;
 ---
 
 <Site
@@ -226,11 +237,46 @@ const code =
       </div>
     </div>
   </section>
+  <section class="section" id="prompt-agentes">
+    <div class="container code-section">
+      <div>
+        <div class="eyebrow">04 / Úsalo con tu agente de IA</div>
+        <h2>
+          Pega este prompt.
+          <br />
+          Construye con reglas.
+        </h2>
+        <p>
+          Indica a Claude Code, Codex, OpenCode, Antigravity o cualquier agente
+          con terminal cómo recorrer el ciclo completo de <code>wasma</code>
+          sobre tus propios requisitos, sin atarlo a un archivo fijo.
+        </p>
+        <a class="text-link" href="/docs/ai-workflow/">
+          Ver ejemplo paso a paso →
+        </a>
+      </div>
+      <div class="terminal">
+        <div class="terminal-head">
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span>prompt · agnóstico al proveedor de LLM</span>
+          <button data-copy="agent-prompt-code" aria-live="polite">
+            Copiar
+          </button>
+        </div>
+        <pre><code id="agent-prompt-code">{agentPrompt}</code></pre>
+        <div class="terminal-output">
+          Compatible con cualquier agente con acceso a terminal y wasma en PATH
+        </div>
+      </div>
+    </div>
+  </section>
   <section class="section" id="autor">
     <div class="container">
       <div class="author-panel">
         <div class="author-profile">
-          <div class="eyebrow">04 / Sobre el autor</div>
+          <div class="eyebrow">05 / Sobre el autor</div>
           <h2 class="author-name">Julián Darío Luna Patiño</h2>
           <p class="author-role">
             Creador de Wasma · Arquitectura de software y open source

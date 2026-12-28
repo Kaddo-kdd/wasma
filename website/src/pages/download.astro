@@ -1,5 +1,19 @@
 ---
 import Site from "../layouts/Site.astro";
+
+const CLI_VERSION = "v0.1.0";
+const RELEASE_URL = `https://github.com/Kaddo-kdd/wasma/releases/tag/${CLI_VERSION}`;
+const DL_BASE = `https://github.com/Kaddo-kdd/wasma/releases/download/${CLI_VERSION}`;
+
+const downloads = {
+  windowsExe: `${DL_BASE}/WasmaSetup-v0.1.0-x64.exe`,
+  windowsMsi: `${DL_BASE}/Wasma-v0.1.0-x64.msi`,
+  macosPkg: `${DL_BASE}/Wasma-v0.1.0-arm64.pkg`,
+  linuxDeb: `${DL_BASE}/wasma_0.1.0_amd64.deb`,
+  linuxRpm: `${DL_BASE}/wasma-0.1.0-1.x86_64.rpm`,
+  checksums: `${DL_BASE}/INSTALLER_SHA256SUMS`,
+  manifest: `${DL_BASE}/INSTALLER_MANIFEST.json`,
+};
 ---
 
 <Site
@@ -8,25 +22,37 @@ import Site from "../layouts/Site.astro";
 >
   <div class="container">
     <header class="page-hero">
-      <div class="eyebrow">Distribución multiplataforma · v0.1.0 (pre-release)</div>
+      <div class="eyebrow">
+        Distribución multiplataforma · CLI {CLI_VERSION}
+      </div>
       <h1>
         Instala Wasma.
         <br />
         <span class="gradient">Sin Rust ni LLM en runtime.</span>
       </h1>
       <p>
-        Selecciona tu sistema operativo para ver el instalador nativo recomendado,
-        los paquetes portables y la verificación criptográfica de integridad.
+        Selecciona tu sistema operativo para ver el instalador nativo
+        recomendado, los paquetes portables y la verificación criptográfica de
+        integridad.
       </p>
     </header>
 
     <div class="notice" role="status">
-      <strong>Disponibilidad previa a AN-076:</strong> La publicación oficial de{" "}
-      <strong>Wasma v0.1.0</strong> en GitHub Releases aún no ha sido autorizada.
-      Esta página presenta los formatos nativos preparados y validados en CI bajo{" "}
-      <code>AN-080</code>. Los enlaces de descarga definitivos, firmas Minisign y
-      canales de gestores de paquetes se activarán tras el cierre formal de{" "}
-      <code>AN-076</code>.
+      <strong>
+        Instaladores disponibles en GitHub Releases ({CLI_VERSION}):
+      </strong>{" "}
+      Descarga el paquete nativo directamente desde{" "}
+      <a href={RELEASE_URL}>Wasma {CLI_VERSION} ↗</a> y verifica su hash contra{" "}
+      <a href={downloads.checksums}>
+        <code>INSTALLER_SHA256SUMS</code>
+      </a>{" "}
+      o{" "}
+      <a href={downloads.manifest}>
+        <code>INSTALLER_MANIFEST.json</code>
+      </a>
+      . La publicación en WinGet está pendiente de aprobación del PR en{" "}
+      <code>winget-pkgs</code>; mientras tanto usa el instalador{" "}
+      <code>.exe</code> o <code>.msi</code> directo.
     </div>
 
     <section class="download-shell" aria-label="Selector de plataforma">
@@ -71,32 +97,65 @@ import Site from "../layouts/Site.astro";
             <div class="badge">Recomendado · Windows 10/11 x64</div>
             <h2>Instalador nativo Windows</h2>
             <p>
-              Instalación por usuario sin privilegios de administrador, configuración
-              automática de <code>PATH</code>, soporte silencioso y desinstalación nativa.
+              Instalación por usuario sin privilegios de administrador,
+              configuración automática de <code>PATH</code>, soporte silencioso
+              y desinstalación nativa.
             </p>
             <ul class="artifact-list">
-              <li><code>WasmaSetup-v0.1.0-x64.exe</code> — Instalador gráfico (WiX Burn)</li>
-              <li><code>Wasma-v0.1.0-x64.msi</code> — Paquete MSI empresarial / WinGet</li>
+              <li>
+                <a href={downloads.windowsExe}>
+                  <code>WasmaSetup-v0.1.0-x64.exe</code>
+                </a>{" "}
+                — Instalador gráfico (WiX Burn)
+              </li>
+              <li>
+                <a href={downloads.windowsMsi}>
+                  <code>Wasma-v0.1.0-x64.msi</code>
+                </a>{" "}
+                — Paquete MSI empresarial / silencioso
+              </li>
             </ul>
-            <p class="availability-tag">Disponible tras publicación oficial AN-076</p>
+            <div class="dl-actions">
+              <a class="button primary" href={downloads.windowsExe}>
+                Descargar .exe <span aria-hidden="true">↓</span>
+              </a>
+              <a class="button" href={downloads.windowsMsi}>
+                Descargar .msi <span aria-hidden="true">↓</span>
+              </a>
+            </div>
             <p class="note">
-              <strong>Firma Authenticode:</strong> pendiente de certificado oficial para
-              distribución pública. Mientras tanto, verifica integridad con{" "}
-              <code>INSTALLER_SHA256SUMS</code>.
+              <strong>Firma Authenticode:</strong> pendiente de certificado
+              oficial. Verifica integridad con{" "}
+              <a href={downloads.checksums}>
+                <code>INSTALLER_SHA256SUMS</code>
+              </a>
+              .
             </p>
           </article>
 
           <article class="dl-card">
-            <div class="badge">Alternativas avanzadas</div>
-            <h3>Binario portable y WinGet</h3>
+            <div class="badge">Alternativas y gestores</div>
+            <h3>WinGet y verificación</h3>
             <p>
-              <strong>Portable ZIP:</strong>{" "}
-              <code>wasma-v0.1.0-x86_64-pc-windows-msvc.zip</code> (sin instalador).
+              <strong>
+                WinGet (PR pendiente de aprobación en <code>winget-pkgs</code>):
+              </strong>
             </p>
-            <p><strong>WinGet (provisional, pendiente de publicación tras AN-076):</strong></p>
             <pre><code>winget install Kaddo.Wasma</code></pre>
+            <p>
+              Mientras se aprueba el PR en WinGet, descarga el{" "}
+              <a href={downloads.windowsExe}>
+                instalador <code>.exe</code>
+              </a>{" "}
+              o el{" "}
+              <a href={downloads.windowsMsi}>
+                paquete <code>.msi</code>
+              </a>{" "}
+              desde el release.
+            </p>
             <p class="note">
-              Wasma no distribuye scripts remotos desatendidos (<code>iwr | iex</code>).
+              Wasma no distribuye scripts remotos desatendidos (
+              <code>iwr | iex</code>).
             </p>
           </article>
         </div>
@@ -109,31 +168,45 @@ import Site from "../layouts/Site.astro";
             <div class="badge">Recomendado · Apple Silicon (ARM64)</div>
             <h2>Paquete instalador macOS</h2>
             <p>
-              Instala <code>wasma</code> en <code>/usr/local/bin/wasma</code> y la
-              documentación en <code>/usr/local/share/doc/wasma/</code> en macOS 12+.
+              Instala <code>wasma</code> en <code>/usr/local/bin/wasma</code> y
+              la documentación en <code>/usr/local/share/doc/wasma/</code> en
+              macOS 12+.
             </p>
             <ul class="artifact-list">
-              <li><code>Wasma-v0.1.0-arm64.pkg</code> — Instalador nativo macOS ARM64</li>
+              <li>
+                <a href={downloads.macosPkg}>
+                  <code>Wasma-v0.1.0-arm64.pkg</code>
+                </a>{" "}
+                — Instalador nativo macOS ARM64
+              </li>
             </ul>
-            <p class="availability-tag">Disponible tras publicación oficial AN-076</p>
+            <div class="dl-actions">
+              <a class="button primary" href={downloads.macosPkg}>
+                Descargar .pkg (ARM64) <span aria-hidden="true">↓</span>
+              </a>
+            </div>
             <p class="note">
-              <strong>Gatekeeper y notarización:</strong> los paquetes candidatos de CI no
-              están firmados con Apple Developer ID ni notarizados. No desactives
-              Gatekeeper ni retires cuarentena automáticamente.
+              <strong>Gatekeeper y notarización:</strong> el paquete actual no
+              está firmado con Apple Developer ID ni notarizado. Verifica el
+              hash en{" "}
+              <a href={downloads.checksums}>
+                <code>INSTALLER_SHA256SUMS</code>
+              </a>
+              .
             </p>
           </article>
 
           <article class="dl-card">
             <div class="badge">Alternativas avanzadas</div>
-            <h3>Tarball portable y Homebrew</h3>
+            <h3>Instalación desde terminal y Homebrew</h3>
+            <pre><code>sudo installer -pkg Wasma-v0.1.0-arm64.pkg -target /</code></pre>
             <p>
-              <strong>Portable:</strong>{" "}
-              <code>wasma-v0.1.0-aarch64-apple-darwin.tar.gz</code>.
+              <strong>Homebrew Tap (pendiente de publicación):</strong>
             </p>
-            <p><strong>Homebrew Tap (preparado, pendiente de publicación tras AN-076):</strong></p>
             <pre><code>brew install kaddo-kdd/tap/wasma</code></pre>
             <p class="note">
-              macOS Intel (<code>x86_64</code>) no está contemplado en v0.1.0 (ADR-007).
+              macOS Intel (<code>x86_64</code>) no está contemplado en v0.1.0
+              (ADR-007).
             </p>
           </article>
         </div>
@@ -143,32 +216,56 @@ import Site from "../layouts/Site.astro";
       <div class="os-panel" data-panel="linux" role="tabpanel">
         <div class="card-grid">
           <article class="dl-card primary">
-            <div class="badge">Plataforma recomendada (ADR-007) · x86_64 GNU</div>
+            <div class="badge">
+              Plataforma recomendada (ADR-007) · x86_64 GNU
+            </div>
             <h2>Paquetes nativos Linux (.deb y .rpm)</h2>
             <p>
-              Instala <code>/usr/bin/wasma</code> sin scripts invasivos de mantenimiento.
-              Requiere <code>glibc 2.31+</code> (Ubuntu 20.04+, Debian 11+, Fedora 34+, RHEL 9+).
+              Instala <code>/usr/bin/wasma</code> sin scripts invasivos de
+              mantenimiento. Requiere <code>glibc 2.31+</code> (Ubuntu 20.04+,
+              Debian 11+, Fedora 34+, RHEL 9+).
             </p>
             <ul class="artifact-list">
-              <li><code>wasma_0.1.0_amd64.deb</code> — Debian / Ubuntu</li>
-              <li><code>wasma-0.1.0-1.x86_64.rpm</code> — Fedora / RHEL / openSUSE</li>
+              <li>
+                <a href={downloads.linuxDeb}>
+                  <code>wasma_0.1.0_amd64.deb</code>
+                </a>{" "}
+                — Debian / Ubuntu
+              </li>
+              <li>
+                <a href={downloads.linuxRpm}>
+                  <code>wasma-0.1.0-1.x86_64.rpm</code>
+                </a>{" "}
+                — Fedora / RHEL / openSUSE
+              </li>
             </ul>
-            <p class="availability-tag">Disponible tras publicación oficial AN-076</p>
+            <div class="dl-actions">
+              <a class="button primary" href={downloads.linuxDeb}>
+                Descargar .deb <span aria-hidden="true">↓</span>
+              </a>
+              <a class="button" href={downloads.linuxRpm}>
+                Descargar .rpm <span aria-hidden="true">↓</span>
+              </a>
+            </div>
             <pre><code>sudo dpkg -i wasma_0.1.0_amd64.deb
 # o en sistemas RPM:
 sudo rpm -Uvh wasma-0.1.0-1.x86_64.rpm</code></pre>
           </article>
 
           <article class="dl-card">
-            <div class="badge">Alternativas avanzadas</div>
-            <h3>Tarball portable y compilación</h3>
+            <div class="badge">Verificación y alternativas</div>
+            <h3>Checksums y compilación desde fuente</h3>
             <p>
-              <strong>Portable:</strong>{" "}
-              <code>wasma-v0.1.0-x86_64-unknown-linux-gnu.tar.gz</code>.
+              Descarga{" "}
+              <a href={downloads.checksums}>
+                <code>INSTALLER_SHA256SUMS</code>
+              </a>{" "}
+              y verifica el paquete antes de instalar:
             </p>
+            <pre><code>sha256sum --check --ignore-missing INSTALLER_SHA256SUMS</code></pre>
             <p class="note">
-              Los repositorios APT/DNF públicos se evaluarán tras v0.1.0. Wasma no
-              promueve scripts remotos <code>curl | sh</code>.
+              Los repositorios APT/DNF públicos se evaluarán tras v0.1.0. Wasma
+              no promueve scripts remotos <code>curl | sh</code>.
             </p>
           </article>
         </div>
@@ -182,7 +279,8 @@ sudo rpm -Uvh wasma-0.1.0-1.x86_64.rpm</code></pre>
           <pre><code>wasma --version
 wasma --help</code></pre>
           <p>
-            Luego ejecuta tu primer componente WebAssembly verificable paso a paso.
+            Luego ejecuta tu primer componente WebAssembly verificable paso a
+            paso.
           </p>
           <p>
             <a href="/docs/first-component/">Ir al Quickstart →</a>
@@ -192,8 +290,9 @@ wasma --help</code></pre>
         <article class="dl-card">
           <h3>Integridad, firmas y documentación</h3>
           <p>
-            Consulta la guía completa de instalación, actualización, desinstalación,
-            verificación SHA-256 / Minisign y compilación desde fuente.
+            Consulta la guía completa de instalación, actualización,
+            desinstalación, verificación SHA-256 / Minisign y compilación desde
+            fuente.
           </p>
           <p>
             <a href="/docs/installation/">Guía completa de instalación →</a>
@@ -205,8 +304,12 @@ wasma --help</code></pre>
 
   <script>
     (() => {
-      const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>(".os-tab"));
-      const panels = Array.from(document.querySelectorAll<HTMLElement>(".os-panel"));
+      const tabs = Array.from(
+        document.querySelectorAll<HTMLButtonElement>(".os-tab"),
+      );
+      const panels = Array.from(
+        document.querySelectorAll<HTMLElement>(".os-panel"),
+      );
       const detectedEl = document.getElementById("os-detected");
 
       const selectOs = (os: string, source: "auto" | "manual") => {
@@ -244,7 +347,6 @@ wasma --help</code></pre>
       }
     })();
   </script>
-
   <style>
     .download-shell {
       margin: 2rem 0 3rem;
@@ -312,6 +414,16 @@ wasma --help</code></pre>
     .artifact-list {
       padding-left: 1.2rem;
       margin: 0.85rem 0;
+    }
+    .dl-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin: 1rem 0 1.1rem;
+    }
+    .dl-actions .button {
+      gap: 0.65rem;
+      padding: 0.65rem 1.1rem;
     }
     .availability-tag {
       display: inline-block;

@@ -556,7 +556,9 @@ p {
   color: var(--muted);
   text-decoration: none;
   border-bottom: 1px dotted var(--line);
-  transition: color 0.15s ease, border-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 .site-footer a.commit-link:hover {
   color: var(--accent);
@@ -877,4 +879,103 @@ p {
 }
 :root[data-theme="light"] .gradient {
   background-image: linear-gradient(100deg, #7430ad, #006f8c);
+}
+.mermaid-frame {
+  position: relative;
+  margin: 1.25rem 0;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  overflow: hidden;
+}
+.mermaid-expand-btn {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  z-index: 2;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.mermaid-expand-btn:hover {
+  border-color: var(--accent);
+}
+.mermaid {
+  display: flex;
+  justify-content: center;
+  padding: 2.5rem 1.25rem 1.25rem;
+  cursor: zoom-in;
+  overflow-x: auto;
+}
+.mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+dialog.mermaid-modal {
+  width: min(94vw, 1280px);
+  height: min(88vh, 860px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+dialog.mermaid-modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog.mermaid-modal::backdrop {
+  background: rgba(6, 4, 12, 0.78);
+  backdrop-filter: blur(4px);
+}
+.mermaid-modal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.mermaid-modal-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.mermaid-modal-controls button {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 0.28rem 0.6rem;
+  font-size: 0.8rem;
+}
+.mermaid-modal-controls button:hover {
+  border-color: var(--accent);
+}
+.mermaid-zoom-pct {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  min-width: 3.2rem;
+  text-align: center;
+}
+.mermaid-modal-stage {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  padding: 1.5rem;
+}
+.mermaid-modal-stage.is-dragging {
+  cursor: grabbing;
+}
+.mermaid-modal-canvas {
+  transform-origin: center center;
 }

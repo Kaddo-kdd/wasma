@@ -55,6 +55,7 @@ function createLightbox() {
   const pct = dialog.querySelector(".mermaid-zoom-pct");
 
   let scale = 1;
+  let fitScale = 1;
   let tx = 0;
   let ty = 0;
   let dragging = false;
@@ -67,12 +68,26 @@ function createLightbox() {
   }
 
   function setScale(next) {
-    scale = Math.min(4, Math.max(0.5, Math.round(next * 100) / 100));
+    scale = Math.min(6, Math.max(0.25, Math.round(next * 100) / 100));
     applyTransform();
   }
 
-  function resetView() {
-    scale = 1;
+  function computeFitScale(svg) {
+    const vb = svg.viewBox?.baseVal;
+    const rect = svg.getBoundingClientRect();
+    const svgW = (vb && vb.width > 0 ? vb.width : rect.width) || 800;
+    const svgH = (vb && vb.height > 0 ? vb.height : rect.height) || 400;
+    const pad = 48;
+    const availW = Math.max(200, stage.clientWidth - pad);
+    const availH = Math.max(200, stage.clientHeight - pad);
+    const ratio = Math.min(availW / svgW, availH / svgH);
+    return Math.min(4, Math.max(0.5, Math.round(ratio * 100) / 100));
+  }
+
+  function fitToScreen() {
+    const svg = canvas.querySelector("svg");
+    fitScale = svg ? computeFitScale(svg) : 1;
+    scale = fitScale;
     tx = 0;
     ty = 0;
     applyTransform();
@@ -81,12 +96,26 @@ function createLightbox() {
   dialog.openDiagram = (svgEl) => {
     canvas.innerHTML = "";
     const clone = svgEl.cloneNode(true);
+    const vb = svgEl.viewBox?.baseVal;
+    const origRect = svgEl.getBoundingClientRect();
+    const natW = vb && vb.width > 0 ? vb.width : origRect.width;
+    const natH = vb && vb.height > 0 ? vb.height : origRect.height;
     clone.removeAttribute("style");
+    if (natW > 0 && natH > 0) {
+      clone.setAttribute("width", String(natW));
+      clone.setAttribute("height", String(natH));
+    }
     clone.style.maxWidth = "none";
+    clone.style.maxHeight = "none";
+    clone.style.display = "block";
     canvas.appendChild(clone);
-    resetView();
     dialog.showModal();
+    requestAnimationFrame(fitToScreen);
   };
+
+  window.addEventListener("resize", () => {
+    if (dialog.open) fitToScreen();
+  });
 
   dialog
     .querySelector('[data-zoom="in"]')
@@ -96,7 +125,7 @@ function createLightbox() {
     .addEventListener("click", () => setScale(scale - 0.25));
   dialog
     .querySelector('[data-zoom="reset"]')
-    .addEventListener("click", resetView);
+    .addEventListener("click", fitToScreen);
   dialog
     .querySelector('[data-zoom="close"]')
     .addEventListener("click", () => dialog.close());

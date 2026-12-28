@@ -1,5 +1,6 @@
 ---
 import Site from "../layouts/Site.astro";
+import UseCaseVisual from "../components/UseCaseVisual.astro";
 import pkg from "../../package.json";
 const releaseTag = `v${pkg.version}`;
 const capabilities = [
@@ -73,6 +74,9 @@ const agentPrompt = `Trabajarás en este proyecto siguiendo el ciclo completo de
         <br />
         to <span class="gradient">wasm.</span>
       </h1>
+      <p class="hero-tagline">
+        Build with AI. Verify with contracts. Run without AI.
+      </p>
       <p class="lead">
         Tu especificación, convertida en un componente ejecutable. Construye con
         IA, verifica con reglas y ejecuta con un runtime independiente.
@@ -163,11 +167,127 @@ const agentPrompt = `Trabajarás en este proyecto siguiendo el ciclo completo de
       </div>
     </div>
   </section>
+  <section class="section" id="casos-de-uso">
+    <div class="container">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow">02 / Casos de uso · Where Wasma fits</div>
+          <h2>
+            Where Wasma fits.
+            <br />
+            Software real, reglas verificables.
+          </h2>
+        </div>
+        <p>
+          Construye componentes verificables para problemas concretos — sin
+          necesitar experiencia previa en WebAssembly, WIT o Semantic IR.
+        </p>
+      </div>
+      <div class="use-cases">
+        <article class="use-case-card">
+          <UseCaseVisual kind="business-rules" />
+          <span class="uc-status">Implementado · Ejemplo reproducible</span>
+          <h3>Motores de reglas de negocio</h3>
+          <p>
+            Encapsula reglas de negocio en componentes ejecutables, versionados
+            y verificables, independientes de la aplicación que los consume.
+          </p>
+          <div class="uc-chips" aria-label="Ejemplos de aplicación">
+            <span>Descuentos y precios</span>
+            <span>Comisiones</span>
+            <span>Fidelización</span>
+            <span>Tarifas</span>
+            <span>Elegibilidad</span>
+            <span>Validaciones</span>
+          </div>
+          <ul class="uc-benefits">
+            <li>Separación entre reglas y aplicación</li>
+            <li>Evolución versionada con pruebas declarativas YAML</li>
+            <li>Comportamiento determinista dentro del alcance soportado</li>
+          </ul>
+          <a class="text-link" href="/docs/examples/business-rules/">
+            Explorar ejemplo de reglas de negocio →
+          </a>
+        </article>
+
+        <article class="use-case-card">
+          <UseCaseVisual kind="ai-agents" />
+          <span class="uc-status">Implementado · Flujo reproducible</span>
+          <h3>Desarrollo de software con agentes de IA</h3>
+          <p>
+            Permite que agentes de IA transformen especificaciones funcionales
+            en componentes ejecutables usando contratos, verificaciones y
+            pruebas como control.
+          </p>
+          <div class="uc-chips" aria-label="Ejemplos de aplicación">
+            <span>Spec-driven</span>
+            <span>Generación</span>
+            <span>Corrección por diagnóstico</span>
+            <span>Evolución incremental</span>
+            <span>Validación</span>
+          </div>
+          <ul class="uc-benefits">
+            <li>Artefactos generados inspeccionables (JSON, WIT, YAML)</li>
+            <li>Retroalimentación verificable para el agente</li>
+            <li>Independencia del proveedor de LLM en runtime</li>
+          </ul>
+          <a class="text-link" href="/docs/ai-workflow/">
+            Probar: de especificación a WASM →
+          </a>
+        </article>
+
+        <article class="use-case-card">
+          <UseCaseVisual kind="extensions" />
+          <span class="uc-status">
+            Runtime embebido · Aplicaciones potenciales
+          </span>
+          <h3>Extensiones bajo límites de recursos</h3>
+          <p>
+            Ejecuta componentes WebAssembly intercambiables desde una aplicación
+            host con contratos WIT, permisos explícitos y límites estrictos.
+          </p>
+          <div class="uc-chips" aria-label="Ejemplos de aplicación">
+            <span>Extensiones</span>
+            <span>Reglas por tenant</span>
+            <span>Plugins</span>
+            <span>Transformaciones</span>
+            <span>Componentes WIT</span>
+          </div>
+          <ul class="uc-benefits">
+            <li>
+              Permisos <code>deny-by-default</code> y presupuestos de fuel
+            </li>
+            <li>Límites de memoria y aislamiento por invocación</li>
+            <li>
+              Independencia del origen del componente en interfaces soportadas
+            </li>
+          </ul>
+          <div class="uc-links">
+            <a class="text-link" href="/docs/examples/embedded-host/">
+              Explorar integración del runtime →
+            </a>
+            <a class="text-link" href="/docs/runtime/">
+              Runtime
+            </a>
+            <a class="text-link" href="/docs/security/">
+              Seguridad
+            </a>
+          </div>
+        </article>
+      </div>
+      <p class="uc-disclaimer">
+        Nota de transparencia: los casos anteriores combinan capacidades ya
+        implementadas con ejemplos reproducibles y escenarios potenciales de
+        aplicación; no representan clientes ni integraciones productivas
+        certificadas.
+      </p>
+    </div>
+  </section>
   <section class="section">
     <div class="container">
       <div class="section-heading">
         <div>
-          <div class="eyebrow">02 / El núcleo de Wasma</div>
+          <div class="eyebrow">03 / El núcleo de Wasma</div>
           <h2>
             Menos suposiciones.
             <br />
@@ -196,7 +316,7 @@ const agentPrompt = `Trabajarás en este proyecto siguiendo el ciclo completo de
   <section class="section">
     <div class="container code-section">
       <div>
-        <div class="eyebrow">03 / Pruébalo en tu terminal</div>
+        <div class="eyebrow">04 / Pruébalo en tu terminal</div>
         <h2>
           Empieza pequeño.
           <br />
@@ -228,7 +348,7 @@ const agentPrompt = `Trabajarás en este proyecto siguiendo el ciclo completo de
   <section class="section" id="prompt-agentes">
     <div class="container code-section">
       <div>
-        <div class="eyebrow">04 / Úsalo con tu agente de IA</div>
+        <div class="eyebrow">05 / Úsalo con tu agente de IA</div>
         <h2>
           Pega este prompt.
           <br />
@@ -264,7 +384,7 @@ const agentPrompt = `Trabajarás en este proyecto siguiendo el ciclo completo de
     <div class="container">
       <div class="author-panel">
         <div class="author-profile">
-          <div class="eyebrow">05 / Sobre el autor</div>
+          <div class="eyebrow">06 / Sobre el autor</div>
           <h2 class="author-name">Julián Darío Luna Patiño</h2>
           <p class="author-role">
             Creador de Wasma · Arquitectura de software y open source

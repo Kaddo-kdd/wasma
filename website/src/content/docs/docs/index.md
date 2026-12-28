@@ -3,6 +3,8 @@ title: Qué es Wasma
 description: De especificaciones funcionales a componentes WebAssembly verificables y ejecutables.
 ---
 
+**Build with AI. Verify with contracts. Run without AI.**
+
 Wasma conecta **especificación, verificación y ejecución**. Una narrativa puede convertirse
 en `SystemSpec`, después en Semantic IR, y finalmente en un componente WebAssembly.
 El runtime ejecuta componentes sin depender de un LLM ni del compilador.

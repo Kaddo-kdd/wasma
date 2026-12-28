@@ -175,6 +175,12 @@ p {
   color: transparent;
   background-clip: text;
 }
+.hero-tagline {
+  font: 600 1.05rem var(--font-mono);
+  color: var(--text);
+  letter-spacing: -0.01em;
+  margin: 0 0 14px;
+}
 .hero .lead {
   max-width: 620px;
   font-size: 1.18rem;
@@ -306,6 +312,76 @@ p {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0 40px;
+}
+.use-cases {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+.use-case-card {
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.uc-status {
+  display: inline-block;
+  font: 500 0.7rem var(--font-mono);
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 8px;
+}
+.use-case-card h3 {
+  font-size: 1.2rem;
+  margin: 0 0 10px;
+}
+.use-case-card > p {
+  font-size: 0.88rem;
+  line-height: 1.6;
+  margin: 0 0 14px;
+}
+.uc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.uc-chips span {
+  font: 500 0.72rem var(--font-mono);
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+}
+.uc-benefits {
+  margin: 0 0 18px;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+.uc-benefits li {
+  margin-bottom: 5px;
+}
+.use-case-card > .text-link,
+.uc-links {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.uc-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.uc-disclaimer {
+  margin: 22px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
 }
 .capabilities article {
   padding: 30px 0;
@@ -706,6 +782,9 @@ p {
   .capabilities {
     grid-template-columns: repeat(2, 1fr);
   }
+  .use-cases {
+    grid-template-columns: 1fr;
+  }
   .section-heading {
     display: block;
   }
@@ -779,6 +858,12 @@ p {
   }
   .hero h1 {
     font-size: 3.5rem;
+  }
+  .hero-tagline {
+    font: 600 1.05rem var(--font-mono);
+    color: var(--text);
+    letter-spacing: -0.01em;
+    margin: 0 0 14px;
   }
   .hero .lead {
     font-size: 1rem;

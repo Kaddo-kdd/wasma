@@ -1,0 +1,250 @@
+---
+interface Props {
+  kind: "business-rules" | "ai-agents" | "extensions";
+}
+const { kind } = Astro.props;
+---
+
+{kind === "business-rules" && (
+  <svg
+    class="uc-svg"
+    viewBox="0 0 360 150"
+    role="img"
+    aria-label="Diagrama conceptual: aplicación consumiendo reglas de negocio versionadas (pricing.wasm) mediante contrato WIT y pruebas YAML"
+  >
+    <rect x="12" y="42" width="84" height="66" rx="10" class="uc-box" />
+    <text x="54" y="69" text-anchor="middle" class="uc-title">
+      App Host
+    </text>
+    <text x="54" y="88" text-anchor="middle" class="uc-sub">
+      API / Backend
+    </text>
+
+    <line x1="96" y1="75" x2="132" y2="75" class="uc-arrow-cyan" />
+    <polygon points="132,71 140,75 132,79" class="uc-fill-cyan" />
+
+    <rect
+      x="142"
+      y="22"
+      width="112"
+      height="106"
+      rx="12"
+      class="uc-box-accent"
+    />
+    <text x="198" y="44" text-anchor="middle" class="uc-tag">
+      CONTRATO WIT
+    </text>
+    <rect x="154" y="54" width="88" height="28" rx="6" class="uc-pill-bg" />
+    <text x="198" y="72" text-anchor="middle" class="uc-code">
+      pricing.wasm
+    </text>
+    <text x="198" y="102" text-anchor="middle" class="uc-sub">
+      v1 → v2 · determinista
+    </text>
+    <text x="198" y="117" text-anchor="middle" class="uc-sub">
+      sin tocar el host
+    </text>
+
+    <line x1="254" y1="75" x2="278" y2="75" class="uc-arrow-violet" />
+    <polygon points="278,71 286,75 278,79" class="uc-fill-violet" />
+
+    <rect x="288" y="36" width="60" height="78" rx="10" class="uc-box" />
+    <text x="318" y="61" text-anchor="middle" class="uc-tag">
+      YAML
+    </text>
+    <text x="318" y="80" text-anchor="middle" class="uc-ok">
+      ✓ Pass
+    </text>
+    <text x="318" y="98" text-anchor="middle" class="uc-sub">
+      Casos
+    </text>
+  </svg>
+)}
+
+{kind === "ai-agents" && (
+  <svg
+    class="uc-svg"
+    viewBox="0 0 360 150"
+    role="img"
+    aria-label="Diagrama conceptual: especificación Markdown procesada por un agente de IA con ciclo de verificación y pruebas de Wasma hacia un componente WebAssembly"
+  >
+    <rect x="10" y="34" width="70" height="58" rx="9" class="uc-box" />
+    <text x="45" y="59" text-anchor="middle" class="uc-title">
+      Spec
+    </text>
+    <text x="45" y="76" text-anchor="middle" class="uc-code">
+      .md
+    </text>
+
+    <line x1="80" y1="63" x2="100" y2="63" class="uc-arrow-violet" />
+    <polygon points="100,59 108,63 100,67" class="uc-fill-violet" />
+
+    <rect x="110" y="28" width="76" height="70" rx="10" class="uc-box-violet" />
+    <text x="148" y="53" text-anchor="middle" class="uc-title">
+      Agente IA
+    </text>
+    <text x="148" y="70" text-anchor="middle" class="uc-sub">
+      JSON · WIT
+    </text>
+    <text x="148" y="84" text-anchor="middle" class="uc-sub">
+      YAML
+    </text>
+
+    <line x1="186" y1="63" x2="206" y2="63" class="uc-arrow-cyan" />
+    <polygon points="206,59 214,63 206,67" class="uc-fill-cyan" />
+
+    <rect x="216" y="28" width="66" height="70" rx="10" class="uc-box-accent" />
+    <text x="249" y="53" text-anchor="middle" class="uc-tag">
+      WASMA
+    </text>
+    <text x="249" y="70" text-anchor="middle" class="uc-code">
+      verify
+    </text>
+    <text x="249" y="85" text-anchor="middle" class="uc-code">
+      test
+    </text>
+
+    <line x1="282" y1="63" x2="298" y2="63" class="uc-arrow-cyan" />
+    <polygon points="298,59 306,63 298,67" class="uc-fill-cyan" />
+
+    <rect x="308" y="34" width="42" height="58" rx="9" class="uc-box" />
+    <text x="329" y="61" text-anchor="middle" class="uc-ok">
+      .wasm
+    </text>
+    <text x="329" y="78" text-anchor="middle" class="uc-sub">
+      sin LLM
+    </text>
+
+    <path
+      d="M 249 98 C 249 130, 148 130, 148 104"
+      fill="none"
+      class="uc-loop"
+    />
+    <polygon points="144,106 148,98 152,106" class="uc-fill-violet" />
+    <text x="198" y="138" text-anchor="middle" class="uc-sub">
+      diagnóstico → corrección
+    </text>
+  </svg>
+)}
+
+{kind === "extensions" && (
+  <svg
+    class="uc-svg"
+    viewBox="0 0 360 150"
+    role="img"
+    aria-label="Diagrama conceptual: aplicación host ejecutando extensiones WebAssembly aisladas por tenant bajo políticas deny-by-default, fuel y límites de memoria"
+  >
+    <rect x="12" y="36" width="82" height="78" rx="10" class="uc-box" />
+    <text x="53" y="68" text-anchor="middle" class="uc-title">
+      Host App
+    </text>
+    <text x="53" y="86" text-anchor="middle" class="uc-code">
+      wasma-runtime
+    </text>
+
+    <line x1="94" y1="56" x2="132" y2="46" class="uc-arrow-cyan" />
+    <line x1="94" y1="94" x2="132" y2="104" class="uc-arrow-violet" />
+
+    <rect
+      x="136"
+      y="18"
+      width="212"
+      height="50"
+      rx="10"
+      class="uc-box-accent"
+    />
+    <text x="150" y="38" class="uc-title">
+      Tenant A · plugin.wasm
+    </text>
+    <text x="150" y="55" class="uc-code">
+      Store efímero · --fuel · --max-memory
+    </text>
+
+    <rect
+      x="136"
+      y="82"
+      width="212"
+      height="50"
+      rx="10"
+      class="uc-box-violet"
+    />
+    <text x="150" y="102" class="uc-title">
+      Tenant B · custom.wasm
+    </text>
+    <text x="150" y="119" class="uc-code">
+      deny-by-default · sin estado compartido
+    </text>
+  </svg>
+)}
+
+<style>
+  .uc-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 8px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    margin-bottom: 18px;
+  }
+  .uc-box {
+    fill: var(--surface);
+    stroke: var(--line);
+    stroke-width: 1.25;
+  }
+  .uc-box-accent {
+    fill: var(--surface);
+    stroke: var(--cyan, #2fd6ff);
+    stroke-width: 1.4;
+  }
+  .uc-box-violet {
+    fill: var(--surface);
+    stroke: var(--accent);
+    stroke-width: 1.4;
+  }
+  .uc-pill-bg {
+    fill: var(--bg);
+    stroke: var(--line);
+    stroke-width: 1;
+  }
+  .uc-title {
+    fill: var(--text);
+    font: 600 11px var(--font-sans);
+  }
+  .uc-tag {
+    fill: var(--accent);
+    font: 600 9px var(--font-mono);
+    letter-spacing: 0.06em;
+  }
+  .uc-code {
+    fill: var(--text);
+    font: 500 9.5px var(--font-mono);
+  }
+  .uc-sub {
+    fill: var(--muted);
+    font: 400 9px var(--font-sans);
+  }
+  .uc-ok {
+    fill: var(--cyan, #2fd6ff);
+    font: 600 10px var(--font-mono);
+  }
+  .uc-arrow-cyan {
+    stroke: var(--cyan, #2fd6ff);
+    stroke-width: 1.5;
+  }
+  .uc-fill-cyan {
+    fill: var(--cyan, #2fd6ff);
+  }
+  .uc-arrow-violet {
+    stroke: var(--accent);
+    stroke-width: 1.5;
+  }
+  .uc-fill-violet {
+    fill: var(--accent);
+  }
+  .uc-loop {
+    stroke: var(--accent);
+    stroke-width: 1.4;
+    stroke-dasharray: 4 3;
+  }
+</style>

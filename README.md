@@ -4,6 +4,8 @@
 
 # Wasma
 
+> **Build with AI. Verify with contracts. Run without AI.**
+>
 > Sistema open source para convertir especificaciones funcionales y cambios incrementales en **componentes WebAssembly ejecutables, verificables y versionados** — con IA en tiempo de construcción y ejecución determinista sin LLM.
 > *(Proyecto anteriormente conocido durante su fase inicial como Agent Native; consulte [ADR-008](knowledge/tech/decisions/ADR-008-identidad-tecnica-migracion-wasma.md)).*
 

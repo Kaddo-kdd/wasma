@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { load } from "cheerio";
 import { files } from "./check-links.mjs";
-import { readRoadmap } from "../src/lib/roadmap.mjs";
+import { readActiveRoadmap, readRoadmap } from "../src/lib/roadmap.mjs";
 
 readRoadmap();
+readActiveRoadmap();
 const expected = [
   "docs",
   "docs/installation",

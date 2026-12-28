@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { load } from "cheerio";
 import { checkLinks } from "./check-links.mjs";
-import { readRoadmap } from "../src/lib/roadmap.mjs";
+import { readActiveRoadmap, readRoadmap } from "../src/lib/roadmap.mjs";
 import {
   resolveDeploymentMeta,
   getDeploymentMeta,
@@ -53,6 +53,19 @@ test("roadmap reflects canonical state and rejects missing or unknown states", (
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("active roadmap reads PLAN-002 epics M1..M5 and linked initiatives", () => {
+  const milestones = readActiveRoadmap();
+  assert.equal(milestones.length, 5);
+  assert.deepEqual(
+    milestones.map((m) => m.milestone),
+    ["M1", "M2", "M3", "M4", "M5"],
+  );
+  assert.equal(
+    milestones.reduce((sum, m) => sum + m.initiatives.length, 0),
+    20,
+  );
 });
 
 test("1. deployment: COMMIT_REF válido de Netlify", () => {

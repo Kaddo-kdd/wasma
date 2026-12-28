@@ -751,6 +751,103 @@ p {
 .roadmap-row .pill {
   text-align: center;
 }
+.roadmap-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 36px 0 18px;
+}
+.roadmap-section-head h2 {
+  font-size: 1.35rem;
+  margin: 0;
+}
+.roadmap-section-head p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.roadmap-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 5px;
+}
+.roadmap-meta .rm-id {
+  padding-top: 0;
+}
+.roadmap-release {
+  font: 0.72rem var(--font-mono);
+  color: var(--accent);
+}
+.roadmap-inis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 14px;
+}
+.roadmap-inis li a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-decoration: none;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.roadmap-inis li a:hover {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+.roadmap-inis li a code {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--accent);
+}
+.pill--planned {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.pill--done {
+  opacity: 0.75;
+}
+.roadmap-history {
+  margin: 42px 0 30px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.roadmap-history summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 24px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+}
+.roadmap-history summary::-webkit-details-marker {
+  display: none;
+}
+.roadmap-history-sub {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+.roadmap-history-body {
+  padding: 0 24px 12px;
+}
+.roadmap-history .roadmap-row:first-child {
+  border-top: 1px solid var(--line);
+}
 .notice {
   padding: 22px 26px;
   border-left: 3px solid var(--accent);
@@ -918,8 +1015,14 @@ p {
     grid-template-columns: 1fr auto;
     gap: 12px;
   }
-  .roadmap-row .rm-id {
+  .roadmap-row .rm-id,
+  .roadmap-row .roadmap-meta {
     grid-column: 1/-1;
+  }
+  .roadmap-row .roadmap-meta {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
   }
   .roadmap-row h2 {
     font-size: 1.2rem;

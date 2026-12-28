@@ -59,7 +59,6 @@ export default defineConfig({
             { label: "Descargas", link: "/download/" },
             { label: "Instalación", slug: "docs/installation" },
             { label: "Primer componente", slug: "docs/first-component" },
-            { label: "Flujo asistido por IA", slug: "docs/ai-workflow" },
           ],
         },
         {
@@ -77,8 +76,9 @@ export default defineConfig({
           ],
         },
         {
-          label: "Ejemplos",
+          label: "Guías y ejemplos",
           items: [
+            { label: "De especificación a WASM", slug: "docs/ai-workflow" },
             { label: "Motor de reglas", slug: "docs/examples/business-rules" },
             {
               label: "Host Rust embebido",

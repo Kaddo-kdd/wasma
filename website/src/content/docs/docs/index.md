@@ -12,8 +12,8 @@ El proyecto está en desarrollo activo hacia su versión **v0.1.0** (INI-009). *
 ## Tu primer recorrido
 
 1. [Instala la CLI](/docs/installation/) desde el repositorio.
-2. [Construye tu primer componente](/docs/first-component/) con un ejemplo offline.
-3. Recorre el [flujo asistido por IA](/docs/ai-workflow/) desde una especificación Markdown hasta WebAssembly verificado.
+2. [Construye tu primer componente](/docs/first-component/) con un ejemplo mínimo offline (`identity.json`).
+3. Recorre el ejemplo completo [De especificación a WASM](/docs/ai-workflow/) (reglas de negocio, contrato WIT, demo interactiva y ciclo con agentes).
 4. Consulta [inspección, ejecución y control de fuel](/docs/execution-and-fuel/), los [conceptos](/docs/concepts/) y las [fronteras de seguridad](/docs/security/).
 
 ## Dos momentos diferentes

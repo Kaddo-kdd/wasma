@@ -48,7 +48,7 @@ wasma run --component identity.wasm --function identity --fuel 100000 42
 o firma `--signature` y `--public-key`, según el contrato de verificación.
 Para ejemplos de tipos soportados, errores de invocación y estimación de fuel,
 consulta [Inspección, ejecución y control de fuel](/docs/execution-and-fuel/) y el
-[flujo asistido por IA](/docs/ai-workflow/).
+ejemplo [De especificación a WASM](/docs/ai-workflow/).
 
 No confundas `verify <input>` con `run --verify`: el primero trata la entrada
 semántica; el segundo comprueba integridad/procedencia del artefacto antes de invocarlo.

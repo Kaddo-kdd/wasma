@@ -5,8 +5,8 @@ description: Cómo inspeccionar un componente WebAssembly, ejecutarlo con wasma 
 
 Esta guía explica cómo trabajar con un componente `.wasm` generado por **Wasma**
 (`wasma` CLI), desde identificar sus funciones exportadas hasta ejecutarlo con cuotas
-deterministas de fuel. Todos los ejemplos usan `discount-calculator.wasm` del flujo
-[De la especificación a WebAssembly con IA](/docs/ai-workflow/).
+deterministas de fuel. Todos los ejemplos usan `discount-calculator.wasm` de la guía
+[De especificación a WASM](/docs/ai-workflow/).
 
 ## 1. Inspección de un componente WebAssembly
 

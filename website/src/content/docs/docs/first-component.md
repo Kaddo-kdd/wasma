@@ -89,8 +89,8 @@ argumentos inválidos o archivos ausentes pueden terminar con código `2`.
 
 Entrada → verificación → compilación → invocación en sandbox determinista (salida `42`) → pruebas de aceptación.
 Todo el recorrido se ejecuta de forma autónoma, sin conexión de red y sin requerir claves de API.
-Para ver el flujo completo desde Markdown con IA, contrato WIT y recuperación de errores consulta
-[De la especificación a WebAssembly con IA](/docs/ai-workflow/).
+Para ver un caso de negocio completo desde Markdown con contrato WIT, recuperación de errores
+y demo interactiva, continúa en [De especificación a WASM](/docs/ai-workflow/).
 Para profundizar en inspección de componentes, ejecución con `wasma run` y gestión de fuel, revisa
 [Inspección, ejecución y control de fuel](/docs/execution-and-fuel/), los [modos de CLI](/docs/cli/)
 y [seguridad](/docs/security/).

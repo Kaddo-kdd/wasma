@@ -1,12 +1,14 @@
 ---
-title: De la especificación a WebAssembly con IA
-description: Flujo interactivo y reproducible desde Markdown hasta un componente WebAssembly verificado, probado y ejecutado con wasma CLI.
+title: De especificación a WASM
+description: Ejemplo completo e interactivo desde una especificación Markdown hasta un componente WebAssembly WIT verificado, probado y ejecutado con wasma.
 ---
 
 import WorkflowDemo from "../../../components/WorkflowDemo.astro";
 
+> **¿Buscas un Hola Mundo rápido?** Empieza por [Primer componente](/docs/first-component/) (`identity.json` en 1 minuto). Aquí recorres un **caso de negocio completo** (`discount-calculator`) con especificación Markdown, contrato WIT, suite de 11 pruebas, recuperación de errores y uso con LLMs o agentes.
+
 Convierte una especificación Markdown en un componente WebAssembly determinista:
-el **humano** define reglas, el **LLM** propone artefactos declarativos (`JSON` + `WIT` + `YAML`)
+el **humano** define reglas, un **LLM o agente** propone artefactos declarativos (`JSON` + `WIT` + `YAML`)
 y **`wasma`** verifica, compila, prueba y ejecuta con cuotas de fuel.
 
 ## Demostración interactiva (7 etapas)

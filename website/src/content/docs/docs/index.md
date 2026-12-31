@@ -16,7 +16,7 @@ El proyecto está en desarrollo activo hacia su versión **v0.1.0** (INI-009). *
 Wasma separa claramente lo que ocurre **en tiempo de construcción con un LLM** de lo que
 ocurre **de forma determinista en la CLI y el runtime** (sin LLM):
 
-![Diagrama de arquitectura de Wasma: Fase 1 de construcción con LLM (Especificación Markdown, LLM o Agente, artefactos JSON, WIT y YAML) y Fase 2 determinista sin LLM en Wasma CLI y Runtime (wasma verify, wasma build, wasma test y wasma run con Store efímero y fuel), con ciclo de retroalimentación de diagnósticos de error hacia el LLM](/images/wasma-flow-diagram.jpg)
+![Diagrama de arquitectura de Wasma v0.3.0: Fase 1 de construcción con LLM (Especificación Markdown, LLM o Agente con Wasma Agent Skill, artefactos JSON, WIT y YAML) y Fase 2 determinista sin LLM en Wasma CLI y Runtime (wasma verify, wasma build, wasma test, inspect y profile, y wasma run con --args-json y fuel), con ciclo de retroalimentación de diagnósticos estructurados hacia el LLM](/images/wasma-flow-diagram.jpg)
 
 | Etapa | Dónde ocurre | Qué sucede |
 | --- | --- | --- |

@@ -879,9 +879,11 @@ jobs:
         run: |
           set -euo pipefail
           SOURCE_SUMS_HASH="$(sha256sum validated-portables/SHA256SUMS | awk '{print $1}')"
+          PORTABLE="$(ls validated-portables/wasma-*-x86_64-unknown-linux-gnu.tar.gz | head -n 1)"
+          VERSION="$(basename "${PORTABLE}" | sed -E 's/^wasma-(v[0-9]+\.[0-9]+\.[0-9]+).*/\1/')"
           python3 scripts/validate_installers.py \
             --dir dist-installers \
-            --version "v0.1.0" \
+            --version "${VERSION}" \
             --commit "${GITHUB_SHA}" \
             --source-sums-sha256 "${SOURCE_SUMS_HASH}"
 

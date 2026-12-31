@@ -2,7 +2,7 @@
 type: initiative
 id: INI-020
 title: Autonomous Workflow Validation
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - AI Agent Enablement

@@ -1,0 +1,62 @@
+suite: shipping-fee-independent-acceptance
+spec_version: 1
+cases:
+  - id: invalid-zero-weight
+    requirement: REQ-SHIP-01
+    function: "wasma:logistics/shipping@0.1.0#calculate-shipping-cents"
+    args: [0, false]
+    expected: -1
+
+  - id: invalid-negative-weight-express
+    requirement: REQ-SHIP-01
+    function: "wasma:logistics/shipping@0.1.0#calculate-shipping-cents"
+    args: [-50, true]
+    expected: -1
+
+  - id: invalid-i32-min-weight
+    requirement: REQ-SHIP-01
+    function: "wasma:logistics/shipping@0.1.0#calculate-shipping-cents"
+    args: [-2147483648, false]
+    expected: -1
+
+  - id: light-lower-boundary-standard
+    requirement: REQ-SHIP-01
+    function: "wasma:logistics/shipping@0.1.0#calculate-shipping-cents"
+    args: [1, false]
+    expected: 500
+
+  - id: light-upper-boundary-express
+    requirement: REQ-SHIP-01
+    function: "wasma:logistics/shipping@0.1.0#calculate-shipping-cents"
+    args: [1000, true]
+    expected: 1500
+
+  - id: medium-lower-boundary-standard
+    requirement: REQ-SHIP-01
+    function: "wasma:logistics/shipping@0.1.0#calculate-shipping-cents"
+    args: [1001, false]
+    expected: 1200
+
+  - id: medium-upper-boundary-express
+    requirement: REQ-SHIP-01
+    function: "wasma:logistics/shipping@0.1.0#calculate-shipping-cents"
+    args: [5000, true]
+    expected: 2200
+
+  - id: heavy-lower-boundary-standard
+    requirement: REQ-SHIP-01
+    function: "wasma:logistics/shipping@0.1.0#calculate-shipping-cents"
+    args: [5001, false]
+    expected: 2500
+
+  - id: heavy-express
+    requirement: REQ-SHIP-01
+    function: "wasma:logistics/shipping@0.1.0#calculate-shipping-cents"
+    args: [12000, true]
+    expected: 3500
+
+  - id: heavy-i32-max-express
+    requirement: REQ-SHIP-01
+    function: "wasma:logistics/shipping@0.1.0#calculate-shipping-cents"
+    args: [2147483647, true]
+    expected: 3500

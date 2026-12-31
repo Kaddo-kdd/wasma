@@ -2,7 +2,7 @@
 type: initiative
 id: INI-013
 title: Distribution Completion
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - Distribution

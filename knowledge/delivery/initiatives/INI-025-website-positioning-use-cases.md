@@ -2,7 +2,7 @@
 type: initiative
 id: INI-025
 title: Website Positioning & Use Cases
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - Product & Website

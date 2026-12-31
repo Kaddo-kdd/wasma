@@ -25,38 +25,69 @@ const historyRows = readRoadmap();
 
 const activeMeta: Record<
   string,
-  { titleEs: string; release: string; description: string }
+  { titleEs: string; release: string; description: string; deliveryBadge?: string }
 > = {
   M1: {
     titleEs: "Confiabilidad de releases y baseline técnico",
-    release: "v0.2.x · P0",
+    release: "v0.3.0 · P0",
+    deliveryBadge: "3/4 entregadas",
     description:
-      "Reconciliación de versiones y artefactos publicados, actualización del conocimiento canónico, corrección de límites numéricos en ejemplos y consolidación de instaladores.",
+      "Gobernanza de releases (INI-010), reconciliación del conocimiento canónico a Wasma (INI-011), corrección de desbordamiento numérico i32 (INI-012) y 7 instaladores nativos publicados en v0.3.0. Pendiente: aprobación externa de WinGet PR y tap de Homebrew (INI-013).",
   },
   M2: {
     titleEs: "CLI lista para agentes",
-    release: "v0.3.0 · P1",
+    release: "Publicado en v0.3.0 · P1",
+    deliveryBadge: "4/4 en v0.3.0",
     description:
-      "Inspección nativa de componentes (wasma inspect), invocación consciente de tipos WIT, diagnósticos estructurados en JSON y perfilado de presupuestos de fuel.",
+      "Entregado en Wasma v0.3.0: inspección estática nativa (wasma inspect), invocación tipada consciente de WIT (--args-json y números negativos), diagnósticos estructurados en JSON y perfilado de fuel (wasma profile). En cierre formal de evidencias en Kaddo.",
   },
   M3: {
     titleEs: "Habilitación para agentes de IA",
     release: "v0.4.0 · P1",
+    deliveryBadge: "2/3 + EVAL-001",
     description:
-      "Agent Context Pack versionado, Wasma Agent Skill agnóstica al proveedor de LLM y validación reproducible del flujo autónomo con múltiples agentes.",
+      "Agent Context Pack versionado (INI-018), Wasma Agent Skill agnóstica al LLM (INI-019) y primera evaluación independiente EVAL-001 (Antigravity, 10/10 casos) ya en main. Pendiente: evaluar dos agentes adicionales (Claude Code y Codex) en INI-020.",
   },
   M4: {
     titleEs: "Integración con aplicaciones",
     release: "v0.5.0 · P2",
+    deliveryBadge: "4/4 POC en main",
     description:
-      "Evaluación arquitectónica (ADR), POC reproducible en Node.js y TypeScript, evaluación de SDK programático y guías de integración con garantías explícitas.",
+      "Decisión arquitectónica (ADR-009), POC reproducible en Node.js y TypeScript (examples/node-ts-integration/), contrato programático evaluado y guía publicada con smoke test en CI (/docs/examples/node-ts/). En cierre formal de evidencias en Kaddo.",
   },
   M5: {
     titleEs: "Adopción y ecosistema",
     release: "En paralelo · P1",
+    deliveryBadge: "Abierto a comunidad",
     description:
-      "Posicionamiento por casos de uso, piloto con desarrolladores externos (AN-075), reto comunitario Wasma Challenge, clasificación de fricciones y recursos educativos.",
+      "Casos de uso y posicionamiento ya en wasma.org (INI-025), guías del Wasma Challenge (INI-027), framework de feedback (INI-028) y workshop publicados (INI-029). Abierto: piloto con desarrolladores externos (AN-075 / INI-026) y ejecución comunitaria.",
   },
+};
+
+const initiativeDeliveryState: Record<
+  string,
+  { delivered: boolean; note: string }
+> = {
+  "INI-010": { delivered: true, note: "Entregado · release-governance.md y v0.3.0" },
+  "INI-011": { delivered: true, note: "Entregado · conocimiento reconciliado a Wasma" },
+  "INI-012": { delivered: true, note: "Entregado · overflow i32 corregido (16/16 y 26/26)" },
+  "INI-013": { delivered: false, note: "En curso · 7 instaladores en v0.3.0; WinGet PR y Homebrew pendientes" },
+  "INI-014": { delivered: true, note: "Publicado en v0.3.0 · wasma inspect" },
+  "INI-015": { delivered: true, note: "Publicado en v0.3.0 · --args-json e invocación tipada" },
+  "INI-016": { delivered: true, note: "Publicado en v0.3.0 · diagnósticos JSON estructurados" },
+  "INI-017": { delivered: true, note: "Publicado en v0.3.0 · wasma profile" },
+  "INI-018": { delivered: true, note: "En main · skills/wasma/references/" },
+  "INI-019": { delivered: true, note: "En main · skills/wasma/SKILL.md" },
+  "INI-020": { delivered: false, note: "En curso · EVAL-001 (1/3 agentes evaluados)" },
+  "INI-021": { delivered: true, note: "En main · ADR-009" },
+  "INI-022": { delivered: true, note: "En main · POC Node.js / TypeScript (3/3 tests)" },
+  "INI-023": { delivered: true, note: "En main · evaluación de SDK documentada" },
+  "INI-024": { delivered: true, note: "En main · /docs/examples/node-ts/ + CI smoke test" },
+  "INI-025": { delivered: true, note: "Publicado en wasma.org · casos de uso y posicionamiento" },
+  "INI-026": { delivered: false, note: "Pendiente · requiere participantes externos reales (AN-075)" },
+  "INI-027": { delivered: false, note: "En curso · guía publicada, ejecución comunitaria abierta" },
+  "INI-028": { delivered: false, note: "En curso · framework publicado, esperando evidencia externa" },
+  "INI-029": { delivered: false, note: "En curso · workshop publicado, recursos continuos" },
 };
 
 const initiativeTitlesEs: Record<string, string> = {
@@ -122,17 +153,19 @@ const historyDescriptions: Record<string, string> = {
     </header>
 
     <div class="notice">
-      <strong>Planificación abierta y verificable.</strong> Las versiones
-      propuestas (<code>v0.2.x</code>–<code>v0.5.0</code>) y el horizonte
-      estimado se ajustan según evidencia real. Ninguna capacidad se declara
-      estable sin criterios de aceptación y pruebas verificadas.
+      <strong>Release actual: <a href="https://github.com/Kaddo-kdd/wasma/releases/tag/v0.3.0">Wasma v0.3.0</a>.</strong>{" "}
+      Las capacidades técnicas de <code>M2</code> ya están publicadas en{" "}
+      <code>v0.3.0</code> y gran parte de <code>M1</code>, <code>M3</code> y{" "}
+      <code>M4</code> ya se encuentra en <code>main</code>. Las épicas mantienen
+      el estado canónico de Kaddo (<code>En curso</code>) hasta completar sus
+      evidencias formales o dependencias externas (como WinGet, agentes
+      adicionales y piloto externo).
     </div>
 
     <div class="roadmap-section-head">
       <h2>Hoja de ruta activa · PLAN-002</h2>
       <p>
-        5 hitos · Experiencia de desarrollo, agentes de IA, integración y
-        adopción
+        5 hitos · ✓ implementado en v0.3.0 / main · ○ en curso o pendiente externo
       </p>
     </div>
 
@@ -157,20 +190,36 @@ const historyDescriptions: Record<string, string> = {
               <h2>{meta.titleEs}</h2>
               <p>{meta.description}</p>
               <ul class="roadmap-inis" aria-label={`Iniciativas de ${item.milestone}`}>
-                {item.initiatives.map((ini) => (
-                  <li>
-                    <a href={ini.source}>
-                      <code>{ini.id}</code>
-                      <span>{initiativeTitlesEs[ini.id] ?? ini.title}</span>
-                    </a>
-                  </li>
-                ))}
+                {item.initiatives.map((ini) => {
+                  const delivery = initiativeDeliveryState[ini.id];
+                  const isDelivered = delivery?.delivered ?? false;
+                  return (
+                    <li>
+                      <a
+                        href={ini.source}
+                        class={isDelivered ? "ini-delivered" : undefined}
+                        title={delivery?.note ?? ini.label}
+                      >
+                        <span class="ini-mark" aria-hidden="true">
+                          {isDelivered ? "✓" : "○"}
+                        </span>
+                        <code>{ini.id}</code>
+                        <span>{initiativeTitlesEs[ini.id] ?? ini.title}</span>
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
               <a class="text-link" href={item.source}>
                 Ver épica y criterios en GitHub ↗
               </a>
             </div>
-            <span class={pillClass}>{item.label}</span>
+            <div class="roadmap-status-col">
+              <span class={pillClass}>{item.label}</span>
+              {meta.deliveryBadge && (
+                <span class="roadmap-delivery-note">{meta.deliveryBadge}</span>
+              )}
+            </div>
           </article>
         );
       })}

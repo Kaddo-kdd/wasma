@@ -810,6 +810,29 @@ p {
   font-size: 0.72rem;
   color: var(--accent);
 }
+.roadmap-inis li a.ini-delivered {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  color: var(--fg);
+}
+.roadmap-inis li a .ini-mark {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.roadmap-inis li a.ini-delivered .ini-mark {
+  color: var(--accent);
+}
+.roadmap-status-col {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.roadmap-delivery-note {
+  font: 0.72rem var(--font-mono);
+  color: var(--muted);
+  text-align: center;
+}
 .pill--planned {
   border-color: var(--accent);
   color: var(--accent);

@@ -15,7 +15,9 @@
 
 ## Estado del proyecto
 
-🟢 **Núcleo técnico completado (RM-01..RM-08) — En desarrollo hacia v0.1.0 (INI-009).** Hitos publicados:
+🟢 **Release actual: [`Wasma v0.3.0`](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.3.0)** (`PLAN-002` activo). Hitos publicados:
+
+- [`v0.3.0`](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.3.0) — **Agent-Ready CLI, Skill & Application Integration:** `wasma inspect`, invocación tipada consciente de WIT (`--args-json` y números negativos), diagnósticos JSON estructurados, `wasma profile`, **Wasma Agent Skill** (`skills/wasma/`, verificada `10/10` en Antigravity y Claude Code), POC Node.js/TypeScript (`ADR-009`), Homebrew Tap, Scoop Bucket e instalador Linux `install.sh` con SHA-256.
 
 - [`v0.0.7-m7`](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.0.7-m7) — **M7 Console I/O & WASI** (RM-07 completo). Adaptador WASI Preview 2 determinista en memoria con streams acotados (`RuntimeError::IoLimitExceeded`, AN-044), autorización granular e independiente de interfaces `wasi:cli/*` e `io/*` bajo `Requested ∩ Granted` (AN-045), Semantic IR v0.6 experimental (`string` y `result<T, E>` bajo `--experimental`, AN-048), y stubs deterministas de consola (`stdin`, `expected_stdout`, `expected_stderr`) en el executor YAML sin TTY (AN-049).
 - [`v0.0.6-m6`](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.0.6-m6) — **M6 Runtime Security & Memory** (RM-06 completo). Límites de fuel deterministas y memoria (`ResourceLimiter`), contención en Windows MSVC (Wasmtime 29.0.1), aislamiento multi-tenant con Store efímero (ADR-005), verificación de procedencia (SHA-256) y firmas criptográficas Minisign Ed25519 100% offline, y suite de fixtures extremos.
@@ -121,16 +123,30 @@ cases:
 wasma test --suite identity.yaml --component identity.wasm
 ```
 
-### 2. Paquetes de distribución precompilados
+### 2. Instalación rápida (`v0.3.0`)
 
-Los paquetes oficiales previstos para la release v0.1.0 incluyen:
+- **Windows (Scoop — disponible ahora):**
+  ```powershell
+  scoop bucket add wasma https://github.com/Kaddo-kdd/scoop-bucket
+  scoop install wasma
+  ```
+  También disponibles instaladores directos [`.exe`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/WasmaSetup-v0.3.0-x64.exe) / [`.msi`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-x64.msi) *(WinGet PR `#511004` con 10/10 checks verdes esperando moderación)*.
+- **macOS Apple Silicon ARM64 (Homebrew — disponible ahora):**
+  ```bash
+  brew install --cask kaddo-kdd/tap/wasma
+  ```
+  También disponible instalador directo [`.pkg`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-arm64.pkg).
+- **Linux x86_64 GNU (script verificado con SHA-256 — disponible ahora):**
+  ```bash
+  curl -fsSL https://wasma.org/install.sh | sh
+  ```
+  Detecta `.deb` o `.rpm` del último release y verifica el hash contra `INSTALLER_SHA256SUMS` antes de instalar. También disponibles descargas directas [`.deb`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/wasma_0.3.0_amd64.deb) y [`.rpm`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/wasma-0.3.0-1.x86_64.rpm).
+- **Wasma Agent Skill (Claude Code, Codex, OpenCode, Cursor, Antigravity):**
+  ```bash
+  npx skills add Kaddo-kdd/wasma
+  ```
 
-- **Linux (x86_64 GNU):** `wasma-v0.1.0-x86_64-unknown-linux-gnu.tar.gz`
-- **macOS (Apple Silicon ARM64):** `wasma-v0.1.0-aarch64-apple-darwin.tar.gz`
-- **Windows (x86_64 MSVC):** `wasma-v0.1.0-x86_64-pc-windows-msvc.zip`
-
-Cada distribución se acompaña de su catálogo de integridad criptográfica `SHA256SUMS`.
-*(Nota: Las descargas oficiales en GitHub Releases se activarán formalmente con el tag oficial en AN-076).*
+Ver [Guía completa de instalación](docs/installation.md) y [`INSTALLER_SHA256SUMS`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/INSTALLER_SHA256SUMS).
 
 ### 3. Compilación desde fuente (Contribuidores y desarrolladores)
 
@@ -148,8 +164,10 @@ cargo test --workspace     # 162 tests verdes (18 ir + 17 compiler + 73 runtime 
 
 - `wasma verify <FILE>`: Verifica estáticamente especificaciones Markdown o Semantic IR JSON.
 - `wasma build <FILE> --output <OUT.wasm>`: Compila especificaciones a componentes WebAssembly.
-- `wasma run --component <FILE> --function <FUNC> [--fuel <N>] <ARGS...>`: Ejecuta funciones en sandbox determinista.
 - `wasma test --suite <SUITE.yaml> --component <FILE.wasm>`: Ejecuta suites de pruebas de aceptación declarativas.
+- `wasma inspect <FILE.wasm>`: Inspecciona estáticamente imports, exports, interfaces, funciones y tipos WIT sin ejecutar código guest.
+- `wasma profile --component <FILE.wasm> --suite <SUITE.yaml>`: Mide consumo empírico de fuel y sugiere presupuestos con margen de seguridad.
+- `wasma run --component <FILE> --function <FUNC> [--fuel <N>] [--args-json <JSON> | <ARGS...>]`: Ejecuta funciones en sandbox determinista.
 - `wasma publish --component <FILE.wasm> --manifest <MANIFEST.json>`: Publica en el almacén local versionado.
 
 Conforme a [ADR-008](knowledge/tech/decisions/ADR-008-identidad-tecnica-migracion-wasma.md), el binario oficial es `wasma`. Para scripts legados que invocaban `agent-native`, el alias retrocompatible se habilita mediante `cargo build --release -p wasma-cli --bin agent-native --features legacy-alias` y emite una advertencia de deprecación en `stderr`.

@@ -9,7 +9,7 @@ Wasma conecta **especificación, verificación y ejecución**. Una narrativa pue
 en `SystemSpec`, después en Semantic IR, y finalmente en un componente WebAssembly.
 El runtime ejecuta componentes sin depender de un LLM ni del compilador.
 
-El proyecto está en desarrollo activo hacia su versión **v0.1.0** (INI-009). **Wasma es la identidad técnica oficial del proyecto** (conocido durante su fase de desarrollo preliminar como *Agent Native*; consulte [ADR-008](https://github.com/Kaddo-kdd/wasma/blob/main/knowledge/tech/decisions/ADR-008-identidad-tecnica-migracion-wasma.md)). La CLI canónica se distribuye como `wasma`, los paquetes oficiales se publican bajo `wasma-*` y la configuración emplea el prefijo `WASMA_LLM_*`.
+La versión publicada actual es **[v0.3.0](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.3.0)**, con evolución activa bajo `PLAN-002`. **Wasma es la identidad técnica oficial del proyecto** (conocido durante su fase preliminar como *Agent Native*; consulte [ADR-008](https://github.com/Kaddo-kdd/wasma/blob/main/knowledge/tech/decisions/ADR-008-identidad-tecnica-migracion-wasma.md)). La CLI canónica se distribuye como `wasma`, los paquetes oficiales se publican bajo `wasma-*` y la configuración emplea el prefijo `WASMA_LLM_*`.
 
 ## Cómo funciona el flujo (LLM → Wasma CLI → Runtime)
 
@@ -21,12 +21,13 @@ ocurre **de forma determinista en la CLI y el runtime** (sin LLM):
 | Etapa | Dónde ocurre | Qué sucede |
 | --- | --- | --- |
 | **1. Especificación** | Humano | Defines las reglas de negocio, fronteras y criterios de aceptación en Markdown (`.md`). |
-| **2. LLM / Agente** | Construcción (con IA) | Traduce la especificación a artefactos declarativos y corrige cualquier diagnóstico devuelto por la CLI. |
+| **2. LLM / Agente** | Construcción (con IA) | Usa la **Wasma Agent Skill** (`skills/wasma/`) para generar artefactos declarativos y corregir cualquier diagnóstico estructurado devuelto por la CLI. |
 | **3. Artefactos** | Contrato intermedio | `JSON` (Semantic IR), `WIT` (contrato de interfaz) y `YAML` (suite de pruebas independiente). |
-| **4. `wasma verify`** | Wasma CLI (sin LLM) | Valida esquema, tipos y operadores; si algo falla, devuelve un diagnóstico exacto para corregir el IR. |
+| **4. `wasma verify`** | Wasma CLI (sin LLM) | Valida esquema, tipos y operadores; si algo falla, devuelve diagnósticos estructurados (`--format json`) para corregir el IR. |
 | **5. `wasma build`** | Wasma CLI (sin LLM) | Compila determinísticamente el componente `.wasm` junto con su hash `SHA-256`. |
 | **6. `wasma test`** | Wasma CLI (sin LLM) | Ejecuta los casos `YAML` contra el `.wasm` compilado para comprobar el comportamiento. |
-| **7. `wasma run`** | Runtime (sin LLM) | Invoca el componente en un **Store efímero** con cuotas de `--fuel` y políticas de permisos explícitas. |
+| **7. `inspect` & `profile`** | Wasma CLI (sin LLM) | `wasma inspect` descubre firmas WIT e imports/exports sin ejecutar código guest; `wasma profile` mide el consumo de fuel y sugiere presupuestos. |
+| **8. `wasma run`** | Runtime (sin LLM) | Invoca el componente en un **Store efímero** con argumentos tipados (`--args-json`), cuotas de `--fuel` y políticas de permisos explícitas. |
 
 La verificación estructural no sustituye las pruebas de comportamiento ni garantiza
 que una especificación refleje correctamente la intención humana.
@@ -49,10 +50,11 @@ recursos seleccionadas, e invoca una exportación. No necesita llamar a un model
 
 ## Alcance actual
 
-- Cinco subcomandos: `build`, `verify`, `test`, `run` y `publish`.
-- Políticas de permisos, aislamiento entre invocaciones y límites configurables.
-- Semantic IR v0.6 experimental con `--experimental`.
-- Baseline WASI con I/O controlada en memoria, sin prometer compatibilidad universal.
+- Siete subcomandos: `build`, `verify`, `test`, `inspect`, `profile`, `run` y `publish`.
+- Invocación tipada consciente del contrato WIT (incluyendo `--args-json` y valores negativos) y diagnósticos estructurados en JSON.
+- **Wasma Agent Skill** (`skills/wasma/`) y Agent Context Pack versionados e independientes del proveedor de LLM.
+- Políticas de permisos *deny-by-default*, aislamiento por invocación y límites configurables de fuel y memoria.
+- Semantic IR v0.6 experimental con `--experimental`, baseline WASI con I/O acotada en memoria y guía de integración [Node.js / TypeScript](/docs/examples/node-ts/) (POC).
 
 Consulta el [roadmap](/roadmap/) para distinguir hitos y ampliaciones pendientes.
 

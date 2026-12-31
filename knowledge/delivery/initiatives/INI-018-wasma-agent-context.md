@@ -2,7 +2,7 @@
 type: initiative
 id: INI-018
 title: Wasma Agent Context
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - AI Agent Enablement

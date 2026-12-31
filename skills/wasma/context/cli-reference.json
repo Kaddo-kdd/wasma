@@ -1,0 +1,71 @@
+{
+  "schema_version": "1.0",
+  "context_pack_version": "0.1.0",
+  "cli_binary": "wasma",
+  "global_flags": [
+    {
+      "flag": "--format <human|json>",
+      "default": "human",
+      "description": "Use '--format json' for deterministic machine-readable output."
+    }
+  ],
+  "exit_codes": {
+    "0": "Success",
+    "1": "Domain failure (verification error, compilation error, failed acceptance test, runtime execution error, fuel/memory limit exceeded)",
+    "2": "Usage, CLI argument validation, missing file, or I/O error"
+  },
+  "commands": [
+    {
+      "name": "verify",
+      "usage": "wasma [--format json] verify <INPUT> [--experimental]",
+      "description": "Statically verifies Semantic IR (.json) or a Markdown specification (.md)."
+    },
+    {
+      "name": "build",
+      "usage": "wasma [--format json] build <INPUT> [-o <OUTPUT>] [-c <COMPONENT>] [-m <synthesizer|fixtures|real>] [--experimental]",
+      "description": "Compiles verified Semantic IR or specification into a WebAssembly Component Model (.wasm) artifact."
+    },
+    {
+      "name": "test",
+      "usage": "wasma [--format json] test --suite <SUITE.yaml> --component <COMPONENT.wasm>",
+      "description": "Executes declarative YAML acceptance tests against a compiled component without any LLM."
+    },
+    {
+      "name": "inspect",
+      "usage": "wasma [--format json] inspect <COMPONENT.wasm>",
+      "description": "Statically discovers artifact_type, SHA-256, imports, exports, WIT interfaces, and callable function signatures without executing guest code."
+    },
+    {
+      "name": "run",
+      "usage": "wasma [--format json] run --component <COMPONENT.wasm> --function <NAME> [--fuel <N>] [--max-memory-bytes <N>] [--max-table-elements <N>] [--verify] [--args-json <JSON> | <ARGS...>]",
+      "description": "Invokes an exported function with contract-aware typed argument validation, negative number support, optional structured JSON arguments, and resource limits."
+    },
+    {
+      "name": "publish",
+      "usage": "wasma [--format json] publish --spec <SPEC.md> --dist-dir <DIR> [--source-wi <ID>] [--git-commit <SHA>] [-m <MODE>]",
+      "description": "Atomically publishes a versioned component bundle with manifest and SHA-256 integrity metadata."
+    }
+  ],
+  "recovery_patterns": [
+    {
+      "diagnostic": "E_IF_BRANCH_TYPE",
+      "cause": "The 'then' and 'else' branches of an 'if' expression return different IR types.",
+      "fix": "Ensure both branches evaluate to the exact same IrType (e.g. both i32 or both the same record type)."
+    },
+    {
+      "diagnostic": "E_WIT_NOT_FOUND",
+      "cause": "wit_contract.wit_file could not be resolved from the current working directory.",
+      "fix": "Run 'wasma build' from the project directory relative to wit_file, or correct wit_contract.wit_file."
+    },
+    {
+      "diagnostic": "FuelExhausted",
+      "cause": "Component execution exceeded the configured --fuel budget.",
+      "fix": "Verify there is no unintended recursion/loop, then increase --fuel within the authorized limit and re-run."
+    },
+    {
+      "diagnostic": "Arity mismatch / expected type",
+      "cause": "Arguments passed to 'wasma run' do not match the function signature declared in the component.",
+      "fix": "Run 'wasma --format json inspect <component.wasm>' to inspect exact parameter names/types and pass matching --args-json."
+    }
+  ]
+}

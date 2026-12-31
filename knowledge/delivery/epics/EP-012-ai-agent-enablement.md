@@ -2,7 +2,7 @@
 type: epic
 id: EP-012
 title: AI Agent Enablement
-status: planned
+status: in-progress
 outcome: >-
   Agent Context Pack versionado, Wasma Agent Skill reutilizable, esquemas
   accesibles, flujos de generación/corrección validados y compatibilidad

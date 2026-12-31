@@ -2,7 +2,7 @@
 type: initiative
 id: INI-019
 title: Wasma Agent Skill
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - AI Agent Enablement

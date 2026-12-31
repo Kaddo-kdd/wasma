@@ -2,7 +2,7 @@
 type: initiative
 id: INI-022
 title: JavaScript and TypeScript Integration
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - Application Integration

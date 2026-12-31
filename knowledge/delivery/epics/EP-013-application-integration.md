@@ -2,7 +2,7 @@
 type: epic
 id: EP-013
 title: Application Integration
-status: planned
+status: in-progress
 outcome: >-
   Evaluación de alternativas de integración con ADR, POC JavaScript/TypeScript
   funcional, interfaz de invocación programática, ejemplo reproducible y

@@ -2,7 +2,7 @@
 type: initiative
 id: INI-021
 title: Integration Architecture
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - Application Integration

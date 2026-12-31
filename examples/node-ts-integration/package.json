@@ -1,0 +1,14 @@
+{
+  "name": "wasma-node-ts-integration-poc",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "TypeScript/Node.js integration POC consuming Wasma WebAssembly components without an LLM at runtime (INI-022 / ADR-009).",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "demo": "node --experimental-strip-types src/demo.ts",
+    "test": "node --experimental-strip-types --test tests/integration.test.mjs"
+  }
+}

@@ -2,7 +2,7 @@
 type: initiative
 id: INI-023
 title: Runtime SDK Experience
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - Application Integration

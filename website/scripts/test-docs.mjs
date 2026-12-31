@@ -186,3 +186,17 @@ try {
 } finally {
   rmSync(tmpOut, { recursive: true, force: true });
 }
+
+// Validate examples/node-ts-integration end-to-end (INI-022 / INI-024)
+const nodeExampleDir = resolve("../examples/node-ts-integration");
+const nodeTest = spawnSync(
+  process.execPath,
+  ["--experimental-strip-types", "--test", "tests/integration.test.mjs"],
+  {
+    cwd: nodeExampleDir,
+    encoding: "utf8",
+    env: { ...process.env, WASMA_BIN: executable },
+  },
+);
+assert.equal(nodeTest.status, 0, nodeTest.stdout + nodeTest.stderr);
+console.log("PASS: examples/node-ts-integration verified (3/3 integration tests).");

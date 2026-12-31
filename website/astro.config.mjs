@@ -84,6 +84,10 @@ export default defineConfig({
               label: "Host Rust embebido",
               slug: "docs/examples/embedded-host",
             },
+            {
+              label: "Node.js y TypeScript",
+              slug: "docs/examples/node-ts",
+            },
           ],
         },
         {

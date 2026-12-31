@@ -988,9 +988,10 @@ fn test_smoke_test_extracted_binary_execution_and_help_version() {
         "wasma --version must exit with code 0"
     );
     let version_stdout = String::from_utf8_lossy(&version_output.stdout);
+    let expected_ver = env!("CARGO_PKG_VERSION");
     assert!(
-        version_stdout.contains("0.1.0"),
-        "wasma --version output must report 0.1.0 (got: {version_stdout})"
+        version_stdout.contains(expected_ver),
+        "wasma --version output must report {expected_ver} (got: {version_stdout})"
     );
 
     let _ = fs::remove_dir_all(&temp_dir);
@@ -1073,9 +1074,10 @@ fn test_release_workflow_smoke_test_job_invariants() {
         smoke_job_block.contains("--version"),
         "smoke-test must verify wasma --version"
     );
+    let expected_ver = env!("CARGO_PKG_VERSION");
     assert!(
-        smoke_job_block.contains("0.1.0"),
-        "smoke-test must verify 0.1.0 version output"
+        smoke_job_block.contains(expected_ver),
+        "smoke-test must verify {expected_ver} version output"
     );
 
     // Invariant 4: smoke-test contains negative test for missing executable

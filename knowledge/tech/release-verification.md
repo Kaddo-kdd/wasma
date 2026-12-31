@@ -1,6 +1,6 @@
 # Guía de Verificación de Integridad y Firma de Releases
 
-Esta guía describe el marco normativo y los procedimientos técnicos 100% offline para verificar la autenticidad e integridad de los binarios distribuidos de `agent-native`, conforme a las directivas de [ADR-006](decisions/ADR-006-empaquetado-firma-verificacion.md).
+Esta guía describe el marco normativo y los procedimientos técnicos 100% offline para verificar la autenticidad e integridad de los binarios distribuidos de **Wasma** (`wasma`), conforme a [ADR-006](decisions/ADR-006-empaquetado-firma-verificacion.md), [ADR-008](decisions/ADR-008-identidad-tecnica-migracion-wasma.md) y la política de gobernanza en [release-governance.md](release-governance.md).
 
 ---
 

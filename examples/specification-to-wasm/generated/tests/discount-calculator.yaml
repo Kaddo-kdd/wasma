@@ -75,3 +75,46 @@ cases:
       discount-pct: -1
       discount-cents: 0
       final-cents: -1
+
+  # --- Numeric Boundary & Overflow Hardening (INI-012 / GAP-03) ---
+  - id: quote-overflow-boundary-member
+    requirement: REQ-DISC-02
+    function: "wasma:pricing/calculator@0.1.0#calculate-quote"
+    args: [107374183, true]
+    expected:
+      discount-pct: 20
+      discount-cents: 21474836
+      final-cents: 85899347
+
+  - id: quote-i32-max-member
+    requirement: REQ-DISC-02
+    function: "wasma:pricing/calculator@0.1.0#calculate-quote"
+    args: [2147483647, true]
+    expected:
+      discount-pct: 20
+      discount-cents: 429496729
+      final-cents: 1717986918
+
+  - id: quote-i32-max-non-member
+    requirement: REQ-DISC-02
+    function: "wasma:pricing/calculator@0.1.0#calculate-quote"
+    args: [2147483647, false]
+    expected:
+      discount-pct: 10
+      discount-cents: 214748364
+      final-cents: 1932735283
+
+  - id: percent-i32-min-sentinel
+    requirement: REQ-DISC-01
+    function: "wasma:pricing/calculator@0.1.0#discount-percent"
+    args: [-2147483648, true]
+    expected: -1
+
+  - id: quote-i32-min-sentinel
+    requirement: REQ-DISC-02
+    function: "wasma:pricing/calculator@0.1.0#calculate-quote"
+    args: [-2147483648, true]
+    expected:
+      discount-pct: -1
+      discount-cents: 0
+      final-cents: -1

@@ -1,8 +1,8 @@
 ---
 type: delivery-plan
 id: PLAN-002
-title: Wasma Developer Experience, Agent Readiness & Adoption
-status: draft
+title: 'Wasma Developer Experience, Agent Readiness & Adoption'
+status: in-progress
 horizon: Q1 2027 (8 semanas estimadas)
 depends_on:
   - PLAN-001
@@ -42,55 +42,110 @@ milestones:
     priority: P0
     estimated_duration: 1 week
     exit_criteria:
-      - Versiones de workspace Rust, CLI, portal web y GitHub Releases reconciliadas; estado formal de AN-075 y AN-076 documentado.
-      - Catálogos de integridad, artefactos publicados y gates de firma/publicación auditados sin publicación no autorizada.
-      - Conocimiento canónico (business, product, capabilities, tech, lifecycle) actualizado preservando ADRs históricos.
-      - Hallazgo de desbordamiento aritmético i32 en discount-calculator reproducido, resuelto y cubierto por pruebas de frontera.
+      - >-
+        Versiones de workspace Rust, CLI, portal web y GitHub Releases
+        reconciliadas; estado formal de AN-075 y AN-076 documentado.
+      - >-
+        Catálogos de integridad, artefactos publicados y gates de
+        firma/publicación auditados sin publicación no autorizada.
+      - >-
+        Conocimiento canónico (business, product, capabilities, tech, lifecycle)
+        actualizado preservando ADRs históricos.
+      - >-
+        Hallazgo de desbordamiento aritmético i32 en discount-calculator
+        reproducido, resuelto y cubierto por pruebas de frontera.
       - Ejemplos oficiales validados y CI multiplataforma aprobado.
   - id: M2
     title: Agent-Ready CLI
     priority: P1
     estimated_duration: 2 weeks
     exit_criteria:
-      - Inspección nativa de componentes disponible (wasma inspect y --format json) sin ejecutar código guest.
-      - Invocación de funciones consciente de los tipos WIT declarados (incluyendo manejo limpio de negativos y validación de aridad/orden).
-      - Contrato de diagnósticos estructurados versionado y consistente en la CLI.
-      - Perfilado y estimación controlada de presupuestos de fuel por función y escenario con pruebas de regresión y documentación actualizada.
+      - >-
+        Inspección nativa de componentes disponible (wasma inspect y --format
+        json) sin ejecutar código guest.
+      - >-
+        Invocación de funciones consciente de los tipos WIT declarados
+        (incluyendo manejo limpio de negativos y validación de aridad/orden).
+      - >-
+        Contrato de diagnósticos estructurados versionado y consistente en la
+        CLI.
+      - >-
+        Perfilado y estimación controlada de presupuestos de fuel por función y
+        escenario con pruebas de regresión y documentación actualizada.
   - id: M3
     title: AI Agent Enablement
     priority: P1
     estimated_duration: 1 week
     exit_criteria:
-      - Agent Context Pack estructurado y versionado (IR, WIT, YAML, CLI, diagnósticos, políticas, fuel y limitaciones).
-      - Wasma Agent Skill reutilizable, agnóstica al proveedor de LLM, distribuible y documentada.
-      - Flujo autónomo evaluado en al menos 3 agentes distintos sobre casos de aceptación independientes (sin servidor MCP inicial).
-      - Evidencias reales de ejecución, tasas de éxito y limitaciones registradas.
+      - >-
+        Agent Context Pack estructurado y versionado (IR, WIT, YAML, CLI,
+        diagnósticos, políticas, fuel y limitaciones).
+      - >-
+        Wasma Agent Skill reutilizable, agnóstica al proveedor de LLM,
+        distribuible y documentada.
+      - >-
+        Flujo autónomo evaluado en al menos 3 agentes distintos sobre casos de
+        aceptación independientes (sin servidor MCP inicial).
+      - >-
+        Evidencias reales de ejecución, tasas de éxito y limitaciones
+        registradas.
   - id: M4
     title: Application Integration
     priority: P2
     estimated_duration: 3 weeks
     exit_criteria:
-      - Alternativas de integración evaluadas y decisión arquitectónica formalizada mediante ADR.
-      - POC funcional en Node.js / TypeScript consumiendo un componente WebAssembly de negocio genérico sin LLM en runtime.
-      - Contrato de API/SDK y estrategia de distribución evaluados junto con sus límites de seguridad.
-      - Documentación de integración, ejemplo reproducible end-to-end y smoke tests en CI aprobados.
+      - >-
+        Alternativas de integración evaluadas y decisión arquitectónica
+        formalizada mediante ADR.
+      - >-
+        POC funcional en Node.js / TypeScript consumiendo un componente
+        WebAssembly de negocio genérico sin LLM en runtime.
+      - >-
+        Contrato de API/SDK y estrategia de distribución evaluados junto con sus
+        límites de seguridad.
+      - >-
+        Documentación de integración, ejemplo reproducible end-to-end y smoke
+        tests en CI aprobados.
   - id: M5
     title: Developer Adoption & Validation
     priority: P1
     estimated_duration: 7 weeks (en paralelo desde semana 2)
     exit_criteria:
-      - Homepage y documentación comunican la propuesta de valor ("Build with AI. Verify with contracts. Run without AI.") y casos de uso concretos (WI-002 reconciliado y cerrado).
-      - Piloto externo (AN-075) ejecutado o reconciliado con consentimiento informado y datos anonimizados.
-      - Reto comunitario "Wasma Challenge — From Spec to WASM" ejecutado con evidencias y ejemplos de terceros.
-      - Hallazgos de fricción clasificados, recursos educativos publicados y entradas basadas en evidencia para ROADMAP-003.
+      - >-
+        Homepage y documentación comunican la propuesta de valor ("Build with
+        AI. Verify with contracts. Run without AI.") y casos de uso concretos
+        (WI-002 reconciliado y cerrado).
+      - >-
+        Piloto externo (AN-075) ejecutado o reconciliado con consentimiento
+        informado y datos anonimizados.
+      - >-
+        Reto comunitario "Wasma Challenge — From Spec to WASM" ejecutado con
+        evidencias y ejemplos de terceros.
+      - >-
+        Hallazgos de fricción clasificados, recursos educativos publicados y
+        entradas basadas en evidencia para ROADMAP-003.
 risks:
-  - Desalineación entre versiones del workspace Rust (0.1.0), sitio web (0.2.0) y tags de GitHub Releases (v0.1.0 / v0.2.0) si no se cierra primero INI-010.
-  - Bloqueo externo de aprobación en canales de terceros (PR de WinGet en winget-pkgs y tap de Homebrew); mitigado manteniendo descargas directas verificables en GitHub Releases.
-  - Desbordamiento aritmético silencioso en aritmética intermedia i32 de ejemplos oficiales (GAP-03) antes de exponerlos a desarrolladores externos.
-  - Asumir erróneamente que runtimes JS/WASM externos preservan automáticamente las garantías de fuel y HostPolicy de wasma-runtime (mitigado por ADR explícito en INI-021).
-  - Auto-validación sesgada en evaluación multi-agente si el mismo agente redacta y ejecuta sus propias pruebas (mitigado por suites independientes en INI-020).
+  - >-
+    Desalineación entre versiones del workspace Rust (0.1.0), sitio web (0.2.0)
+    y tags de GitHub Releases (v0.1.0 / v0.2.0) si no se cierra primero INI-010.
+  - >-
+    Bloqueo externo de aprobación en canales de terceros (PR de WinGet en
+    winget-pkgs y tap de Homebrew); mitigado manteniendo descargas directas
+    verificables en GitHub Releases.
+  - >-
+    Desbordamiento aritmético silencioso en aritmética intermedia i32 de
+    ejemplos oficiales (GAP-03) antes de exponerlos a desarrolladores externos.
+  - >-
+    Asumir erróneamente que runtimes JS/WASM externos preservan automáticamente
+    las garantías de fuel y HostPolicy de wasma-runtime (mitigado por ADR
+    explícito en INI-021).
+  - >-
+    Auto-validación sesgada en evaluación multi-agente si el mismo agente
+    redacta y ejecuta sus propias pruebas (mitigado por suites independientes en
+    INI-020).
 references:
-  - knowledge/delivery/plans/PLAN-001-wasma-production-runtime-release-delivery.md
+  - >-
+    knowledge/delivery/plans/PLAN-001-wasma-production-runtime-release-delivery.md
   - knowledge/tech/decisions/ADR-001-arquitectura-inicial.md
   - knowledge/tech/decisions/ADR-002-runtime-independiente.md
   - knowledge/tech/decisions/ADR-003-semantic-ir-v05-baseline.md

@@ -2,7 +2,7 @@
 type: initiative
 id: INI-011
 title: Knowledge Reconciliation
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - Knowledge & Governance

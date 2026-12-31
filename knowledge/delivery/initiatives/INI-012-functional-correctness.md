@@ -2,7 +2,7 @@
 type: initiative
 id: INI-012
 title: Functional Correctness
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - Semantic IR & Verification

@@ -44,7 +44,7 @@ Rules:
 1. If `subtotal_cents < 0`, return `{ discount_pct: -1, discount_cents: 0, final_cents: -1 }`.
 2. Otherwise:
    - `discount_pct = discount_percent(subtotal_cents, is_member)`
-   - `discount_cents = (subtotal_cents * discount_pct) / 100` (signed integer division)
+   - `discount_cents = floor(subtotal_cents * discount_pct / 100)` computed **without signed `i32` intermediate overflow** across the full `[0, 2147483647]` range (since supported rates `{0, 5, 10, 20}` divide `100` evenly: `0`, `subtotal_cents / 20`, `subtotal_cents / 10`, and `subtotal_cents / 5`).
    - `final_cents = subtotal_cents - discount_cents`
 
 ## Acceptance Scenarios
@@ -59,3 +59,7 @@ Rules:
 | Base tier non-member | `2000` | `false` | `0` | `{ discount-pct: 0, discount-cents: 0, final-cents: 2000 }` |
 | Zero subtotal boundary | `0` | `true` | `5` | `{ discount-pct: 5, discount-cents: 0, final-cents: 0 }` |
 | Negative subtotal (invalid input) | `-100` | `true` | `-1` | `{ discount-pct: -1, discount-cents: 0, final-cents: -1 }` |
+| Former `i32` multiply overflow boundary | `107374183` | `true` | `20` | `{ discount-pct: 20, discount-cents: 21474836, final-cents: 85899347 }` |
+| `i32::MAX` member boundary | `2147483647` | `true` | `20` | `{ discount-pct: 20, discount-cents: 429496729, final-cents: 1717986918 }` |
+| `i32::MAX` non-member boundary | `2147483647` | `false` | `10` | `{ discount-pct: 10, discount-cents: 214748364, final-cents: 1932735283 }` |
+| `i32::MIN` sentinel boundary | `-2147483648` | `true` | `-1` | `{ discount-pct: -1, discount-cents: 0, final-cents: -1 }` |

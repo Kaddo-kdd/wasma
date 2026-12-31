@@ -1,7 +1,9 @@
 ---
 type: business
-project_state: new
+project_state: active
 generated_by: kaddo-bootstrap
+reconciled_at: 2026-12-31
+reconciled_by: INI-011
 template_version: 1
 ---
 
@@ -15,66 +17,58 @@ El desarrollo de software asistido por IA ha simplificado la producción de cód
 
 Un LLM puede escribir una implementación, pero esa salida no constituye por sí misma un contrato ejecutable: el resultado puede depender del lenguaje, del framework y del entorno de despliegue; también puede desviarse de los requisitos, incorporar dependencias no deseadas o generar código cuya ejecución y permisos sean difíciles de controlar. Consultar un LLM en cada operación de negocio añade latencia, costo y variabilidad, aunque en muchos casos la decisión podría ejecutarse de forma determinista.
 
-**Agent-Native** busca resolver la distancia entre *intención funcional* y *software ejecutable*: transformar especificaciones y cambios incrementales en componentes WebAssembly verificables, ejecutables sin IA en tiempo de operación, con interfaces explícitas y controles de ejecución. No pretende reemplazar todos los lenguajes de programación ni afirmar que WASM siempre supera al código nativo en rendimiento.
+**Wasma** (originado históricamente como *Agent Native*, migrado según [ADR-008](../tech/decisions/ADR-008-identidad-tecnica-migracion-wasma.md)) resuelve la distancia entre *intención funcional* y *software ejecutable*: transformar especificaciones y cambios incrementales en componentes WebAssembly verificables, ejecutables sin IA en tiempo de operación, con interfaces explícitas y controles de ejecución. No pretende reemplazar todos los lenguajes de programación ni afirmar que WASM siempre supera al código nativo en rendimiento.
 
-El antecedente es la POC del repositorio [`Trycatch-tv/poc-agent-native`](https://github.com/Trycatch-tv/poc-agent-native), cuya Release Candidate v0.1.0 validó, dentro del alcance de Semantic IR v0.5, un flujo desde narrativa y Work Items hasta generación con LLM, verificación, compilación, composición WIT, ejecución en Wasmtime y evolución versionada. **Esa validación pertenece a la POC; no implica que las mismas capacidades ya estén disponibles en el nuevo repositorio.**
+**Propuesta de valor:**
+> *From spec to wasm.*
+> **Build with AI. Verify with contracts. Run without AI.**
 
 ## Users
 
 **Usuarios principales**
 
-- **Desarrolladores y equipos de ingeniería:** necesitan expresar reglas funcionales, generar componentes reutilizables, ejecutar pruebas y evolucionar implementaciones sin rehacer manualmente toda la lógica.
-- **Arquitectos de software y líderes técnicos:** necesitan definir contratos, límites de responsabilidades, decisiones técnicas, políticas de seguridad y criterios de calidad para sistemas que incorporan generación mediante IA.
-- **Equipos de plataforma y DevOps:** necesitan distribuir, ejecutar, supervisar y controlar componentes en distintos entornos, sin requerir un LLM ni el compilador en producción.
-- **Desarrolladores de herramientas y productos:** necesitan incorporar módulos funcionales generados o compilados a WASM en aplicaciones backend, CLI, desktop o web a través de adaptadores compatibles.
+- **Desarrolladores y equipos de ingeniería:** necesitan encapsular reglas de negocio y lógica verificable en componentes WebAssembly versionados, probables e independientes de la aplicación que los consume.
+- **Arquitectos de software y líderes técnicos:** necesitan definir contratos WIT, límites de responsabilidades, decisiones arquitectónicas, políticas de capacidades *deny-by-default* y cuotas de ejecución para software construido con apoyo de IA.
+- **Usuarios de agentes de IA (Claude Code, Codex, OpenCode, Antigravity):** necesitan una toolchain con verificación estática, compilación determinista y diagnósticos estructurados para cerrar ciclos autónomos de construcción y corrección sin depender del LLM en runtime.
+- **Equipos de plataforma y desarrolladores de productos:** necesitan ejecutar extensiones o componentes intercambiables bajo límites de fuel, memoria y aislamiento por invocación desde CLI, Rust embebido o aplicaciones convencionales (JS/TS en `PLAN-002`).
 
 **Usuarios secundarios**
 
-- **Analistas de negocio y product owners**, trabajando con equipos técnicos, que necesitan expresar comportamientos esperados y validar resultados mediante criterios de aceptación; no se presupone que puedan publicar software en producción sin revisión.
-- **Contribuidores open source e investigadores**, interesados en generación de software, Semantic IR, WebAssembly Component Model e interoperabilidad entre lenguajes.
+- **Analistas de negocio y product owners**, trabajando con equipos técnicos para validar reglas mediante especificaciones legibles y suites de aceptación declarativas en YAML.
+- **Contribuidores open source e investigadores**, interesados en Semantic IR, WebAssembly Component Model e interoperabilidad basada en contratos.
 
 ## Business goals
 
-1. **Reducir la fricción entre requisitos y ejecución.** Establecer un flujo trazable de especificación → implementación → verificación → componente ejecutable, distinguiendo generación probabilística de validación determinista.
-2. **Facilitar la evolución segura de funcionalidades.** Permitir introducir requisitos incrementales y generar nuevas versiones sin perder el historial, los contratos ni la evidencia de regresión.
-3. **Promover portabilidad e interoperabilidad.** Utilizar WebAssembly y WIT para separar la lógica funcional del lenguaje de origen y del host de ejecución, dentro de las capacidades efectivamente soportadas por cada toolchain.
-4. **Separar costo de construcción y costo de operación.** Usar IA durante la generación cuando aporte valor, mientras que las evaluaciones posteriores se ejecutan localmente sin llamadas obligatorias a modelos.
-5. **Habilitar ejecución controlada.** Evolucionar hacia políticas explícitas de acceso a I/O, presupuestos de CPU y memoria, aislamiento entre instancias, y controles de publicación y procedencia de artefactos.
-6. **Construir un proyecto open source independiente.** Desarrollar y documentar Agent-Native en [`Kaddo-kdd/agent-native`](https://github.com/Kaddo-kdd/agent-native) bajo la licencia MIT existente, con una experiencia reproducible y una arquitectura que no dependa de Kaddo para funcionar.
-7. **Tomar decisiones basadas en evidencia.** Medir corrección, compatibilidad, tiempos de compilación, latencia de arranque, throughput, consumo de memoria y comportamiento bajo carga; evitar promesas de rendimiento sin benchmarks comparables.
-
-**Indicadores de éxito del producto (a instrumentar, no resultados actuales):** porcentaje de pruebas de aceptación aprobadas, regresiones detectadas antes de publicación, reproducibilidad de artefactos, tiempo de generación, costo de inferencia, tiempo de arranque del runtime, latencias p50/p95/p99, throughput, memoria por instancia y errores por límites de seguridad. Las metas numéricas se establecerán tras disponer de una línea base reproducible.
+1. **Reducir la fricción entre especificación y ejecución verificable.** Mantener un flujo trazable *Especificación → Semantic IR → Verificación → WASM Component → Pruebas → Ejecución sin IA*.
+2. **Consolidar confiabilidad, distribución y experiencia de desarrollo (`PLAN-002`).** Reconciliar gobernanza de releases, conocimiento canónico, corrección numérica de ejemplos y distribución multiplataforma.
+3. **Habilitar operación autónoma por agentes de IA.** Incorporar inspección nativa (`wasma inspect`), invocación tipada por contrato WIT, diagnósticos estructurados, Agent Context Pack y Wasma Agent Skill.
+4. **Facilitar integración con aplicaciones convencionales.** Evaluar y demostrar consumo de componentes desde ecosistemas JS/TS además del runtime Rust embebido y el CLI.
+5. **Validar adopción con desarrolladores externos.** Ejecutar el piloto externo (`AN-075`), el reto comunitario *Wasma Challenge* y priorizar el siguiente roadmap estrictamente con evidencia empírica.
+6. **Mantener un proyecto open source independiente.** Desarrollado en [`Kaddo-kdd/wasma`](https://github.com/Kaddo-kdd/wasma) bajo licencia MIT y documentado en `wasma.org`, sin dependencias obligatorias de Kaddo en runtime ni compilador.
 
 ## Constraints
 
-**Separación de productos y fuentes.** Agent-Native es un producto autónomo. Kaddo gestionará inicialmente el conocimiento, la arquitectura y los Work Items **del desarrollo de Agent-Native**, pero no será una dependencia obligatoria de su compilador, runtime o CLI. Los Work Items de Kaddo no deben confundirse con los cambios funcionales que un usuario final suministre a Agent-Native. Una eventual integración entre ambos será opcional y posterior.
+**Separación de productos y fuentes.** Wasma es un producto autónomo. Kaddo gestiona el conocimiento, las decisiones arquitectónicas y el delivery del desarrollo de Wasma, pero no es una dependencia de su compilador, runtime ni CLI.
 
-**Migración basada en evidencia.** La POC es referencia técnica, no código de producción automáticamente aprobado. Sus garantías deberán reproducirse en el nuevo repositorio. No se copiarán sin evaluación las implementaciones experimentales ni los supuestos específicos de los dominios usados en las pruebas.
+**Seguridad y confianza.** Los componentes generados se tratan como código no confiable: políticas de capacidades *deny-by-default*, límites de fuel/memoria/tablas, aislamiento de `Store` por invocación (ADR-005) y verificación de integridad SHA-256 (ADR-004, ADR-006). Un WASM válido no sustituye la revisión humana de reglas de negocio críticas.
 
-**Seguridad y confianza.** Los componentes generados se tratarán como código no confiable. El modelo previsto será de privilegio mínimo: operaciones del host explícitamente registradas y autorizadas, validación de contratos, límites de recursos y mecanismos de verificación de integridad/procedencia. Un WASM válido no garantiza que la regla de negocio sea correcta; las decisiones de alto impacto requieren pruebas y revisión humana. Los controles adicionales son requisitos del producto, no capacidades que se presuman existentes.
+**Compatibilidad y alcance técnico.** Wasma opera dentro de versiones documentadas de Semantic IR (`v0.5` estable, `v0.6` experimental), WIT, WebAssembly Component Model y WASI Preview 2 (baseline stdio en memoria). No se declaran estables capacidades experimentales ni se incluyen integraciones específicas con productos comerciales cerrados.
 
-**Compatibilidad y alcance técnico.** El motor debe operar dentro de versiones documentadas de Semantic IR, WIT, WebAssembly Component Model y WASI. No se garantiza la conversión automática de cualquier librería o característica de cualquier lenguaje a WASM. Tampoco se asume que todas las capacidades de WASI o de concurrencia estén disponibles desde la primera entrega.
+**Portabilidad operativa.** La ejecución de un componente compilado no exige Cargo/Rust ni un LLM en el entorno destino.
 
-**Portabilidad operativa.** La ejecución de un componente previamente compilado no debe exigir instalar Cargo/Rust ni disponer de un LLM. El uso de Rust y Wasmtime como base de implementación no implica dependencia de Rust para el consumidor final. Las plataformas y formatos de distribución soportados se definirán y validarán explícitamente.
-
-**Gobierno de cambios.** Construcción incremental mediante Kaddo: conocimiento, arquitectura, refinamiento de WI, revisión humana, implementación, evidencia, verificación y aprendizaje. No se realizarán commits ni push automáticos sin revisión local y autorización explícita durante la etapa de construcción definida para este proyecto.
-
-**Sostenibilidad.** Priorizar mantenibilidad, pruebas y documentación sobre la expansión prematura hacia generación de interfaces completas, múltiples runtimes, concurrencia avanzada o integraciones empresariales. El proyecto inicia como software open source; no se ha definido un modelo comercial ni metas de ingresos.
+**Gobierno de cambios.** Evolución incremental con trazabilidad en Kaddo, criterios de aceptación verificables, evidencia real de pruebas y autorización humana explícita para commits, push y publicaciones oficiales.
 
 ## Diagrams
 
 ```mermaid
 flowchart LR
-    U[Desarrollador o equipo] --> S[Especificación y cambios]
+    U[Desarrollador o Agente IA] --> S[Especificación Markdown]
     S --> G[Generación asistida por IA]
-    G --> V[Verificación y compilación]
-    V --> A[Componente WASM versionado]
-    A --> R[Runtime sin LLM]
-    R --> O[Aplicación consumidora]
-    T[Pruebas y políticas] --> V
+    G --> V[Verificación y Compilación Wasma]
+    V --> A[Componente WASM + WIT versionado]
+    A --> R[Runtime independiente sin LLM]
+    R --> O[CLI / Host Rust / Apps]
+    T[Suites YAML y Políticas] --> V
     T --> R
-    R --> E[Resultados y evidencia]
-    E --> S
+    R --> E[Resultados, Fuel y Evidencia]
 ```
-
-El diagrama representa el modelo de valor objetivo. La generación, validación, compilación y ejecución cuentan con antecedente en la POC; la distribución como producto, las políticas operativas completas y las integraciones generales son parte del desarrollo pendiente.

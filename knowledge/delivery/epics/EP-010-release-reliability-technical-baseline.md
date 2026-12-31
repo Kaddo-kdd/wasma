@@ -2,7 +2,7 @@
 type: epic
 id: EP-010
 title: Release Reliability & Technical Baseline
-status: planned
+status: in-progress
 outcome: >-
   Gobernanza de releases reconciliada, distribución verificable, conocimiento
   actualizado, ejemplos funcionalmente consistentes y evidencia reproducible.

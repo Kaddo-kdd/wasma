@@ -2,7 +2,7 @@
 type: initiative
 id: INI-010
 title: Release Governance & Versioning
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - Governance & Release

@@ -112,7 +112,7 @@ try {
     { cwd: exampleDir, encoding: "utf8" },
   );
   assert.equal(tested.status, 0, tested.stdout + tested.stderr);
-  assert.match(tested.stdout, /11 passed/);
+  assert.match(tested.stdout, /16 passed/);
 
   const runOk = spawnSync(
     executable,
@@ -137,6 +137,29 @@ try {
   assert.equal(okJson.results[0]["final-cents"], 9600);
   assert.ok(okJson.fuel_consumed > 0);
 
+  const runBoundary = spawnSync(
+    executable,
+    [
+      "--format",
+      "json",
+      "run",
+      "--component",
+      outWasm,
+      "--function",
+      "wasma:pricing/calculator@0.1.0#calculate-quote",
+      "--fuel",
+      "100000",
+      "107374183",
+      "true",
+    ],
+    { cwd: exampleDir, encoding: "utf8" },
+  );
+  assert.equal(runBoundary.status, 0, runBoundary.stdout + runBoundary.stderr);
+  const boundaryJson = JSON.parse(runBoundary.stdout);
+  assert.equal(boundaryJson.success, true);
+  assert.equal(boundaryJson.results[0]["discount-cents"], 21474836);
+  assert.equal(boundaryJson.results[0]["final-cents"], 85899347);
+
   const runExhausted = spawnSync(
     executable,
     [
@@ -158,7 +181,7 @@ try {
   assert.match(runExhausted.stdout + runExhausted.stderr, /fuel exhausted/i);
 
   console.log(
-    "PASS: examples/specification-to-wasm verified (broken recovery, build, 11 tests, run, fuel exhaustion).",
+    "PASS: examples/specification-to-wasm verified (broken recovery, build, 16 tests, overflow boundary, run, fuel exhaustion).",
   );
 } finally {
   rmSync(tmpOut, { recursive: true, force: true });

@@ -136,6 +136,26 @@ cases:
       final-amount-cents: 0
       applied-rate: 0
 
+  - id: error-i32-max-amount-rejected
+    requirement: AN-074-BR-01
+    function: "wasma:examples/rules@0.1.0#evaluate-discount"
+    args: [2147483647, 3, 5]
+    expected:
+      status-code: 400
+      discount-cents: 0
+      final-amount-cents: 0
+      applied-rate: 0
+
+  - id: error-i32-min-amount-rejected
+    requirement: AN-074-BR-01
+    function: "wasma:examples/rules@0.1.0#evaluate-discount"
+    args: [-2147483648, 3, 5]
+    expected:
+      status-code: 400
+      discount-cents: 0
+      final-amount-cents: 0
+      applied-rate: 0
+
   - id: error-negative-loyalty
     requirement: AN-074-BR-01
     function: "wasma:examples/rules@0.1.0#evaluate-discount"

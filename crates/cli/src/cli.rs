@@ -9,8 +9,8 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use crate::commands::{
-    RunExecutionLimits, RunVerificationOptions, execute_build_with_options, execute_publish,
-    execute_run, execute_test, execute_verify_with_options,
+    RunExecutionLimits, RunVerificationOptions, execute_build_with_options, execute_inspect,
+    execute_publish, execute_run, execute_test, execute_verify_with_options,
 };
 use crate::output::{CliExitCode, OutputFormat};
 
@@ -52,8 +52,19 @@ pub enum Commands {
     /// Runs an exported function on a compiled WASM component.
     Run(RunArgs),
 
+    /// Inspects imports, exports, interfaces and function signatures of a WASM artifact.
+    Inspect(InspectArgs),
+
     /// Packages and publishes components to an atomic versioned store with manifest.
     Publish(PublishArgs),
+}
+
+/// Arguments for `inspect` subcommand.
+#[derive(Debug, Args)]
+pub struct InspectArgs {
+    /// Path to the compiled .wasm component or Core WASM module.
+    #[arg(help = "Path to the compiled .wasm component or Core WASM module")]
+    pub component: PathBuf,
 }
 
 /// Arguments for `build` subcommand.
@@ -243,6 +254,7 @@ pub fn dispatch(cli: Cli) -> CliExitCode {
                 cli.format,
             )
         }
+        Commands::Inspect(args) => execute_inspect(&args.component, cli.format),
         Commands::Publish(args) => execute_publish(
             &args.spec,
             &args.dist_dir,

@@ -2,7 +2,7 @@
 type: initiative
 id: INI-014
 title: Component Discovery
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - CLI

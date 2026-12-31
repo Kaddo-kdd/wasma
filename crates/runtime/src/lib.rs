@@ -42,6 +42,7 @@
 
 pub mod engine;
 pub mod error;
+pub mod inspect;
 pub mod invoke;
 pub mod limits;
 pub mod manifest;
@@ -58,6 +59,10 @@ pub mod workers;
 
 pub use engine::{Component, Engine};
 pub use error::{IoStream, PolicyError, RuntimeError};
+pub use inspect::{
+    ArtifactType, ComponentInspection, ExportDescriptor, FunctionSignature,
+    INSPECTION_SCHEMA_VERSION, ImportDescriptor, ParamDescriptor,
+};
 pub use limits::{ExecutionLimits, InstanceLimits, InvocationReport};
 pub use manifest::{
     CURRENT_MANIFEST_VERSION, ComponentManifest, CoreImport, ManifestCapabilities, WitOperation,

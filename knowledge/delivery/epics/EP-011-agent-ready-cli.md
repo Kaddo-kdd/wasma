@@ -2,7 +2,7 @@
 type: epic
 id: EP-011
 title: Agent-Ready CLI
-status: planned
+status: in-progress
 outcome: >-
   Inspección nativa de componentes (wasma inspect), descubrimiento de funciones
   y tipos, invocación basada en contratos WIT, diagnósticos estructurados y

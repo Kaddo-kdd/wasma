@@ -173,7 +173,7 @@ Cada caso corre en un `Store` aislado. Si algún caso agota `--fuel-ceiling` o e
 
 ### Demostración real (`discount-calculator.wasm`)
 
-1. **Presupuesto amplio (`--fuel 100000`):** `discount-percent 12000 true` consume `12` units; `calculate-quote 12000 true` consume `73` units; `calculate-quote -- -100 true` consume `21` units.
+1. **Presupuesto amplio (`--fuel 100000`):** `discount-percent 12000 true` consume `12` units; `calculate-quote 12000 true` consume `85` units; `calculate-quote -100 true` consume `21` units.
 2. **Presupuesto agotado (`--fuel 1`):**
    ```sh
    wasma --format json run --component ./discount-calculator.wasm \
@@ -191,7 +191,7 @@ Cada caso corre en un `Store` aislado. Si algún caso agota `--fuel-ceiling` o e
    }
    ```
    *(Exit code: `1`)*
-3. **Presupuesto ajustado (`--fuel 500`):** retorna `success: true`, `fuel_consumed: 73`, exit code `0`.
+3. **Presupuesto ajustado (`--fuel 500`):** retorna `success: true`, `fuel_consumed: 85`, exit code `0`.
 
 > **Agentes IA y fuel:** un agente puede medir `fuel_consumed` con `--format json` y
 > ajustar el presupuesto dentro de la política autorizada, pero **nunca** debe

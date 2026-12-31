@@ -30,15 +30,15 @@ Status: Valid (0 errors)
 const buildOutput = `$ wasma build generated/specification.json --output ./discount-calculator.wasm
 Build SUCCESSFUL: Component 'unnamed_component'
 Mode:       synthesizer
-WASM Size:  1286 bytes
-SHA-256:    41854a519f27c400d6b677997f2f77a9b7ec8ad8a37136e47239ba1308d1a943
+WASM Size:  1336 bytes
+SHA-256:    da6826449e5fd22c49cc2dc55df28c0be719af4eba020e3988cbd3eb425b107e
 Output:     ./discount-calculator.wasm
 # Exit code: 0`;
 
 const testOutput = `$ wasma test --suite generated/tests/discount-calculator.yaml --component ./discount-calculator.wasm
 Test Suite:  discount-calculator-acceptance
 Component:   ./discount-calculator.wasm
-Results:     11 total, 11 passed, 0 failed, 0 errored
+Results:     16 total, 16 passed, 0 failed, 0 errored
 
   [Pass] high-tier-member-percent
   [Pass] high-tier-non-member-boundary-percent
@@ -51,13 +51,18 @@ Results:     11 total, 11 passed, 0 failed, 0 errored
   [Pass] quote-high-tier-member
   [Pass] quote-mid-tier-non-member
   [Pass] quote-negative-subtotal
+  [Pass] quote-overflow-boundary-member
+  [Pass] quote-i32-max-member
+  [Pass] quote-i32-max-non-member
+  [Pass] percent-i32-min-sentinel
+  [Pass] quote-i32-min-sentinel
 
 Suite Result: PASSED
 # Exit code: 0`;
 
 const runOutput = `$ wasma --format json run --component ./discount-calculator.wasm \\
   --function "wasma:pricing/calculator@0.1.0#calculate-quote" \\
-  --fuel 100000 12000 true
+  --fuel 100000 --args-json '{"subtotal-cents": 12000, "is-member": true}'
 
 {
   "success": true,
@@ -73,7 +78,7 @@ const runOutput = `$ wasma --format json run --component ./discount-calculator.w
   "results_formatted": [
     "Record([(\\"discount-pct\\", S32(20)), (\\"discount-cents\\", S32(2400)), (\\"final-cents\\", S32(9600))])"
   ],
-  "fuel_consumed": 73
+  "fuel_consumed": 85
 }
 # Exit code: 0`;
 
@@ -139,7 +144,7 @@ const stages = [
     label: "Test",
     title: "Etapa 6 — Ejecución de pruebas declarativas",
     summary:
-      "wasma test ejecuta los 11 casos de aceptación YAML (rutas exitosas, fronteras y manejo de errores) contra el componente compilado.",
+      "wasma test ejecuta los 16 casos de aceptación YAML (rutas exitosas, fronteras anti-overflow i32 y manejo de errores) contra el componente compilado.",
     file: "wasma test --suite generated/tests/discount-calculator.yaml --component ./discount-calculator.wasm",
     content: testOutput,
   },

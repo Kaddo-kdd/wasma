@@ -2,7 +2,7 @@
 type: epic
 id: EP-014
 title: Developer Adoption & Ecosystem
-status: planned
+status: in-progress
 outcome: >-
   Posicionamiento claro con casos de uso, piloto externo AN-075 reconciliado,
   reto comunitario ejecutado, ejemplos de terceros, reportes de fricción y

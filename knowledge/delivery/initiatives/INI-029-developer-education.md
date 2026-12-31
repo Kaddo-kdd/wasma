@@ -2,7 +2,7 @@
 type: initiative
 id: INI-029
 title: Developer Education
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - Developer Adoption

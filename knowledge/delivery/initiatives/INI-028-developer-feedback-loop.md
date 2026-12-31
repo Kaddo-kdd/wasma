@@ -2,7 +2,7 @@
 type: initiative
 id: INI-028
 title: Developer Feedback Loop
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - Developer Adoption

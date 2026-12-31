@@ -2,7 +2,7 @@
 type: initiative
 id: INI-027
 title: Wasma Community Challenge
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - Developer Adoption

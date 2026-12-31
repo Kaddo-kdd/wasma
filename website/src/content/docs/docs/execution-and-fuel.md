@@ -10,39 +10,40 @@ deterministas de fuel. Todos los ejemplos usan `discount-calculator.wasm` de la 
 
 ## 1. Inspección de un componente WebAssembly
 
-> **Estado actual de la CLI:** `wasma` dispone hoy de cinco subcomandos
-> (`build`, `verify`, `test`, `run`, `publish`) y **todavía no incluye un subcomando
-> `inspect`**. Esta brecha se mantiene registrada como mejora independiente.
+`wasma` incluye el subcomando nativo **`wasma inspect`** para inspeccionar artefactos
+**WebAssembly Component Model** y **Core WASM** directamente desde sus tablas de tipos,
+**sin instanciar el componente ni ejecutar código guest**:
 
-Para inspeccionar un `.wasm` sin depender de la especificación Markdown original:
-
-### A. Inspección directa del binario `.wasm` con `wasm-tools`
-
-Todo componente generado por Wasma cumple el **WebAssembly Component Model** e
-incrusta sus tipos WIT. Con [`wasm-tools`](https://github.com/bytecodealliance/wasm-tools):
+### A. Inspección nativa con `wasma inspect`
 
 ```sh
-wasm-tools component wit ./discount-calculator.wasm
+wasma inspect ./discount-calculator.wasm
 ```
 
-```wit
-package wasma:pricing@0.1.0;
+```text
+Component:     ./discount-calculator.wasm
+Artifact Type: component-model
+Size:          1336 bytes
+SHA-256:       da6826449e5fd22c49cc2dc55df28c0be719af4eba020e3988cbd3eb425b107e
 
-interface calculator {
-  record price-quote {
-    discount-pct: s32,
-    discount-cents: s32,
-    final-cents: s32,
-  }
+Imports (0):
+  (none)
 
-  discount-percent: func(subtotal-cents: s32, is-member: bool) -> s32;
-  calculate-quote: func(subtotal-cents: s32, is-member: bool) -> price-quote;
-}
+Exports (1):
+  - wasma:pricing/calculator@0.1.0 [instance]
 
-world discount-calculator {
-  export calculator;
-}
+Callable Functions (2):
+  - wasma:pricing/calculator@0.1.0#calculate-quote(subtotal-cents: s32, is-member: bool) -> record { discount-pct: s32, discount-cents: s32, final-cents: s32 }
+  - wasma:pricing/calculator@0.1.0#discount-percent(subtotal-cents: s32, is-member: bool) -> s32
 ```
+
+Para consumo por scripts o agentes de IA, usa `--format json` (esquema versionado `"schema_version": "1.0"`):
+
+```sh
+wasma --format json inspect ./discount-calculator.wasm
+```
+
+*(Si además necesitas imprimir el texto WIT completo del componente, puedes usar opcionalmente `wasm-tools component wit ./discount-calculator.wasm`.)*
 
 ### B. Contrato WIT y nombre completo de función
 
@@ -56,6 +57,8 @@ Por ejemplo:
 - `wasma:pricing/calculator@0.1.0#discount-percent`
 - `wasma:pricing/calculator@0.1.0#calculate-quote`
 
+*(Cuando un nombre corto como `calculate-quote` o `calculate_quote` no es ambiguo en el componente, `wasma run` también puede resolverlo automáticamente desde el contrato.)*
+
 ## 2. Ejecución con `wasma run`
 
 ```sh
@@ -65,24 +68,25 @@ wasma [--format human|json] run \
   [--fuel <presupuesto>] \
   [--max-memory-bytes <bytes>] \
   [--max-table-elements <elementos>] \
-  [--] <arg0> <arg1> ...
+  [--args-json '<JSON>' | <arg0> <arg1> ...]
 ```
 
 - **`--component`**: ruta al archivo `.wasm`.
-- **`--function`**: nombre exacto de la exportación (nombre simple en Core WASM o `package/interface@version#function` en Component Model).
-- **Argumentos posicionales**: en el mismo orden declarado en WIT. Coloca `--` antes de números negativos (por ejemplo `-- -100 true`) para que el parser no los trate como flags.
+- **`--function`**: nombre completo (`package/interface@version#function`) o nombre corto único de la función exportada.
+- **Argumentos posicionales tipados**: `wasma run` inspecciona la firma declarada del componente y convierte cada argumento estrictamente según su tipo WIT/Core (admite números negativos directos como `-100 true` sin necesitar `--`).
+- **Entrada JSON estructurada (`--args-json`)**: acepta un arreglo ordenado (`'[12000, true]'`) o un objeto con nombres de parámetro en `kebab-case` o `snake_case` (`'{"subtotal-cents": 12000, "is-member": true}'`), sin conversiones silenciosas entre tipos.
 
 ### Tipos de datos soportados
 
-`wasma run` convierte cada argumento posicional en el orden `bool` → `i32` → `u32` → `i64` → `u64` → `f32` → `f64` → `string`:
+`wasma run` valida y convierte cada argumento estrictamente según el tipo declarado en el contrato del componente (`bool`, `s8`/`u8`/`s16`/`u16`/`s32`/`u32`/`s64`/`u64`, `i32`/`i64`, `f32`/`f64`, `char`, `string`):
 
-| Tipo WIT / IR | Ejemplo de argumento CLI | Salida JSON (`--format json`) |
-| --- | --- | --- |
-| `s32` (`i32`) | `12000` o `-- -100` | `20` o `-1` |
-| `bool` | `true` / `false` | `true` / `false` |
-| `string` *(IR v0.6 `--experimental`)* | `"world"` | `"hello, world"` |
-| `record` *(retorno)* | — | `{ "discount-pct": 20, "discount-cents": 2400, "final-cents": 9600 }` |
-| `result<T, E>` *(retorno IR v0.6)* | — | `{ "ok": 5 }` o `{ "err": "division by zero" }` |
+| Tipo WIT / IR | Ejemplo posicional | Ejemplo `--args-json` | Salida JSON (`--format json`) |
+| --- | --- | --- | --- |
+| `s32` (`i32`) | `12000` o `-100` | `12000` o `-100` | `20` o `-1` |
+| `bool` | `true` / `false` | `true` / `false` | `true` / `false` |
+| `string` *(IR v0.6 `--experimental`)* | `"42"` o `"world"` | `"world"` | `"hello, world"` |
+| `record` *(retorno)* | — | — | `{ "discount-pct": 20, "discount-cents": 2400, "final-cents": 9600 }` |
+| `result<T, E>` *(retorno IR v0.6)* | — | — | `{ "ok": 5 }` o `{ "err": "division by zero" }` |
 
 ### Ejemplos de ejecución exitosa
 
@@ -99,19 +103,19 @@ Function 'wasma:pricing/calculator@0.1.0#discount-percent' returned 1 value(s):
 Fuel consumed: 12 units
 ```
 
-Con salida JSON y entrada negativa de negocio (`-- -100 true`):
+Con salida JSON, `--args-json` nombrado y entrada negativa de negocio:
 
 ```sh
 wasma --format json run --component ./discount-calculator.wasm \
-  --function "wasma:pricing/calculator@0.1.0#calculate-quote" \
-  --fuel 500 -- -100 true
+  --function calculate-quote \
+  --fuel 500 --args-json '{"subtotal-cents": -100, "is-member": true}'
 ```
 
 ```json
 {
   "success": true,
   "component_path": "./discount-calculator.wasm",
-  "function_name": "wasma:pricing/calculator@0.1.0#calculate-quote",
+  "function_name": "calculate-quote",
   "results": [
     {
       "discount-cents": 0,
@@ -130,11 +134,11 @@ wasma --format json run --component ./discount-calculator.wasm \
 
 | Escenario | Comando | Diagnóstico real | Exit code |
 | --- | --- | --- | :---: |
-| Función inexistente | `--function "wasma:pricing/calculator@0.1.0#missing" 12000 true` | `exported function 'wasma:pricing/calculator@0.1.0#missing' not found` | `1` |
-| Parámetros insuficientes | `--function "wasma:pricing/calculator@0.1.0#discount-percent" 12000` | `function '...' expects 2 args, got 1` | `1` |
-| Tipo incompatible | `--function "wasma:pricing/calculator@0.1.0#discount-percent" not-a-number true` | `argument 0 of function '...' expected S32, found string` | `1` |
-| Negativo sin `--` | `--function "...#calculate-quote" -100 true` | `error: unexpected argument '-1' found` | `2` |
-| Fuel agotado | `--function "...#calculate-quote" --fuel 1 12000 true` | `Execution failed: Computational fuel exhausted (budget: 1 units)` | `1` |
+| Función inexistente | `--function "missing" 12000 true` | `Function not found: 'missing' (available: ...)` | `1` |
+| Parámetros insuficientes | `--function "discount-percent" 12000` | `Arity mismatch for function '...': expected 2 argument(s), got 1` | `2` |
+| Tipo incompatible | `--function "discount-percent" --args-json '["12000", true]'` | `Invalid JSON argument #0 ('subtotal-cents') ... expected type 's32'` | `2` |
+| Clave desconocida en JSON | `--function "discount-percent" --args-json '{"extra": 1}'` | `Unknown parameter 'extra' in --args-json ...` | `2` |
+| Fuel agotado | `--function "calculate-quote" --fuel 1 12000 true` | `Execution failed: Computational fuel exhausted (budget: 1 units)` | `1` |
 
 ## 3. Gestión y control de fuel
 
@@ -183,10 +187,10 @@ flowchart LR
 
 | Pregunta | Respuesta directa |
 | --- | --- |
-| **Tengo un `.wasm`, ¿qué puedo hacer con él?** | Inspeccionar su WIT (`wasm-tools component wit`), validar integridad (`wasma run --verify`), ejecutar pruebas (`wasma test`) o invocar una exportación (`wasma run`). |
-| **¿Qué funciones expone este componente?** | Ejecuta `wasm-tools component wit <archivo.wasm>` o revisa el contrato `.wit`. |
-| **¿Qué parámetros requiere una función?** | Revisa `func(param: tipo, ...) -> retorno` en WIT; `wasma run` respeta ese orden posicional. |
-| **¿Cómo ejecuto una función?** | `wasma run --component <archivo.wasm> --function "<export>" --fuel <N> <args...>` (usa `--` antes de negativos). |
+| **Tengo un `.wasm`, ¿qué puedo hacer con él?** | Inspeccionarlo sin ejecutarlo (`wasma inspect`), validar integridad (`wasma run --verify`), ejecutar pruebas (`wasma test`) o invocar una exportación (`wasma run`). |
+| **¿Qué funciones expone este componente?** | Ejecuta `wasma inspect <archivo.wasm>` o `wasma --format json inspect <archivo.wasm>`. |
+| **¿Qué parámetros requiere una función?** | `wasma inspect` muestra nombre y tipo exacto de cada parámetro y retorno. |
+| **¿Cómo ejecuto una función?** | `wasma run --component <archivo.wasm> --function "<export>" --fuel <N> --args-json '{...}'` (o argumentos posicionales tipados). |
 | **¿Qué devuelve la función?** | `--format human` muestra valores y `Fuel consumed`; `--format json` devuelve `success`, `results`, `results_formatted` y `fuel_consumed`. |
 | **¿Cuánto fuel requiere la ejecución?** | Mide `fuel_consumed` con `--format json --fuel <inicial>` en casos representativos y aplica un margen controlado. |
 | **¿Qué pasa si excede el presupuesto?** | El runtime detiene la ejecución con `RuntimeError::FuelExhausted` (`success: false`, exit code `1`), sin contaminar llamadas posteriores. |

@@ -2,7 +2,7 @@
 type: initiative
 id: INI-016
 title: Machine-Readable Diagnostics
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - CLI

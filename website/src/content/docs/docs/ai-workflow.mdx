@@ -29,7 +29,8 @@ cd examples/specification-to-wasm
 wasma verify generated/specification.json
 wasma build generated/specification.json --output ./discount-calculator.wasm
 wasma test --suite generated/tests/discount-calculator.yaml --component ./discount-calculator.wasm
-wasma --format json run --component ./discount-calculator.wasm --function "wasma:pricing/calculator@0.1.0#calculate-quote" --fuel 100000 12000 true
+wasma inspect ./discount-calculator.wasm
+wasma --format json run --component ./discount-calculator.wasm --function "wasma:pricing/calculator@0.1.0#calculate-quote" --fuel 100000 --args-json '{"subtotal-cents": 12000, "is-member": true}'
 ```
 
 *(En Windows PowerShell usa los mismos comandos cambiando `./` por `.\`.)*
@@ -57,8 +58,17 @@ flowchart LR
   B --> T{"wasma test"}
   T -- "fail" --> F2["Corrige IR\n(pruebas intactas)"]
   F2 --> B
-  T -- "11/11 pass" --> R["Inspección WIT +\nwasma run --fuel"]
+  T -- "16/16 pass" --> R["wasma inspect +\nwasma run --fuel --args-json"]
 ```
+
+### Wasma Agent Skill & Context Pack (versionado)
+
+Además del prompt rápido de abajo, el repositorio incluye una **Skill reutilizable y agnóstica al proveedor** (sin servidor MCP) junto con su **Agent Context Pack** en [`skills/wasma/`](https://github.com/Kaddo-kdd/wasma/tree/main/skills/wasma):
+
+- [`skills/wasma/SKILL.md`](https://github.com/Kaddo-kdd/wasma/blob/main/skills/wasma/SKILL.md) — flujo autónomo de 12 pasos con guardrails (máximo 5 iteraciones de reparación, prohibido inventar opcodes o debilitar pruebas).
+- [`skills/wasma/context/semantic-ir.md`](https://github.com/Kaddo-kdd/wasma/blob/main/skills/wasma/context/semantic-ir.md) — opcodes soportados en Semantic IR v0.5 / v0.6 y tabla anti-alucinación.
+- [`skills/wasma/context/cli-reference.json`](https://github.com/Kaddo-kdd/wasma/blob/main/skills/wasma/context/cli-reference.json) — referencia estructurada de comandos, flags y códigos de salida.
+- [`skills/wasma/COMPATIBILITY.md`](https://github.com/Kaddo-kdd/wasma/blob/main/skills/wasma/COMPATIBILITY.md) — compatibilidad e instalación en **Claude Code, Codex, OpenCode y Antigravity**.
 
 ### Prompt para agentes
 

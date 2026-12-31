@@ -1,6 +1,6 @@
 ---
 title: Referencia CLI
-description: Los cinco subcomandos reales de wasma, sus opciones y los modos de generación.
+description: Los siete subcomandos reales de wasma, sus opciones, inspección nativa, perfilado de fuel, invocación tipada y modos de generación.
 ---
 
 La referencia se contrasta con
@@ -9,15 +9,17 @@ Usa `wasma --help` y `wasma <comando> --help` para tu checkout concreto.
 
 ## Comandos
 
-| Comando          | Entrada y propósito                 | Opciones principales                                            |
-| ---------------- | ----------------------------------- | --------------------------------------------------------------- |
-| `verify <input>` | Verifica `.md` o `.json`            | `--experimental`                                                |
-| `build <input>`  | Compila narrativa o IR              | `--output`, `--component`, `--mode`, `--experimental`           |
-| `run`            | Invoca una exportación de `.wasm`   | `--component`, `--function`, argumentos posicionales            |
-| `test`           | Ejecuta aceptación YAML             | `--suite`, `--component`                                        |
-| `publish`        | Publica en almacén local versionado | `--spec`, `--dist-dir`, `--source-wi`, `--git-commit`, `--mode` |
+| Comando              | Entrada y propósito                                    | Opciones principales                                                          |
+| -------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `verify <input>`     | Verifica `.md` o `.json`                               | `--experimental`                                                              |
+| `build <input>`      | Compila narrativa o IR                                 | `--output`, `--component`, `--mode`, `--experimental`                         |
+| `inspect <artifact>` | Inspecciona imports, exports y firmas sin ejecutar     | `--format json` (global)                                                      |
+| `profile`            | Perfila fuel empírico por función contra una suite     | `--component`, `--suite`, `--fuel-ceiling`, `--safety-margin`, `--max-budget` |
+| `run`                | Invoca una exportación con tipos del contrato y cuotas | `--component`, `--function`, `--args-json`, `--fuel`, argumentos posicionales |
+| `test`               | Ejecuta aceptación YAML                                | `--suite`, `--component`                                                      |
+| `publish`            | Publica en almacén local versionado                    | `--spec`, `--dist-dir`, `--source-wi`, `--git-commit`, `--mode`               |
 
-`build` recibe el archivo como argumento posicional. La opción `--spec` pertenece a
+`build` y `inspect` reciben el archivo como argumento posicional. La opción `--spec` pertenece a
 `publish`, no a `build`. No hay comandos `wasma init` ni `wasma spec`.
 
 ## Modos de construcción

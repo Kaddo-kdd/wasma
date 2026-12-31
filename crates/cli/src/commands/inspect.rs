@@ -10,7 +10,9 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use wasma_runtime::{ArtifactType, Engine, ExportDescriptor, FunctionSignature, ImportDescriptor};
 
-use crate::output::{CliExitCode, OutputFormat, emit_error, emit_result};
+use crate::output::{
+    CliDiagnostic, CliExitCode, ErrorCategory, OutputFormat, emit_diagnostic, emit_result,
+};
 
 /// Structured output payload for `wasma inspect`.
 #[derive(Debug, Serialize)]
@@ -30,27 +32,35 @@ pub struct InspectResult {
 #[must_use]
 pub fn execute_inspect(component_path: &Path, format: OutputFormat) -> CliExitCode {
     if !component_path.exists() {
-        return emit_error(
-            format,
-            &format!(
+        let diag = CliDiagnostic::new(
+            "inspect",
+            "E_COMPONENT_NOT_FOUND",
+            ErrorCategory::Io,
+            format!(
                 "Component file does not exist: {}",
                 component_path.display()
             ),
             CliExitCode::UsageOrIoError,
-        );
+        )
+        .with_artifact(component_path.display().to_string());
+        return emit_diagnostic(format, &diag, CliExitCode::UsageOrIoError);
     }
 
     let bytes = match std::fs::read(component_path) {
         Ok(b) => b,
         Err(err) => {
-            return emit_error(
-                format,
-                &format!(
+            let diag = CliDiagnostic::new(
+                "inspect",
+                "E_COMPONENT_READ_FAILED",
+                ErrorCategory::Io,
+                format!(
                     "Failed to read component '{}': {err}",
                     component_path.display()
                 ),
                 CliExitCode::UsageOrIoError,
-            );
+            )
+            .with_artifact(component_path.display().to_string());
+            return emit_diagnostic(format, &diag, CliExitCode::UsageOrIoError);
         }
     };
 
@@ -60,11 +70,14 @@ pub fn execute_inspect(component_path: &Path, format: OutputFormat) -> CliExitCo
     let engine = match Engine::new() {
         Ok(e) => e,
         Err(err) => {
-            return emit_error(
-                format,
-                &format!("Failed to initialize WASM runtime engine: {err}"),
+            let diag = CliDiagnostic::new(
+                "inspect",
+                "E_ENGINE_INIT_FAILED",
+                ErrorCategory::Runtime,
+                format!("Failed to initialize WASM runtime engine: {err}"),
                 CliExitCode::DomainFailure,
             );
+            return emit_diagnostic(format, &diag, CliExitCode::DomainFailure);
         }
     };
 
@@ -73,14 +86,18 @@ pub fn execute_inspect(component_path: &Path, format: OutputFormat) -> CliExitCo
     let component = match engine.load_component(&bytes) {
         Ok(c) => c,
         Err(err) => {
-            return emit_error(
-                format,
-                &format!(
+            let diag = CliDiagnostic::new(
+                "inspect",
+                "E_INVALID_WASM_ARTIFACT",
+                ErrorCategory::Validation,
+                format!(
                     "Failed to inspect WebAssembly artifact '{}': {err}",
                     component_path.display()
                 ),
                 CliExitCode::DomainFailure,
-            );
+            )
+            .with_artifact(component_path.display().to_string());
+            return emit_diagnostic(format, &diag, CliExitCode::DomainFailure);
         }
     };
 

@@ -2,7 +2,7 @@
 type: initiative
 id: INI-017
 title: Function Fuel Profiling
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - CLI

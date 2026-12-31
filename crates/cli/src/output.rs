@@ -10,6 +10,9 @@ use clap::ValueEnum;
 use serde::Serialize;
 use std::process::ExitCode;
 
+/// Schema version for structured CLI diagnostic payloads (INI-016).
+pub const DIAGNOSTIC_SCHEMA_VERSION: &str = "1.0";
+
 /// Standardized CLI exit codes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CliExitCode {
@@ -19,6 +22,97 @@ pub enum CliExitCode {
     DomainFailure = 1,
     /// CLI argument syntax error, missing input file or I/O failure.
     UsageOrIoError = 2,
+}
+
+/// Machine-readable error category for structured CLI diagnostics (INI-016).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ErrorCategory {
+    Usage,
+    Io,
+    Validation,
+    Verification,
+    Compilation,
+    Runtime,
+    LimitExceeded,
+    Integrity,
+    Internal,
+}
+
+/// Structured, versioned diagnostic envelope for `--format json` error responses (INI-016).
+///
+/// Preserves `success`, `error`, and `exit_code` for full backward compatibility.
+#[derive(Debug, Clone, Serialize)]
+pub struct CliDiagnostic {
+    pub schema_version: &'static str,
+    pub operation: String,
+    pub success: bool,
+    pub error_code: String,
+    pub category: ErrorCategory,
+    pub error: String,
+    pub exit_code: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artifact_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub function_name: Option<String>,
+}
+
+impl CliDiagnostic {
+    /// Builds a new structured diagnostic for a CLI operation.
+    #[must_use]
+    pub fn new(
+        operation: impl Into<String>,
+        error_code: impl Into<String>,
+        category: ErrorCategory,
+        error: impl Into<String>,
+        exit_code: CliExitCode,
+    ) -> Self {
+        Self {
+            schema_version: DIAGNOSTIC_SCHEMA_VERSION,
+            operation: operation.into(),
+            success: false,
+            error_code: error_code.into(),
+            category,
+            error: error.into(),
+            exit_code: exit_code as u8,
+            artifact_path: None,
+            function_name: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_artifact(mut self, path: impl Into<String>) -> Self {
+        self.artifact_path = Some(path.into());
+        self
+    }
+
+    #[must_use]
+    pub fn with_function(mut self, function: impl Into<String>) -> Self {
+        self.function_name = Some(function.into());
+        self
+    }
+}
+
+/// Emits a structured diagnostic in JSON mode or a clear prefixed message in human mode.
+#[must_use]
+pub fn emit_diagnostic(
+    format: OutputFormat,
+    diag: &CliDiagnostic,
+    exit_code: CliExitCode,
+) -> CliExitCode {
+    match format {
+        OutputFormat::Json => {
+            if let Ok(json) = serde_json::to_string_pretty(diag) {
+                println!("{json}");
+            } else {
+                eprintln!(r#"{{"error": "Failed to serialize JSON diagnostic"}}"#);
+            }
+        }
+        OutputFormat::Human => {
+            eprintln!("Error [{}]: {}", diag.error_code, diag.error);
+        }
+    }
+    exit_code
 }
 
 impl From<CliExitCode> for ExitCode {

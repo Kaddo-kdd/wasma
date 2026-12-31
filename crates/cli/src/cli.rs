@@ -9,7 +9,8 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use crate::commands::{
-    RunExecutionLimits, RunVerificationOptions, execute_build_with_options, execute_inspect,
+    DEFAULT_FUEL_CEILING, DEFAULT_SAFETY_MARGIN, ProfileOptions, RunExecutionLimits,
+    RunVerificationOptions, execute_build_with_options, execute_inspect, execute_profile,
     execute_publish, execute_run_with_options, execute_test, execute_verify_with_options,
 };
 use crate::output::{CliExitCode, OutputFormat};
@@ -55,6 +56,9 @@ pub enum Commands {
     /// Inspects imports, exports, interfaces and function signatures of a WASM artifact.
     Inspect(InspectArgs),
 
+    /// Profiles empirical fuel consumption per function across a YAML suite.
+    Profile(ProfileArgs),
+
     /// Packages and publishes components to an atomic versioned store with manifest.
     Publish(PublishArgs),
 }
@@ -65,6 +69,45 @@ pub struct InspectArgs {
     /// Path to the compiled .wasm component or Core WASM module.
     #[arg(help = "Path to the compiled .wasm component or Core WASM module")]
     pub component: PathBuf,
+}
+
+/// Arguments for `profile` subcommand (INI-017).
+#[derive(Debug, Args)]
+pub struct ProfileArgs {
+    /// Path to the compiled .wasm component artifact.
+    #[arg(short, long, help = "Path to the compiled .wasm component artifact")]
+    pub component: PathBuf,
+
+    /// Path to the YAML suite defining representative scenarios.
+    #[arg(
+        short,
+        long,
+        help = "Path to the YAML suite defining representative scenarios"
+    )]
+    pub suite: PathBuf,
+
+    /// Authorized upper fuel ceiling per case invocation (cannot be zero).
+    #[arg(
+        long,
+        default_value_t = DEFAULT_FUEL_CEILING,
+        help = "Authorized fuel ceiling per case invocation (must be > 0)"
+    )]
+    pub fuel_ceiling: u64,
+
+    /// Safety margin multiplier applied to max observed fuel (>= 1.0).
+    #[arg(
+        long,
+        default_value_t = DEFAULT_SAFETY_MARGIN,
+        help = "Safety margin multiplier applied to max observed fuel (>= 1.0)"
+    )]
+    pub safety_margin: f64,
+
+    /// Optional maximum allowed recommended budget; fails with exit code 1 if exceeded.
+    #[arg(
+        long,
+        help = "Optional maximum allowed recommended fuel budget; fails if exceeded"
+    )]
+    pub max_budget: Option<u64>,
 }
 
 /// Arguments for `build` subcommand.
@@ -266,6 +309,16 @@ pub fn dispatch(cli: Cli) -> CliExitCode {
             )
         }
         Commands::Inspect(args) => execute_inspect(&args.component, cli.format),
+        Commands::Profile(args) => execute_profile(
+            &args.component,
+            &args.suite,
+            ProfileOptions {
+                fuel_ceiling: args.fuel_ceiling,
+                safety_margin: args.safety_margin,
+                max_budget: args.max_budget,
+            },
+            cli.format,
+        ),
         Commands::Publish(args) => execute_publish(
             &args.spec,
             &args.dist_dir,

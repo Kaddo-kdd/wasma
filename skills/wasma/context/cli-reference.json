@@ -36,6 +36,11 @@
       "description": "Statically discovers artifact_type, SHA-256, imports, exports, WIT interfaces, and callable function signatures without executing guest code."
     },
     {
+      "name": "profile",
+      "usage": "wasma [--format json] profile --component <COMPONENT.wasm> --suite <SUITE.yaml> [--fuel-ceiling <N>] [--safety-margin <F>] [--max-budget <N>]",
+      "description": "Empirically profiles fuel consumption per function across suite scenarios with an explicit fuel ceiling and configurable safety margin."
+    },
+    {
       "name": "run",
       "usage": "wasma [--format json] run --component <COMPONENT.wasm> --function <NAME> [--fuel <N>] [--max-memory-bytes <N>] [--max-table-elements <N>] [--verify] [--args-json <JSON> | <ARGS...>]",
       "description": "Invokes an exported function with contract-aware typed argument validation, negative number support, optional structured JSON arguments, and resource limits."

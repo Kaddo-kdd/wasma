@@ -10,7 +10,7 @@ use std::path::PathBuf;
 
 use crate::commands::{
     RunExecutionLimits, RunVerificationOptions, execute_build_with_options, execute_inspect,
-    execute_publish, execute_run, execute_test, execute_verify_with_options,
+    execute_publish, execute_run_with_options, execute_test, execute_verify_with_options,
 };
 use crate::output::{CliExitCode, OutputFormat};
 
@@ -137,8 +137,18 @@ pub struct RunArgs {
     #[arg(short, long, help = "Exported function name to invoke")]
     pub function: String,
 
+    /// Structured JSON arguments (ordered array `[...]` or named object `{...}`).
+    #[arg(
+        long,
+        help = "Structured JSON arguments as an ordered array or parameter-name object"
+    )]
+    pub args_json: Option<String>,
+
     /// Arguments to pass to the function.
-    #[arg(help = "Positional arguments to pass to the function")]
+    #[arg(
+        allow_negative_numbers = true,
+        help = "Positional arguments to pass to the function (negative numbers supported)"
+    )]
     pub args: Vec<String>,
 
     /// Verify component integrity and/or signature before execution.
@@ -245,10 +255,11 @@ pub fn dispatch(cli: Cli) -> CliExitCode {
                 max_memory_bytes: args.max_memory_bytes,
                 max_table_elements: args.max_table_elements,
             };
-            execute_run(
+            execute_run_with_options(
                 &args.component,
                 &args.function,
                 &args.args,
+                args.args_json.as_deref(),
                 &verify_opts,
                 &limits_opts,
                 cli.format,

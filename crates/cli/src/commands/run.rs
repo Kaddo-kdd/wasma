@@ -9,7 +9,10 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
-use wasma_runtime::{Engine, ExecutionLimits, RuntimeError, Val};
+use wasma_runtime::{
+    ComponentInspection, Engine, ExecutionLimits, FunctionSignature, ParamDescriptor, RuntimeError,
+    Val,
+};
 
 use crate::output::{CliExitCode, OutputFormat, emit_error, emit_result};
 
@@ -237,30 +240,337 @@ pub fn resolve_signature_path(
     None
 }
 
-/// Parses CLI string argument into typed WebAssembly Component Model [`Val`].
-fn parse_arg_to_val(s: &str) -> Val {
-    if let Ok(b) = s.parse::<bool>() {
-        return Val::Bool(b);
+/// Resolves a requested function name against the component's inspected contract.
+fn resolve_function_signature<'a>(
+    inspection: &'a ComponentInspection,
+    requested: &str,
+) -> Result<Option<&'a FunctionSignature>, String> {
+    if let Some(exact) = inspection
+        .functions
+        .iter()
+        .find(|f| f.full_name == requested)
+    {
+        return Ok(Some(exact));
     }
-    if let Ok(n) = s.parse::<i32>() {
-        return Val::S32(n);
+
+    let kebab = requested.replace('_', "-");
+    let legacy_candidates = [
+        format!("ops#{requested}"),
+        format!("an:synthesized/ops@0.1.0#{requested}"),
+        format!("ops#{kebab}"),
+        format!("an:synthesized/ops@0.1.0#{kebab}"),
+    ];
+    for candidate in &legacy_candidates {
+        if let Some(found) = inspection
+            .functions
+            .iter()
+            .find(|f| f.full_name == *candidate)
+        {
+            return Ok(Some(found));
+        }
     }
-    if let Ok(n) = s.parse::<u32>() {
-        return Val::U32(n);
+
+    let local_matches: Vec<&FunctionSignature> = inspection
+        .functions
+        .iter()
+        .filter(|f| f.name == requested || f.name == kebab)
+        .collect();
+
+    match local_matches.len() {
+        0 => Ok(None),
+        1 => Ok(Some(local_matches[0])),
+        _ => {
+            let names: Vec<&str> = local_matches.iter().map(|f| f.full_name.as_str()).collect();
+            Err(format!(
+                "Ambiguous function name '{requested}'. Specify one of: {}",
+                names.join(", ")
+            ))
+        }
     }
-    if let Ok(n) = s.parse::<i64>() {
-        return Val::S64(n);
+}
+
+/// Parses a single positional CLI argument strictly according to the declared parameter type.
+fn parse_positional_for_type(
+    func_name: &str,
+    index: usize,
+    param: &ParamDescriptor,
+    raw: &str,
+) -> Result<Val, String> {
+    let ty = param.type_name.as_str();
+    let mismatch = |reason: &str| {
+        format!(
+            "Invalid argument #{index} ('{}') for function '{func_name}': expected type '{ty}', got '{raw}' ({reason})",
+            param.name
+        )
+    };
+
+    match ty {
+        "bool" => raw
+            .parse::<bool>()
+            .map(Val::Bool)
+            .map_err(|_| mismatch("expected 'true' or 'false'")),
+        "s8" => raw
+            .parse::<i8>()
+            .map(Val::S8)
+            .map_err(|e| mismatch(&e.to_string())),
+        "u8" => raw
+            .parse::<u8>()
+            .map(Val::U8)
+            .map_err(|e| mismatch(&e.to_string())),
+        "s16" => raw
+            .parse::<i16>()
+            .map(Val::S16)
+            .map_err(|e| mismatch(&e.to_string())),
+        "u16" => raw
+            .parse::<u16>()
+            .map(Val::U16)
+            .map_err(|e| mismatch(&e.to_string())),
+        "s32" => raw
+            .parse::<i32>()
+            .map(Val::S32)
+            .map_err(|e| mismatch(&e.to_string())),
+        "i32" => {
+            if let Ok(b) = raw.parse::<bool>() {
+                Ok(Val::Bool(b))
+            } else {
+                raw.parse::<i32>()
+                    .map(Val::S32)
+                    .map_err(|e| mismatch(&e.to_string()))
+            }
+        }
+        "u32" => raw
+            .parse::<u32>()
+            .map(Val::U32)
+            .map_err(|e| mismatch(&e.to_string())),
+        "s64" | "i64" => raw
+            .parse::<i64>()
+            .map(Val::S64)
+            .map_err(|e| mismatch(&e.to_string())),
+        "u64" => raw
+            .parse::<u64>()
+            .map(Val::U64)
+            .map_err(|e| mismatch(&e.to_string())),
+        "f32" => {
+            let v = raw.parse::<f32>().map_err(|e| mismatch(&e.to_string()))?;
+            if !v.is_finite() {
+                return Err(mismatch("non-finite float"));
+            }
+            Ok(Val::Float32(v))
+        }
+        "f64" => {
+            let v = raw.parse::<f64>().map_err(|e| mismatch(&e.to_string()))?;
+            if !v.is_finite() {
+                return Err(mismatch("non-finite float"));
+            }
+            Ok(Val::Float64(v))
+        }
+        "char" => {
+            let mut chars = raw.chars();
+            match (chars.next(), chars.next()) {
+                (Some(c), None) => Ok(Val::Char(c)),
+                _ => Err(mismatch("expected a single Unicode character")),
+            }
+        }
+        "string" => Ok(Val::String(raw.to_string())),
+        other => Err(format!(
+            "Unsupported CLI argument type '{other}' for parameter #{} ('{}') of function '{func_name}'",
+            index, param.name
+        )),
     }
-    if let Ok(n) = s.parse::<u64>() {
-        return Val::U64(n);
+}
+
+/// Parses a single JSON value strictly according to the declared parameter type.
+fn parse_json_value_for_type(
+    func_name: &str,
+    index: usize,
+    param: &ParamDescriptor,
+    value: &serde_json::Value,
+) -> Result<Val, String> {
+    let ty = param.type_name.as_str();
+    let mismatch = |reason: &str| {
+        format!(
+            "Invalid JSON argument #{index} ('{}') for function '{func_name}': expected type '{ty}', got {value} ({reason})",
+            param.name
+        )
+    };
+
+    match ty {
+        "bool" => value
+            .as_bool()
+            .map(Val::Bool)
+            .ok_or_else(|| mismatch("expected JSON boolean")),
+        "s8" => value
+            .as_i64()
+            .and_then(|n| i8::try_from(n).ok())
+            .map(Val::S8)
+            .ok_or_else(|| mismatch("expected integer in i8 range")),
+        "u8" => value
+            .as_u64()
+            .and_then(|n| u8::try_from(n).ok())
+            .map(Val::U8)
+            .ok_or_else(|| mismatch("expected integer in u8 range")),
+        "s16" => value
+            .as_i64()
+            .and_then(|n| i16::try_from(n).ok())
+            .map(Val::S16)
+            .ok_or_else(|| mismatch("expected integer in i16 range")),
+        "u16" => value
+            .as_u64()
+            .and_then(|n| u16::try_from(n).ok())
+            .map(Val::U16)
+            .ok_or_else(|| mismatch("expected integer in u16 range")),
+        "s32" => value
+            .as_i64()
+            .and_then(|n| i32::try_from(n).ok())
+            .map(Val::S32)
+            .ok_or_else(|| mismatch("expected integer in i32 range")),
+        "i32" => {
+            if let Some(b) = value.as_bool() {
+                Ok(Val::Bool(b))
+            } else {
+                value
+                    .as_i64()
+                    .and_then(|n| i32::try_from(n).ok())
+                    .map(Val::S32)
+                    .ok_or_else(|| mismatch("expected integer in i32 range or boolean"))
+            }
+        }
+        "u32" => value
+            .as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .map(Val::U32)
+            .ok_or_else(|| mismatch("expected integer in u32 range")),
+        "s64" | "i64" => value
+            .as_i64()
+            .map(Val::S64)
+            .ok_or_else(|| mismatch("expected integer in i64 range")),
+        "u64" => value
+            .as_u64()
+            .map(Val::U64)
+            .ok_or_else(|| mismatch("expected integer in u64 range")),
+        "f32" => {
+            let n = value
+                .as_f64()
+                .ok_or_else(|| mismatch("expected JSON number"))?;
+            #[allow(clippy::cast_possible_truncation)]
+            let f = n as f32;
+            if !f.is_finite() {
+                return Err(mismatch("non-finite f32"));
+            }
+            Ok(Val::Float32(f))
+        }
+        "f64" => {
+            let f = value
+                .as_f64()
+                .ok_or_else(|| mismatch("expected JSON number"))?;
+            if !f.is_finite() {
+                return Err(mismatch("non-finite f64"));
+            }
+            Ok(Val::Float64(f))
+        }
+        "char" => {
+            let s = value
+                .as_str()
+                .ok_or_else(|| mismatch("expected single-character JSON string"))?;
+            let mut chars = s.chars();
+            match (chars.next(), chars.next()) {
+                (Some(c), None) => Ok(Val::Char(c)),
+                _ => Err(mismatch("expected a single Unicode character")),
+            }
+        }
+        "string" => value
+            .as_str()
+            .map(|s| Val::String(s.to_string()))
+            .ok_or_else(|| mismatch("expected JSON string")),
+        other => Err(format!(
+            "Unsupported JSON argument type '{other}' for parameter #{index} ('{}') of function '{func_name}'",
+            param.name
+        )),
     }
-    if let Ok(f) = s.parse::<f32>() {
-        return Val::Float32(f);
+}
+
+/// Parses either positional CLI arguments or `--args-json` against the resolved function contract.
+fn parse_args_for_signature(
+    sig: &FunctionSignature,
+    raw_args: &[String],
+    args_json: Option<&str>,
+) -> Result<Vec<Val>, String> {
+    if let Some(json_str) = args_json {
+        let parsed: serde_json::Value = serde_json::from_str(json_str)
+            .map_err(|e| format!("Invalid --args-json payload: {e}"))?;
+
+        match parsed {
+            serde_json::Value::Array(items) => {
+                if items.len() != sig.params.len() {
+                    return Err(format!(
+                        "Arity mismatch for function '{}': expected {} argument(s), got {}",
+                        sig.full_name,
+                        sig.params.len(),
+                        items.len()
+                    ));
+                }
+                sig.params
+                    .iter()
+                    .zip(items.iter())
+                    .enumerate()
+                    .map(|(idx, (param, val))| {
+                        parse_json_value_for_type(&sig.full_name, idx, param, val)
+                    })
+                    .collect()
+            }
+            serde_json::Value::Object(map) => {
+                // Reject unknown parameter keys explicitly.
+                for key in map.keys() {
+                    let key_kebab = key.replace('_', "-");
+                    let known = sig
+                        .params
+                        .iter()
+                        .any(|p| p.name == *key || p.name == key_kebab);
+                    if !known {
+                        let expected_names: Vec<&str> =
+                            sig.params.iter().map(|p| p.name.as_str()).collect();
+                        return Err(format!(
+                            "Unknown parameter '{key}' in --args-json for function '{}'. Expected parameters: [{}]",
+                            sig.full_name,
+                            expected_names.join(", ")
+                        ));
+                    }
+                }
+
+                let mut values = Vec::with_capacity(sig.params.len());
+                for (idx, param) in sig.params.iter().enumerate() {
+                    let snake = param.name.replace('-', "_");
+                    let val = map.get(&param.name).or_else(|| map.get(&snake)).ok_or_else(|| {
+                        format!(
+                            "Missing required parameter '{}' (type '{}') in --args-json for function '{}'",
+                            param.name, param.type_name, sig.full_name
+                        )
+                    })?;
+                    values.push(parse_json_value_for_type(&sig.full_name, idx, param, val)?);
+                }
+                Ok(values)
+            }
+            _ => Err(
+                "Invalid --args-json payload: expected a JSON array [...] or parameter object {...}"
+                    .to_string(),
+            ),
+        }
+    } else {
+        if raw_args.len() != sig.params.len() {
+            return Err(format!(
+                "Arity mismatch for function '{}': expected {} argument(s), got {}",
+                sig.full_name,
+                sig.params.len(),
+                raw_args.len()
+            ));
+        }
+        sig.params
+            .iter()
+            .zip(raw_args.iter())
+            .enumerate()
+            .map(|(idx, (param, raw))| parse_positional_for_type(&sig.full_name, idx, param, raw))
+            .collect()
     }
-    if let Ok(f) = s.parse::<f64>() {
-        return Val::Float64(f);
-    }
-    Val::String(s.to_string())
 }
 
 /// Converts a [`Val`] to a JSON-compatible [`serde_json::Value`].
@@ -307,7 +617,6 @@ fn val_to_json(val: &Val) -> serde_json::Value {
 }
 
 /// Executes the `run` command with optional verification and execution limits.
-#[allow(clippy::too_many_lines)]
 #[must_use]
 pub fn execute_run(
     component_path: &Path,
@@ -317,6 +626,37 @@ pub fn execute_run(
     limits_opts: &RunExecutionLimits,
     format: OutputFormat,
 ) -> CliExitCode {
+    execute_run_with_options(
+        component_path,
+        function_name,
+        args,
+        None,
+        verify_opts,
+        limits_opts,
+        format,
+    )
+}
+
+/// Executes the `run` command with optional structured JSON arguments, verification, and limits.
+#[allow(clippy::too_many_lines)]
+#[must_use]
+pub fn execute_run_with_options(
+    component_path: &Path,
+    function_name: &str,
+    args: &[String],
+    args_json: Option<&str>,
+    verify_opts: &RunVerificationOptions<'_>,
+    limits_opts: &RunExecutionLimits,
+    format: OutputFormat,
+) -> CliExitCode {
+    if args_json.is_some() && !args.is_empty() {
+        return emit_error(
+            format,
+            "Validation error: cannot combine positional arguments with --args-json",
+            CliExitCode::UsageOrIoError,
+        );
+    }
+
     if !component_path.exists() {
         return emit_error(
             format,
@@ -539,28 +879,58 @@ pub fn execute_run(
         limits = limits.with_instance_limits(il);
     }
 
-    let parsed_args: Vec<Val> = args.iter().map(|s| parse_arg_to_val(s)).collect();
-
-    // Try direct invocation first, then common Component Model qualifier candidates if bare function name passed
-    let mut invoke_result = component.invoke_with_limits(function_name, &parsed_args, &limits);
-    if let Err(RuntimeError::FunctionNotFound(_)) = &invoke_result {
-        let candidates = vec![
-            format!("ops#{function_name}"),
-            format!("an:synthesized/ops@0.1.0#{function_name}"),
-            format!("ops#{}", function_name.replace('_', "-")),
-            format!(
-                "an:synthesized/ops@0.1.0#{}",
-                function_name.replace('_', "-")
-            ),
-        ];
-        for candidate in candidates {
-            let candidate_res = component.invoke_with_limits(&candidate, &parsed_args, &limits);
-            if !matches!(candidate_res, Err(RuntimeError::FunctionNotFound(_))) {
-                invoke_result = candidate_res;
-                break;
-            }
+    let inspection = component.inspect();
+    let resolved_sig = match resolve_function_signature(&inspection, function_name) {
+        Ok(Some(sig)) => sig,
+        Ok(None) => {
+            let available: Vec<&str> = inspection
+                .functions
+                .iter()
+                .map(|f| f.full_name.as_str())
+                .collect();
+            let hint = if available.is_empty() {
+                String::new()
+            } else {
+                format!(" (available: {})", available.join(", "))
+            };
+            let err_msg = format!("Function not found: '{function_name}'{hint}");
+            let out = RunCommandOutput {
+                success: false,
+                component_path: component_path.display().to_string(),
+                function_name: function_name.to_string(),
+                results: Vec::new(),
+                results_formatted: Vec::new(),
+                fuel_consumed: None,
+                verification: verification_summary,
+                error: Some(err_msg),
+            };
+            return emit_result(
+                format,
+                &out,
+                |o| {
+                    format!(
+                        "Execution FAILED: Function '{}' error: {}",
+                        o.function_name,
+                        o.error.as_deref().unwrap_or("")
+                    )
+                },
+                CliExitCode::DomainFailure,
+            );
         }
-    }
+        Err(err_msg) => {
+            return emit_error(format, &err_msg, CliExitCode::UsageOrIoError);
+        }
+    };
+
+    let parsed_args = match parse_args_for_signature(resolved_sig, args, args_json) {
+        Ok(vals) => vals,
+        Err(err_msg) => {
+            return emit_error(format, &err_msg, CliExitCode::UsageOrIoError);
+        }
+    };
+
+    let invoke_result =
+        component.invoke_with_limits(&resolved_sig.full_name, &parsed_args, &limits);
 
     match invoke_result {
         Ok(report) => {

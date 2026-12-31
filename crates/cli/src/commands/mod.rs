@@ -10,6 +10,6 @@ pub mod verify;
 pub use build::{execute_build, execute_build_with_options};
 pub use inspect::execute_inspect;
 pub use publish::execute_publish;
-pub use run::{RunExecutionLimits, RunVerificationOptions, execute_run};
+pub use run::{RunExecutionLimits, RunVerificationOptions, execute_run, execute_run_with_options};
 pub use test::execute_test;
 pub use verify::{execute_verify, execute_verify_with_options};

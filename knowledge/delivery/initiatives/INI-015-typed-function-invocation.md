@@ -2,7 +2,7 @@
 type: initiative
 id: INI-015
 title: Typed Function Invocation
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - CLI

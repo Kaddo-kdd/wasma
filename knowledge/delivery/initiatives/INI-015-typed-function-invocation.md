@@ -2,7 +2,7 @@
 type: initiative
 id: INI-015
 title: Typed Function Invocation
-status: in-progress
+status: completed
 knowledge_level: K2
 domains:
   - CLI
@@ -21,45 +21,59 @@ candidates:
     notes: >-
       GAP-05. Resolver función desde contrato, validar cantidad/orden, manejar
       negativos y escalares soportados preservando compatibilidad.
-  - id: WI-CANDIDATE-002
-    title: Structured JSON Function Invocation
-    type: feature
-    suggested_knowledge_level: K3
-    expected_value: >-
-      Invocación de funciones mediante entrada JSON estructurada para evitar
-      ambigüedad posicional o de tipos (P1).
-    notes: >-
-      Complementa argumentos posicionales sin romper retrocompatibilidad de
-      wasma run.
-  - id: WI-CANDIDATE-003
-    title: Complex Argument Support Feasibility
-    type: spike
-    suggested_knowledge_level: K3
-    expected_value: >-
-      Evaluación de factibilidad para argumentos compuestos (records, lists,
-      options, variants) en invocación CLI (P2).
-    notes: >-
-      Determina alcance de tipos compuestos sin introducir complejidad
-      especulativa en Semantic IR.
-  - id: WI-CANDIDATE-004
-    title: Typed Invocation Regression Tests
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Suite de regresión cubriendo invocación tipada posicional, JSON,
-      negativos, errores de tipo y retrocompatibilidad (P1).
-    notes: 'Cubre Core WASM y WebAssembly Component Model en Linux, macOS y Windows.'
-  - id: WI-CANDIDATE-005
-    title: Function Invocation Documentation
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Documentación actualizada de invocación tipada posicional y JSON con
-      ejemplos de tipos escalares, negativos y errores (P1).
-    notes: Actualiza /docs/execution-and-fuel/ y la referencia de comandos CLI.
+    materialized_as: WI-007
 horizon: Q1 2027 · Weeks 2-3
 priority: high
 epic: EP-011
+removed_candidates:
+  - id: WI-CANDIDATE-002
+    title: Structured JSON Function Invocation
+    reason: Consolidated into WI-007 and delivered in commit a7c41a1 (Wasma v0.3.0).
+    removed_at: '2026-12-31'
+  - id: WI-CANDIDATE-003
+    title: Complex Argument Support Feasibility
+    reason: Consolidated into WI-007 and delivered in commit a7c41a1 (Wasma v0.3.0).
+    removed_at: '2026-12-31'
+  - id: WI-CANDIDATE-004
+    title: Typed Invocation Regression Tests
+    reason: Consolidated into WI-007 and delivered in commit a7c41a1 (Wasma v0.3.0).
+    removed_at: '2026-12-31'
+  - id: WI-CANDIDATE-005
+    title: Function Invocation Documentation
+    reason: Consolidated into WI-007 and delivered in commits 7ad26a2 and b4d027f.
+    removed_at: '2026-12-31'
+outcome_verifications:
+  - criterion: >-
+      wasma run resolves parameter types from component contracts and supports
+      negative numbers and --args-json (array or named object).
+    status: passed
+    evidence: >-
+      Implemented contract-aware argument parsing, allow_negative_numbers=true,
+      and --args-json in crates/cli/src/commands/run.rs (commit a7c41a1);
+      shipped in Wasma v0.3.0.
+    reference: commit a7c41a1
+    method: automated
+    verified_at: '2026-12-31'
+  - criterion: >-
+      Typed invocation regression tests pass in
+      crates/cli/tests/typed_invocation.rs and release CI.
+    status: passed
+    evidence: >-
+      All regression tests in crates/cli/tests/typed_invocation.rs pass in cargo
+      test --workspace --all-targets and Wasma v0.3.0 release CI (run
+      53043716645).
+    reference: 'commit a7c41a1, CI 53043716645'
+    method: automated
+    verified_at: '2026-12-31'
+completed_at: '2026-12-31'
+completion_decision:
+  readiness: READY_TO_COMPLETE
+  decided_at: '2026-12-31'
+  reasons:
+    - >-
+      All success criteria are verified and committed scope is delivered. Human
+      approval is still required to close.
+  decided_by: Julian Dario Luna Patino
 ---
 
 # Typed Function Invocation
@@ -82,7 +96,8 @@ _What it explicitly does not cover._
 
 ## Success Criteria
 
-_Observable outcomes that define completion (not just "all Work Items done")._
+- [ ] wasma run resolves parameter types from component contracts and supports negative numbers and --args-json (array or named object).
+- [ ] Typed invocation regression tests pass in crates/cli/tests/typed_invocation.rs and release CI.
 
 ## Dependencies
 

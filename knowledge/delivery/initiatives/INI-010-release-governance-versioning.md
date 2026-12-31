@@ -2,7 +2,7 @@
 type: initiative
 id: INI-010
 title: Release Governance & Versioning
-status: in-progress
+status: completed
 knowledge_level: K2
 domains:
   - Governance & Release
@@ -21,35 +21,60 @@ candidates:
     notes: >-
       P0 · Pareto #1 · Reconcilia AN-076 (draft) y desalineación Cargo 0.1.0 vs
       web 0.2.0 vs releases v0.1.0/v0.2.0.
-  - id: WI-CANDIDATE-002
-    title: Release Artifact Inventory Audit
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Inventario auditable de artefactos publicados, instaladores, portables y
-      catálogos SHA256SUMS/INSTALLER_SHA256SUMS.
-    notes: P0 · Verifica activos reales en GitHub Releases v0.1.0 y v0.2.0.
-  - id: WI-CANDIDATE-003
-    title: Release Signing Readiness
-    type: chore
-    suggested_knowledge_level: K3
-    expected_value: >-
-      Verificar custodia de claves Minisign, ADR-006 y gates de firma oficial
-      sin habilitar publicación automática no autorizada.
-    notes: >-
-      P0 · Preserva gates de publicación; requiere autorización humana explícita
-      para firma oficial.
-  - id: WI-CANDIDATE-004
-    title: Installation and Release Smoke Tests
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Evidencia reproducible de instalación y smoke tests sobre los artefactos
-      realmente distribuidos.
-    notes: P0 · Valida rutas de descarga directa y verificación de integridad.
+    materialized_as: WI-004
 horizon: Q1 2027 · Week 1
 priority: high
 epic: EP-010
+removed_candidates:
+  - id: WI-CANDIDATE-002
+    title: Release Artifact Inventory Audit
+    reason: >-
+      Consolidated into WI-004 and delivered in commits a5b3e10, e56ba50, and
+      Wasma v0.3.0.
+    removed_at: '2026-12-31'
+  - id: WI-CANDIDATE-003
+    title: Release Signing Readiness
+    reason: >-
+      Consolidated into WI-004 and delivered in commits a5b3e10, e56ba50, and
+      Wasma v0.3.0.
+    removed_at: '2026-12-31'
+  - id: WI-CANDIDATE-004
+    title: Installation and Release Smoke Tests
+    reason: >-
+      Consolidated into WI-004 and delivered in commits a5b3e10, e56ba50, and
+      Wasma v0.3.0.
+    removed_at: '2026-12-31'
+outcome_verifications:
+  - criterion: >-
+      Release governance policy and artifact inventory are documented in
+      knowledge/tech/release-governance.md.
+    status: passed
+    evidence: >-
+      Published knowledge/tech/release-governance.md in commit a5b3e10
+      documenting artifact inventory, signing readiness, and publication gates.
+    reference: commit a5b3e10
+    method: automated
+    verified_at: '2026-12-31'
+  - criterion: >-
+      Workspace, CLI, website, and GitHub Release versions are reconciled at
+      v0.3.0 with SHA-256 integrity manifests.
+    status: passed
+    evidence: >-
+      Bumped workspace/CLI/website to 0.3.0 (commits e56ba50, 9b1d3dc) and
+      published Wasma v0.3.0 with 7 native installers and INSTALLER_SHA256SUMS
+      (CI run 53043716645).
+    reference: 'commit e56ba50, release v0.3.0'
+    method: automated
+    verified_at: '2026-12-31'
+completed_at: '2026-12-31'
+completion_decision:
+  readiness: READY_TO_COMPLETE
+  decided_at: '2026-12-31'
+  reasons:
+    - >-
+      All success criteria are verified and committed scope is delivered. Human
+      approval is still required to close.
+  decided_by: Julian Dario Luna Patino
 ---
 
 # Release Governance & Versioning
@@ -72,7 +97,8 @@ _What it explicitly does not cover._
 
 ## Success Criteria
 
-_Observable outcomes that define completion (not just "all Work Items done")._
+- [ ] Release governance policy and artifact inventory are documented in knowledge/tech/release-governance.md.
+- [ ] Workspace, CLI, website, and GitHub Release versions are reconciled at v0.3.0 with SHA-256 integrity manifests.
 
 ## Dependencies
 

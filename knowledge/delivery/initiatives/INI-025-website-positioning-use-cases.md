@@ -2,7 +2,7 @@
 type: initiative
 id: INI-025
 title: Website Positioning & Use Cases
-status: in-progress
+status: completed
 knowledge_level: K2
 domains:
   - Product & Website
@@ -22,19 +22,39 @@ candidates:
       WI-002 ya entregó posicionamiento 'Build with AI. Verify with contracts.
       Run without AI.', 3 casos de uso con visuales SVG (UseCaseVisual.astro) y
       alineación de README. Solo falta verificar/cerrar en Kaddo.
-  - id: WI-CANDIDATE-002
-    title: Website Documentation Navigation Improvements
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Mejoras de navegación y descubrimiento entre casos de uso, guía de
-      instalación, flujo de especificación y referencia CLI (P1).
-    notes: >-
-      Complementa WI-002 asegurando navegación fluida desde homepage hacia guías
-      y ejemplos sin duplicar contenido.
+    materialized_as: WI-016
 horizon: Q1 2027 · Weeks 2-8
 priority: high
 epic: EP-014
+removed_candidates:
+  - id: WI-CANDIDATE-002
+    title: Website Documentation Navigation Improvements
+    reason: >-
+      Consolidated into WI-016 and delivered in commits 3d95a4e, cc066cd, and
+      31f3994.
+    removed_at: '2026-12-31'
+outcome_verifications:
+  - criterion: >-
+      Homepage and documentation communicate 'Build with AI. Verify with
+      contracts. Run without AI.' and three concrete use cases with visuals and
+      CTAs (Website CI green).
+    status: passed
+    evidence: >-
+      Published homepage positioning, 3 use cases with SVG visuals, updated
+      8-step diagram, and aligned docs in commits 3d95a4e, cc066cd, and 31f3994;
+      Website CI green.
+    reference: 'commits 3d95a4e, cc066cd, 31f3994'
+    method: automated
+    verified_at: '2026-12-31'
+completed_at: '2026-12-31'
+completion_decision:
+  readiness: READY_TO_COMPLETE
+  decided_at: '2026-12-31'
+  reasons:
+    - >-
+      All success criteria are verified and committed scope is delivered. Human
+      approval is still required to close.
+  decided_by: Julian Dario Luna Patino
 ---
 
 # Website Positioning & Use Cases
@@ -57,7 +77,7 @@ _What it explicitly does not cover._
 
 ## Success Criteria
 
-_Observable outcomes that define completion (not just "all Work Items done")._
+- [ ] Homepage and documentation communicate 'Build with AI. Verify with contracts. Run without AI.' and three concrete use cases with visuals and CTAs (Website CI green).
 
 ## Dependencies
 

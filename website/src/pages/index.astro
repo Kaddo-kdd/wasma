@@ -350,17 +350,30 @@ const agentPrompt = `Trabajarás en este proyecto siguiendo el ciclo completo de
       <div>
         <div class="eyebrow">05 / Úsalo con tu agente de IA</div>
         <h2>
-          Pega este prompt.
+          Instala la Wasma Agent Skill.
           <br />
           Construye con reglas.
         </h2>
         <p>
-          Indica a Claude Code, Codex, OpenCode, Antigravity o cualquier agente
-          con terminal cómo recorrer el ciclo completo de <code>wasma</code>
-          sobre tus propios requisitos, sin atarlo a un archivo fijo.
+          Instala la skill oficial y su Context Pack en{" "}
+          <strong>Claude Code, Codex, OpenCode, Cursor o Antigravity</strong>{" "}
+          con un solo comando (sin servidor MCP), o copia el prompt rápido de la
+          derecha para recorrer el ciclo completo de <code>wasma</code>.
         </p>
-        <a class="text-link" href="/docs/ai-workflow/">
-          Ver ejemplo paso a paso →
+        <div class="terminal" style="margin: 18px 0 16px;">
+          <div class="terminal-head">
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span>Wasma Agent Skill · skills.sh</span>
+            <button data-copy="agent-skill-cmd" aria-live="polite">
+              Copiar
+            </button>
+          </div>
+          <pre><code id="agent-skill-cmd">npx skills add Kaddo-kdd/wasma</code></pre>
+        </div>
+        <a class="text-link" href="/docs/ai-workflow/#wasma-agent-skill--context-pack-versionado">
+          Ver guía de la Skill y reporte multi-agente →
         </a>
       </div>
       <div class="terminal">

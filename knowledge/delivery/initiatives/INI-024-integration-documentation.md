@@ -2,7 +2,7 @@
 type: initiative
 id: INI-024
 title: Integration Documentation
-status: in-progress
+status: completed
 knowledge_level: K2
 domains:
   - Application Integration
@@ -21,39 +21,50 @@ candidates:
     notes: >-
       Reutilizar ejemplo Rust embebido existente y sumar el ejemplo JS/TS
       validado en INI-022.
-  - id: WI-CANDIDATE-002
-    title: JavaScript and TypeScript Integration Guide
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Guía técnica de integración JavaScript y TypeScript cubriendo carga,
-      invocación, errores, políticas y limitaciones (P2).
-    notes: >-
-      Alineada con la alternativa decidida en el ADR de INI-021 y la POC de
-      INI-022.
-  - id: WI-CANDIDATE-003
-    title: Runtime Integration Documentation
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Documentación consolidada de integración del runtime (arquitectura, Rust
-      embebido, políticas, versionamiento y seguridad) (P2).
-    notes: >-
-      Integra la documentación existente de runtime con el nuevo ejemplo JS/TS
-      sin duplicar contenido.
-  - id: WI-CANDIDATE-004
-    title: Integration CI Smoke Tests
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Smoke tests en CI que verifican los ejemplos de integración (Rust embebido
-      y JS/TS) contra regresiones (P2).
-    notes: >-
-      Garantiza que los ejemplos documentados permanezcan ejecutables en cada
-      release candidate.
+    materialized_as: WI-015
 horizon: Q1 2027 · Weeks 5-7
 priority: medium
 epic: EP-013
+removed_candidates:
+  - id: WI-CANDIDATE-002
+    title: JavaScript and TypeScript Integration Guide
+    reason: >-
+      Consolidated into WI-015 and delivered in commit 47b4ced
+      (/docs/examples/node-ts/).
+    removed_at: '2026-12-31'
+  - id: WI-CANDIDATE-003
+    title: Runtime Integration Documentation
+    reason: >-
+      Consolidated into WI-015 and delivered in commit 47b4ced
+      (/docs/examples/node-ts/).
+    removed_at: '2026-12-31'
+  - id: WI-CANDIDATE-004
+    title: Integration CI Smoke Tests
+    reason: >-
+      Consolidated into WI-015 and delivered in commit 47b4ced
+      (website/scripts/test-docs.mjs).
+    removed_at: '2026-12-31'
+outcome_verifications:
+  - criterion: >-
+      Application integration documentation (/docs/examples/node-ts/) is
+      published and validated by CI smoke tests in
+      website/scripts/test-docs.mjs.
+    status: passed
+    evidence: >-
+      Published website/src/content/docs/docs/examples/node-ts.md and CI smoke
+      test in website/scripts/test-docs.mjs (commit 47b4ced); Website CI green.
+    reference: commit 47b4ced
+    method: automated
+    verified_at: '2026-12-31'
+completed_at: '2026-12-31'
+completion_decision:
+  readiness: READY_TO_COMPLETE
+  decided_at: '2026-12-31'
+  reasons:
+    - >-
+      All success criteria are verified and committed scope is delivered. Human
+      approval is still required to close.
+  decided_by: Julian Dario Luna Patino
 ---
 
 # Integration Documentation
@@ -76,7 +87,7 @@ _What it explicitly does not cover._
 
 ## Success Criteria
 
-_Observable outcomes that define completion (not just "all Work Items done")._
+- [ ] Application integration documentation (/docs/examples/node-ts/) is published and validated by CI smoke tests in website/scripts/test-docs.mjs.
 
 ## Dependencies
 

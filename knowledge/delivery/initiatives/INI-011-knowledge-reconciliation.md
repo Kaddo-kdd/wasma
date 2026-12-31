@@ -2,7 +2,7 @@
 type: initiative
 id: INI-011
 title: Knowledge Reconciliation
-status: in-progress
+status: completed
 knowledge_level: K2
 domains:
   - Knowledge & Governance
@@ -20,29 +20,40 @@ candidates:
     notes: >-
       P0 · Pareto #1 · Eliminar referencias obsoletas a Agent Native preservando
       ADRs históricos.
-  - id: WI-CANDIDATE-002
-    title: Technical Knowledge Reconciliation
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Actualizar current-state.md, codebase.md y guías técnicas con las
-      capacidades implementadas y las experimentales.
-    notes: >-
-      P0 · Distingue explícitamente capacidades estables, experimentales (IR
-      v0.6, workers) y diferidas.
-  - id: WI-CANDIDATE-003
-    title: Delivery Lifecycle Reconciliation
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Reconciliar estados del lifecycle en Kaddo (PLAN-001, EP-002..EP-009,
-      WI-002, AN-075, AN-076) y ownership.
-    notes: >-
-      P0 · Corrige inconsistencias de estado sin auto-completar entregas
-      pendientes.
+    materialized_as: WI-005
 horizon: Q1 2027 · Week 1
 priority: high
 epic: EP-010
+removed_candidates:
+  - id: WI-CANDIDATE-002
+    title: Technical Knowledge Reconciliation
+    reason: Consolidated into WI-005 and delivered in commit a5b3e10.
+    removed_at: '2026-12-31'
+  - id: WI-CANDIDATE-003
+    title: Delivery Lifecycle Reconciliation
+    reason: Consolidated into WI-005 and delivered in commit a5b3e10.
+    removed_at: '2026-12-31'
+outcome_verifications:
+  - criterion: >-
+      Canonical business, product, capability, and current-state knowledge files
+      reflect the Wasma identity and post-PLAN-001 state.
+    status: passed
+    evidence: >-
+      Reconciled knowledge/business.md, product.md, capabilities.md, and
+      current-state.md to Wasma identity (ADR-008) in commit a5b3e10 while
+      preserving historical ADRs.
+    reference: commit a5b3e10
+    method: automated
+    verified_at: '2026-12-31'
+completed_at: '2026-12-31'
+completion_decision:
+  readiness: READY_TO_COMPLETE
+  decided_at: '2026-12-31'
+  reasons:
+    - >-
+      All success criteria are verified and committed scope is delivered. Human
+      approval is still required to close.
+  decided_by: Julian Dario Luna Patino
 ---
 
 # Knowledge Reconciliation
@@ -65,7 +76,7 @@ _What it explicitly does not cover._
 
 ## Success Criteria
 
-_Observable outcomes that define completion (not just "all Work Items done")._
+- [ ] Canonical business, product, capability, and current-state knowledge files reflect the Wasma identity and post-PLAN-001 state.
 
 ## Dependencies
 

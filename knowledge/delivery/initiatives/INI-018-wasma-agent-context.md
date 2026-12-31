@@ -2,7 +2,7 @@
 type: initiative
 id: INI-018
 title: Wasma Agent Context
-status: in-progress
+status: completed
 knowledge_level: K2
 domains:
   - AI Agent Enablement
@@ -21,39 +21,50 @@ candidates:
     notes: >-
       GAP-06. Evitar que los agentes inventen operaciones de Semantic IR no
       soportadas.
-  - id: WI-CANDIDATE-002
-    title: WIT and Testing Agent Reference
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Referencia canónica de convenciones WIT y contrato de pruebas de
-      aceptación YAML para agentes (P1).
-    notes: >-
-      Documenta firmas WIT soportadas, suites YAML y regla de independencia de
-      pruebas de aceptación.
-  - id: WI-CANDIDATE-003
-    title: Wasma CLI Machine-Readable Reference
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Referencia estructurada y consumible por máquina de comandos, flags,
-      códigos de error y patrones de recuperación del CLI (P1).
-    notes: >-
-      Alineada con los contratos de M2 (inspect, invocación tipada y
-      diagnósticos estructurados).
-  - id: WI-CANDIDATE-004
-    title: Versioned Agent Context Pack
-    type: feature
-    suggested_knowledge_level: K3
-    expected_value: >-
-      Paquete versionado 'Wasma Agent Context Pack' con esquemas, ejemplos de
-      referencia, políticas y limitaciones (Pareto #4, P1).
-    notes: >-
-      Empaqueta las referencias de Semantic IR, WIT/YAML y CLI en un artefacto
-      versionado e inspeccionable por agentes.
+    materialized_as: WI-010
 horizon: Q1 2027 · Week 4
 priority: high
 epic: EP-012
+removed_candidates:
+  - id: WI-CANDIDATE-002
+    title: WIT and Testing Agent Reference
+    reason: >-
+      Consolidated into WI-010 and delivered in commit 93f350f
+      (skills/wasma/references/).
+    removed_at: '2026-12-31'
+  - id: WI-CANDIDATE-003
+    title: Wasma CLI Machine-Readable Reference
+    reason: >-
+      Consolidated into WI-010 and delivered in commit 93f350f
+      (skills/wasma/references/).
+    removed_at: '2026-12-31'
+  - id: WI-CANDIDATE-004
+    title: Versioned Agent Context Pack
+    reason: >-
+      Consolidated into WI-010 and delivered in commit 93f350f
+      (skills/wasma/references/).
+    removed_at: '2026-12-31'
+outcome_verifications:
+  - criterion: >-
+      Versioned Wasma Agent Context Pack is published in
+      skills/wasma/references/ covering Semantic IR, WIT/YAML testing, and CLI
+      contracts.
+    status: passed
+    evidence: >-
+      Published versioned Agent Context Pack in skills/wasma/references/ in
+      commit 93f350f.
+    reference: commit 93f350f
+    method: automated
+    verified_at: '2026-12-31'
+completed_at: '2026-12-31'
+completion_decision:
+  readiness: READY_TO_COMPLETE
+  decided_at: '2026-12-31'
+  reasons:
+    - >-
+      All success criteria are verified and committed scope is delivered. Human
+      approval is still required to close.
+  decided_by: Julian Dario Luna Patino
 ---
 
 # Wasma Agent Context
@@ -76,7 +87,7 @@ _What it explicitly does not cover._
 
 ## Success Criteria
 
-_Observable outcomes that define completion (not just "all Work Items done")._
+- [ ] Versioned Wasma Agent Context Pack is published in skills/wasma/references/ covering Semantic IR, WIT/YAML testing, and CLI contracts.
 
 ## Dependencies
 

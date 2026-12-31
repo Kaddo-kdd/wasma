@@ -7,47 +7,66 @@ description: Instala, verifica, actualiza y desinstala Wasma en Windows, macOS o
 
 ## Instalación rápida
 
-Wasma distribuye binarios autónomos que **no requieren Rust, Cargo ni un LLM en tiempo de ejecución**. Por política de seguridad, **no utilizamos scripts remotos desatendidos** (`curl | sh` ni `iwr | iex`).
+Wasma distribuye binarios autónomos que **no requieren Rust, Cargo ni un LLM en tiempo de ejecución**. Todos los canales verifican el hash SHA-256 contra [`INSTALLER_SHA256SUMS`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/INSTALLER_SHA256SUMS).
 
-| Plataforma | Arquitectura | Descarga directa (GitHub Release `v0.3.0`) |
-| :--- | :--- | :--- |
-| **Windows** | `x86_64` | [`WasmaSetup-v0.3.0-x64.exe`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/WasmaSetup-v0.3.0-x64.exe) · [`Wasma-v0.3.0-x64.msi`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-x64.msi) |
-| **macOS** | `ARM64` (Apple Silicon) | [`Wasma-v0.3.0-arm64.pkg`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-arm64.pkg) |
-| **Linux** *(recomendada, ADR-007)* | `x86_64 GNU` (`glibc 2.31+`) | [`wasma_0.3.0_amd64.deb`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/wasma_0.3.0_amd64.deb) · [`wasma-0.3.0-1.x86_64.rpm`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/wasma-0.3.0-1.x86_64.rpm) |
+| Plataforma | Arquitectura | Gestor / Comando rápido | Descarga directa (GitHub Release `v0.3.0`) |
+| :--- | :--- | :--- | :--- |
+| **Windows** | `x86_64` | **Scoop:** `scoop bucket add wasma https://github.com/Kaddo-kdd/scoop-bucket && scoop install wasma` | [`WasmaSetup-v0.3.0-x64.exe`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/WasmaSetup-v0.3.0-x64.exe) · [`Wasma-v0.3.0-x64.msi`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-x64.msi) |
+| **macOS** | `ARM64` (Apple Silicon) | **Homebrew:** `brew install --cask kaddo-kdd/tap/wasma` | [`Wasma-v0.3.0-arm64.pkg`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-arm64.pkg) |
+| **Linux** *(recomendada, ADR-007)* | `x86_64 GNU` (`glibc 2.31+`) | **Script verificado:** `curl -fsSL https://wasma.org/install.sh \| sh` | [`wasma_0.3.0_amd64.deb`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/wasma_0.3.0_amd64.deb) · [`wasma-0.3.0-1.x86_64.rpm`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/wasma-0.3.0-1.x86_64.rpm) |
 
 ---
 
 ## Windows
 
+- **Scoop (disponible ahora):**
+  ```powershell
+  scoop bucket add wasma https://github.com/Kaddo-kdd/scoop-bucket
+  scoop install wasma
+  ```
 - **Instalador gráfico (por usuario, sin administrador):** descarga y ejecuta [`WasmaSetup-v0.3.0-x64.exe`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/WasmaSetup-v0.3.0-x64.exe). Instala `wasma.exe` en `%LocalAppData%\Programs\Wasma\bin` y agrega esa ruta al `PATH` de usuario.
 - **Paquete MSI (empresarial / instalación silenciosa):** descarga [`Wasma-v0.3.0-x64.msi`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-x64.msi) y ejecuta:
   ```powershell
   msiexec /i Wasma-v0.3.0-x64.msi /qn /norestart
   ```
-- **WinGet (PR pendiente de aprobación en `winget-pkgs`):** `winget install Kaddo.Wasma` *(mientras se aprueba el PR, usa los enlaces directos `.exe` o `.msi` de arriba)*.
+- **WinGet ([PR #511004](https://github.com/microsoft/winget-pkgs/pull/511004) con 10/10 validaciones en verde, esperando aprobación de moderadores):** `winget install Kaddo.Wasma`.
 - **Firma Authenticode:** pendiente de certificado oficial; verifica el hash SHA-256 con [`INSTALLER_SHA256SUMS`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/INSTALLER_SHA256SUMS) antes de ejecutar.
 
 ## macOS
 
-- **Instalador `.pkg` (Apple Silicon ARM64, macOS 12+):** descarga [`Wasma-v0.3.0-arm64.pkg`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-arm64.pkg) e instala desde el asistente o terminal:
+- **Homebrew Cask (disponible ahora, Apple Silicon ARM64):**
+  ```sh
+  brew install --cask kaddo-kdd/tap/wasma
+  ```
+  El tap oficial vive en [`Kaddo-kdd/homebrew-tap`](https://github.com/Kaddo-kdd/homebrew-tap) y consume el `.pkg` oficial con verificación SHA-256.
+- **Instalador `.pkg` directo (macOS 12+):** descarga [`Wasma-v0.3.0-arm64.pkg`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-arm64.pkg) e instala desde el asistente o terminal:
   ```sh
   sudo installer -pkg Wasma-v0.3.0-arm64.pkg -target /
   ```
   Instala el binario en `/usr/local/bin/wasma` y la documentación en `/usr/local/share/doc/wasma/`.
-- **Homebrew (pendiente de publicación):** `brew install kaddo-kdd/tap/wasma`.
 - **Gatekeeper y notarización:** el paquete actual no cuenta con firma Apple Developer ID ni notarización. Verifica el hash con [`INSTALLER_SHA256SUMS`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/INSTALLER_SHA256SUMS).
 
 ## Linux
 
-- **Debian / Ubuntu (`.deb`):** descarga [`wasma_0.3.0_amd64.deb`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/wasma_0.3.0_amd64.deb) y ejecuta:
+- **Script instalador con verificación SHA-256 integrada (`install.sh`):** detecta `dpkg` (`.deb`) o `rpm` (`.rpm`), consulta el último release en GitHub y **verifica el SHA-256 contra `INSTALLER_SHA256SUMS` antes de instalar**:
+  ```sh
+  curl -fsSL https://wasma.org/install.sh | sh
+  ```
+  Para inspeccionar el script antes de ejecutarlo o fijar una versión:
+  ```sh
+  curl -fsSLO https://wasma.org/install.sh
+  less install.sh
+  WASMA_VERSION=v0.3.0 sh install.sh
+  ```
+- **Debian / Ubuntu (`.deb` manual):** descarga [`wasma_0.3.0_amd64.deb`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/wasma_0.3.0_amd64.deb) y ejecuta:
   ```sh
   sudo dpkg -i wasma_0.3.0_amd64.deb
   ```
-- **Fedora / RHEL / openSUSE (`.rpm`):** descarga [`wasma-0.3.0-1.x86_64.rpm`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/wasma-0.3.0-1.x86_64.rpm) y ejecuta:
+- **Fedora / RHEL / openSUSE (`.rpm` manual):** descarga [`wasma-0.3.0-1.x86_64.rpm`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/wasma-0.3.0-1.x86_64.rpm) y ejecuta:
   ```sh
   sudo rpm -Uvh wasma-0.3.0-1.x86_64.rpm
   ```
-  Ambos paquetes instalan `/usr/bin/wasma` sin scripts `postinst`/`postrm` invasivos. Los repositorios APT/DNF públicos se evaluarán después de `v0.3.0`.
+  Ambos paquetes instalan `/usr/bin/wasma` sin scripts `postinst`/`postrm` invasivos. Los repositorios APT/DNF públicos se evaluarán según demanda externa.
 
 ---
 

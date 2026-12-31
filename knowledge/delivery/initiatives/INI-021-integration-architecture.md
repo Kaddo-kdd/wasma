@@ -2,7 +2,7 @@
 type: initiative
 id: INI-021
 title: Integration Architecture
-status: in-progress
+status: completed
 knowledge_level: K2
 domains:
   - Application Integration
@@ -21,29 +21,39 @@ candidates:
     notes: >-
       GAP-08. Comparar seguridad, límites de ejecución, rendimiento,
       portabilidad y DX sin asumir que todo runtime preserva garantías de Wasma.
-  - id: WI-CANDIDATE-002
-    title: WebAssembly Component Interoperability Evaluation
-    type: spike
-    suggested_knowledge_level: K3
-    expected_value: >-
-      Evaluación técnica de interoperabilidad de WebAssembly Component Model y
-      herramientas WIT en ecosistemas JS/TS (P2).
-    notes: >-
-      Evaluar jco, N-API/napi-rs con wasmtime embebido y subproceso controlado
-      contra garantías de aislamiento y límites.
-  - id: WI-CANDIDATE-003
-    title: Integration Architecture ADR
-    type: chore
-    suggested_knowledge_level: K3
-    expected_value: >-
-      ADR formal documentando la arquitectura elegida para integración con
-      aplicaciones convencionales (JS/TS y otros hosts) (P2).
-    notes: >-
-      Complementa ADR-001..ADR-008 preservando independencia del runtime y
-      límites explícitos de seguridad.
+    materialized_as: WI-012
 horizon: Q1 2027 · Weeks 5-7
 priority: medium
 epic: EP-013
+removed_candidates:
+  - id: WI-CANDIDATE-002
+    title: WebAssembly Component Interoperability Evaluation
+    reason: Consolidated into WI-012 and delivered in commit 9ef8595 (ADR-009).
+    removed_at: '2026-12-31'
+  - id: WI-CANDIDATE-003
+    title: Integration Architecture ADR
+    reason: Consolidated into WI-012 and delivered in commit 9ef8595 (ADR-009).
+    removed_at: '2026-12-31'
+outcome_verifications:
+  - criterion: >-
+      Integration architecture options and security guarantees are formally
+      evaluated and recorded in ADR-009.
+    status: passed
+    evidence: >-
+      Published ADR-009 in commit 9ef8595 comparing Rust embedded, N-API, jco,
+      and controlled CLI subprocess mechanisms.
+    reference: commit 9ef8595
+    method: automated
+    verified_at: '2026-12-31'
+completed_at: '2026-12-31'
+completion_decision:
+  readiness: READY_TO_COMPLETE
+  decided_at: '2026-12-31'
+  reasons:
+    - >-
+      All success criteria are verified and committed scope is delivered. Human
+      approval is still required to close.
+  decided_by: Julian Dario Luna Patino
 ---
 
 # Integration Architecture
@@ -66,7 +76,7 @@ _What it explicitly does not cover._
 
 ## Success Criteria
 
-_Observable outcomes that define completion (not just "all Work Items done")._
+- [ ] Integration architecture options and security guarantees are formally evaluated and recorded in ADR-009.
 
 ## Dependencies
 

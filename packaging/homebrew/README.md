@@ -1,11 +1,21 @@
-# Homebrew Tap Formula (Provisional — AN-080)
+# Homebrew Tap (`Kaddo-kdd/homebrew-tap`)
 
-> **Estado:** Estructura preparada bajo `AN-080` para el futuro repositorio `Kaddo-kdd/homebrew-tap`. **NO creado ni publicado** antes de `AN-076`.
+> **Estado:** Publicado en [github.com/Kaddo-kdd/homebrew-tap](https://github.com/Kaddo-kdd/homebrew-tap) con el instalador oficial de **`Wasma v0.3.0`** (`Wasma-v0.3.0-arm64.pkg`) y su SHA-256 verificado desde `INSTALLER_SHA256SUMS`.
 
-- **Comando futuro previsto:** `brew install kaddo-kdd/tap/wasma`
-- **Artefacto consumido:** `wasma-v0.1.0-aarch64-apple-darwin.tar.gz` (binario precompilado Apple Silicon ARM64, sin compilación local de Rust).
-- **Precondiciones antes de activar el tap (`AN-076`):**
-  1. Creación autorizada por humano del repositorio `Kaddo-kdd/homebrew-tap`.
-  2. Publicación oficial del tag `v0.1.0` en GitHub Releases.
-  3. Reemplazo del `sha256` placeholder en `Formula/wasma.rb` por el hash real de `SHA256SUMS`.
-  4. Validación con `brew audit --strict Formula/wasma.rb` y `brew test wasma`.
+## Instalación (macOS Apple Silicon ARM64)
+
+```bash
+brew install --cask kaddo-kdd/tap/wasma
+wasma --version
+```
+
+## Actualización y desinstalación
+
+```bash
+brew upgrade --cask kaddo-kdd/tap/wasma
+brew uninstall --cask kaddo-kdd/tap/wasma
+```
+
+- **Artefacto consumido:** `https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-arm64.pkg`
+- **SHA-256 (`v0.3.0`):** `730974887a05bc287e1c50316dc1e15b19b9d2c46904bd2bdb3ab93aeeb70b5a`
+- **Limitación documentada:** el `.pkg` actual no cuenta con firma Apple Developer ID ni notarización; macOS Gatekeeper puede pedir autorización explícita la primera vez.

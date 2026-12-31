@@ -63,12 +63,26 @@ flowchart LR
 
 ### Wasma Agent Skill & Context Pack (versionado)
 
-Además del prompt rápido de abajo, el repositorio incluye una **Skill reutilizable y agnóstica al proveedor** (sin servidor MCP) junto con su **Agent Context Pack** en [`skills/wasma/`](https://github.com/Kaddo-kdd/wasma/tree/main/skills/wasma):
+Además del prompt rápido de abajo, Wasma incluye una **Skill oficial reutilizable y agnóstica al proveedor** (sin servidor MCP) junto con su **Agent Context Pack** en [`skills/wasma/`](https://github.com/Kaddo-kdd/wasma/tree/main/skills/wasma), verificada de forma independiente en **Antigravity** (`10/10`) y **Claude Code** (`10/10`) ([ver reporte de compatibilidad](https://github.com/Kaddo-kdd/wasma/blob/main/docs/agent-evaluation/compatibility-report.md)).
+
+#### Instalación en 1 paso (Agent Skills / `skills.sh`)
+
+```sh
+npx skills add Kaddo-kdd/wasma
+```
+
+> Compatible con **Claude Code, Codex, OpenCode, Cursor y Antigravity**. Al ser un repositorio público con `skills/wasma/SKILL.md`, el ecosistema [`skills.sh`](https://skills.sh) la indexa automáticamente sin registro manual.
+
+#### Instalación manual (copia local)
+
+Si prefieres instalarla sin Node.js, copia la carpeta [`skills/wasma/`](https://github.com/Kaddo-kdd/wasma/tree/main/skills/wasma) en el directorio de skills de tu agente (por ejemplo `.claude/skills/wasma/`, `.codex/skills/wasma/`, `.agents/skills/wasma/` o `~/.gemini/antigravity/skills/wasma/`).
+
+#### Contenido del paquete
 
 - [`skills/wasma/SKILL.md`](https://github.com/Kaddo-kdd/wasma/blob/main/skills/wasma/SKILL.md) — flujo autónomo de 12 pasos con guardrails (máximo 5 iteraciones de reparación, prohibido inventar opcodes o debilitar pruebas).
 - [`skills/wasma/context/semantic-ir.md`](https://github.com/Kaddo-kdd/wasma/blob/main/skills/wasma/context/semantic-ir.md) — opcodes soportados en Semantic IR v0.5 / v0.6 y tabla anti-alucinación.
 - [`skills/wasma/context/cli-reference.json`](https://github.com/Kaddo-kdd/wasma/blob/main/skills/wasma/context/cli-reference.json) — referencia estructurada de comandos, flags y códigos de salida.
-- [`skills/wasma/COMPATIBILITY.md`](https://github.com/Kaddo-kdd/wasma/blob/main/skills/wasma/COMPATIBILITY.md) — compatibilidad e instalación en **Claude Code, Codex, OpenCode y Antigravity**.
+- [`skills/wasma/COMPATIBILITY.md`](https://github.com/Kaddo-kdd/wasma/blob/main/skills/wasma/COMPATIBILITY.md) — compatibilidad e instalación por agente.
 
 ### Prompt para agentes
 

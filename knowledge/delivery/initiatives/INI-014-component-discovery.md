@@ -2,7 +2,7 @@
 type: initiative
 id: INI-014
 title: Component Discovery
-status: in-progress
+status: completed
 knowledge_level: K2
 domains:
   - CLI
@@ -21,39 +21,68 @@ candidates:
     notes: >-
       GAP-04. Debe reportar tipo de artefacto, imports, exports, interfaces,
       funciones, parámetros y tipos sin invocar guest.
-  - id: WI-CANDIDATE-002
-    title: Component Import and Export Discovery
-    type: feature
-    suggested_knowledge_level: K3
-    expected_value: >-
-      Descubrimiento completo de imports, exports, interfaces, funciones,
-      parámetros y tipos de retorno del componente (P1).
-    notes: >-
-      Soporta Core WASM y WebAssembly Component Model; incluye contratos WIT
-      disponibles cuando aplique.
-  - id: WI-CANDIDATE-003
-    title: Machine-Readable Component Metadata
-    type: feature
-    suggested_knowledge_level: K3
-    expected_value: >-
-      Salida JSON versionada y determinista (wasma --format json inspect)
-      consumible por agentes y herramientas (P1).
-    notes: >-
-      Incluye artifact_type, imports, exports, interfaces, functions, params,
-      returns y metadata de compatibilidad.
-  - id: WI-CANDIDATE-004
-    title: Component Inspection Documentation
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Documentación oficial de wasma inspect con ejemplos reales en texto y JSON
-      y enlaces desde Getting Started (P1).
-    notes: >-
-      Actualiza /docs/execution-and-fuel/ eliminando la dependencia obligatoria
-      de wasm-tools para inspección básica.
+    materialized_as: WI-003
 horizon: Q1 2027 · Weeks 2-3
 priority: high
 epic: EP-011
+removed_candidates:
+  - id: WI-CANDIDATE-002
+    title: Component Import and Export Discovery
+    reason: Consolidated into WI-003 and delivered in commit ad188f4 (Wasma v0.3.0).
+    removed_at: '2026-12-31'
+  - id: WI-CANDIDATE-003
+    title: Machine-Readable Component Metadata
+    reason: Consolidated into WI-003 and delivered in commit ad188f4 (Wasma v0.3.0).
+    removed_at: '2026-12-31'
+  - id: WI-CANDIDATE-004
+    title: Component Inspection Documentation
+    reason: Consolidated into WI-003 and delivered in commits 7ad26a2 and b4d027f.
+    removed_at: '2026-12-31'
+outcome_verifications:
+  - criterion: >-
+      `wasma inspect <component.wasm>` inspects Core WASM and Component Model
+      artifacts statically without executing guest functions.
+    status: passed
+    evidence: >-
+      Implemented Component::inspect(&self) in crates/runtime/src/inspect.rs and
+      CLI handler in crates/cli/src/commands/inspect.rs (commit ad188f4);
+      verified by cargo test --workspace --all-targets and shipped in Wasma
+      v0.3.0.
+    reference: commit ad188f4
+    method: automated
+    verified_at: '2026-12-31'
+  - criterion: >-
+      `wasma --format json inspect <component.wasm>` emits deterministic
+      machine-readable metadata including imports, exports, functions,
+      parameters, and return types.
+    status: passed
+    evidence: >-
+      Verified JSON output schema and deterministic metadata serialization in
+      crates/cli/tests/inspect.rs (commit ad188f4) and live execution against
+      discount-calculator.wasm.
+    reference: commit ad188f4
+    method: automated
+    verified_at: '2026-12-31'
+  - criterion: >-
+      Official documentation (`/docs/cli/`, `/docs/execution-and-fuel/`)
+      documents `wasma inspect` with real text and JSON examples.
+    status: passed
+    evidence: >-
+      Updated website/src/content/docs/docs/cli.md and
+      website/src/content/docs/docs/execution-and-fuel.md in commits 7ad26a2 and
+      b4d027f; Website CI green.
+    reference: 'commits 7ad26a2, b4d027f'
+    method: automated
+    verified_at: '2026-12-31'
+completed_at: '2026-12-31'
+completion_decision:
+  readiness: READY_TO_COMPLETE
+  decided_at: '2026-12-31'
+  reasons:
+    - >-
+      All success criteria are verified and committed scope is delivered. Human
+      approval is still required to close.
+  decided_by: Julian Dario Luna Patino
 ---
 
 # Component Discovery
@@ -76,7 +105,9 @@ _What it explicitly does not cover._
 
 ## Success Criteria
 
-_Observable outcomes that define completion (not just "all Work Items done")._
+- [ ] `wasma inspect <component.wasm>` inspects Core WASM and Component Model artifacts statically without executing guest functions.
+- [ ] `wasma --format json inspect <component.wasm>` emits deterministic machine-readable metadata including imports, exports, functions, parameters, and return types.
+- [ ] Official documentation (`/docs/cli/`, `/docs/execution-and-fuel/`) documents `wasma inspect` with real text and JSON examples.
 
 ## Dependencies
 

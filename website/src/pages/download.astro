@@ -39,20 +39,16 @@ const downloads = {
 
     <div class="notice" role="status">
       <strong>
-        Instaladores disponibles en GitHub Releases ({CLI_VERSION}):
+        Instaladores disponibles ({CLI_VERSION}):
       </strong>{" "}
-      Descarga el paquete nativo directamente desde{" "}
-      <a href={RELEASE_URL}>Wasma {CLI_VERSION} ↗</a> y verifica su hash contra{" "}
+      Instala con <strong>Scoop</strong> (Windows), <strong>Homebrew</strong>{" "}
+      (macOS ARM64), el instalador verificado <code>install.sh</code> (Linux), o
+      descarga los paquetes nativos directamente desde{" "}
+      <a href={RELEASE_URL}>GitHub Releases ({CLI_VERSION}) ↗</a> junto con{" "}
       <a href={downloads.checksums}>
         <code>INSTALLER_SHA256SUMS</code>
-      </a>{" "}
-      o{" "}
-      <a href={downloads.manifest}>
-        <code>INSTALLER_MANIFEST.json</code>
       </a>
-      . La publicación en WinGet está pendiente de aprobación del PR en{" "}
-      <code>winget-pkgs</code>; mientras tanto usa el instalador{" "}
-      <code>.exe</code> o <code>.msi</code> directo.
+      . WinGet (<a href="https://github.com/microsoft/winget-pkgs/pull/511004">PR #511004 ↗</a>) tiene las 10 validaciones en verde y espera revisión de moderadores.
     </div>
 
     <section class="download-shell" aria-label="Selector de plataforma">
@@ -134,28 +130,22 @@ const downloads = {
           </article>
 
           <article class="dl-card">
-            <div class="badge">Alternativas y gestores</div>
-            <h3>WinGet y verificación</h3>
+            <div class="badge">Gestores de paquetes · Disponible ahora</div>
+            <h3>Scoop y WinGet</h3>
+            <p>
+              <strong>Scoop (disponible ahora vía <code>Kaddo-kdd/scoop-bucket</code>):</strong>
+            </p>
+            <pre><code>scoop bucket add wasma https://github.com/Kaddo-kdd/scoop-bucket
+scoop install wasma</code></pre>
             <p>
               <strong>
-                WinGet (PR pendiente de aprobación en <code>winget-pkgs</code>):
+                WinGet (<a href="https://github.com/microsoft/winget-pkgs/pull/511004">PR #511004</a> con 10/10 checks verdes, esperando revisión de moderadores):
               </strong>
             </p>
             <pre><code>winget install Kaddo.Wasma</code></pre>
-            <p>
-              Mientras se aprueba el PR en WinGet, descarga el{" "}
-              <a href={downloads.windowsExe}>
-                instalador <code>.exe</code>
-              </a>{" "}
-              o el{" "}
-              <a href={downloads.windowsMsi}>
-                paquete <code>.msi</code>
-              </a>{" "}
-              desde el release.
-            </p>
             <p class="note">
-              Wasma no distribuye scripts remotos desatendidos (
-              <code>iwr | iex</code>).
+              Scoop instala desde el mismo <code>.msi</code> oficial validado
+              con SHA-256. Wasma no distribuye scripts <code>iwr | iex</code>.
             </p>
           </article>
         </div>
@@ -197,13 +187,14 @@ const downloads = {
           </article>
 
           <article class="dl-card">
-            <div class="badge">Alternativas avanzadas</div>
-            <h3>Instalación desde terminal y Homebrew</h3>
-            <pre><code>sudo installer -pkg Wasma-v0.3.0-arm64.pkg -target /</code></pre>
+            <div class="badge">Gestor de paquetes · Disponible ahora</div>
+            <h3>Homebrew Tap y terminal</h3>
             <p>
-              <strong>Homebrew Tap (pendiente de publicación):</strong>
+              <strong>Homebrew Cask (disponible ahora vía <code>Kaddo-kdd/homebrew-tap</code>):</strong>
             </p>
-            <pre><code>brew install kaddo-kdd/tap/wasma</code></pre>
+            <pre><code>brew install --cask kaddo-kdd/tap/wasma</code></pre>
+            <p>O desde terminal con el paquete descargado:</p>
+            <pre><code>sudo installer -pkg Wasma-v0.3.0-arm64.pkg -target /</code></pre>
             <p class="note">
               macOS Intel (<code>x86_64</code>) no está contemplado en v0.3.0
               (ADR-007).
@@ -253,19 +244,20 @@ sudo rpm -Uvh wasma-0.3.0-1.x86_64.rpm</code></pre>
           </article>
 
           <article class="dl-card">
-            <div class="badge">Verificación y alternativas</div>
-            <h3>Checksums y compilación desde fuente</h3>
+            <div class="badge">Instalador rápido con SHA-256</div>
+            <h3>Script verificado (<code>install.sh</code>)</h3>
             <p>
-              Descarga{" "}
-              <a href={downloads.checksums}>
-                <code>INSTALLER_SHA256SUMS</code>
-              </a>{" "}
-              y verifica el paquete antes de instalar:
+              Detecta <code>.deb</code> o <code>.rpm</code>, descarga el último
+              release de GitHub y <strong>verifica el SHA-256</strong> contra{" "}
+              <code>INSTALLER_SHA256SUMS</code> antes de instalar:
             </p>
-            <pre><code>sha256sum --check --ignore-missing INSTALLER_SHA256SUMS</code></pre>
+            <pre><code>curl -fsSL https://wasma.org/install.sh | sh</code></pre>
+            <p>O descárgalo primero para inspeccionarlo:</p>
+            <pre><code>curl -fsSLO https://wasma.org/install.sh &amp;&amp; sh install.sh</code></pre>
             <p class="note">
-              Los repositorios APT/DNF públicos se evaluarán tras v0.1.0. Wasma
-              no promueve scripts remotos <code>curl | sh</code>.
+              También puedes fijar versión con{" "}
+              <code>WASMA_VERSION=v0.3.0</code> o revisar{" "}
+              <a href="/install.sh">el código de <code>install.sh</code></a>.
             </p>
           </article>
         </div>

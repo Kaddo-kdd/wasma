@@ -30,37 +30,37 @@ const activeMeta: Record<
   M1: {
     titleEs: "Confiabilidad de releases y baseline técnico",
     release: "v0.3.0 · P0",
-    deliveryBadge: "3/4 entregadas",
+    deliveryBadge: "3/4 cerradas en Kaddo",
     description:
-      "Gobernanza de releases (INI-010), reconciliación del conocimiento canónico a Wasma (INI-011), corrección de desbordamiento numérico i32 (INI-012) y 7 instaladores nativos publicados en v0.3.0. Pendiente: aprobación externa de WinGet PR y tap de Homebrew (INI-013).",
+      "INI-010, INI-011 e INI-012 cerradas formalmente con evidencia en Kaddo; Homebrew tap, Scoop bucket, install.sh verificado y 7 instaladores nativos ya publicados en v0.3.0. Pendiente en INI-013: aprobación de moderadores en WinGet PR #511004 (10/10 checks verdes).",
   },
   M2: {
     titleEs: "CLI lista para agentes",
     release: "Publicado en v0.3.0 · P1",
-    deliveryBadge: "4/4 en v0.3.0",
+    deliveryBadge: "4/4 cerradas en Kaddo",
     description:
-      "Entregado en Wasma v0.3.0: inspección estática nativa (wasma inspect), invocación tipada consciente de WIT (--args-json y números negativos), diagnósticos estructurados en JSON y perfilado de fuel (wasma profile). En cierre formal de evidencias en Kaddo.",
+      "Las 4 iniciativas (INI-014..INI-017) están cerradas formalmente en Kaddo y publicadas en Wasma v0.3.0: wasma inspect, invocación tipada (--args-json), diagnósticos JSON y wasma profile. La épica espera el cierre de su dependencia EP-010.",
   },
   M3: {
     titleEs: "Habilitación para agentes de IA",
     release: "v0.4.0 · P1",
-    deliveryBadge: "2/3 + EVAL-001",
+    deliveryBadge: "2/3 cerradas · 2/3 agentes",
     description:
-      "Agent Context Pack versionado (INI-018), Wasma Agent Skill agnóstica al LLM (INI-019) y primera evaluación independiente EVAL-001 (Antigravity, 10/10 casos) ya en main. Pendiente: evaluar dos agentes adicionales (Claude Code y Codex) en INI-020.",
+      "INI-018 (Agent Context Pack) e INI-019 (Wasma Agent Skill) cerradas en Kaddo. En INI-020 ya se verificaron 2 de 3 agentes de forma independiente: Antigravity (EVAL-001, 10/10) y Claude Code (EVAL-002, 10/10). Falta 1 agente adicional (Codex u OpenCode).",
   },
   M4: {
     titleEs: "Integración con aplicaciones",
     release: "v0.5.0 · P2",
-    deliveryBadge: "4/4 POC en main",
+    deliveryBadge: "4/4 cerradas en Kaddo",
     description:
-      "Decisión arquitectónica (ADR-009), POC reproducible en Node.js y TypeScript (examples/node-ts-integration/), contrato programático evaluado y guía publicada con smoke test en CI (/docs/examples/node-ts/). En cierre formal de evidencias en Kaddo.",
+      "Las 4 iniciativas (INI-021..INI-024) están cerradas formalmente en Kaddo: ADR-009, POC Node.js/TypeScript (3/3 tests), evaluación de SDK y guía /docs/examples/node-ts/ con smoke test en CI. La épica espera el cierre de EP-011.",
   },
   M5: {
     titleEs: "Adopción y ecosistema",
     release: "En paralelo · P1",
-    deliveryBadge: "Abierto a comunidad",
+    deliveryBadge: "1/5 cerrada · Abierto",
     description:
-      "Casos de uso y posicionamiento ya en wasma.org (INI-025), guías del Wasma Challenge (INI-027), framework de feedback (INI-028) y workshop publicados (INI-029). Abierto: piloto con desarrolladores externos (AN-075 / INI-026) y ejecución comunitaria.",
+      "INI-025 (casos de uso y posicionamiento en wasma.org) cerrada formalmente en Kaddo; guías del Wasma Challenge (INI-027), framework de feedback (INI-028) y workshop (INI-029) publicados. Abierto: piloto externo AN-075 (INI-026) y ejecución comunitaria.",
   },
 };
 
@@ -71,14 +71,14 @@ const initiativeDeliveryState: Record<
   "INI-010": { delivered: true, note: "Entregado · release-governance.md y v0.3.0" },
   "INI-011": { delivered: true, note: "Entregado · conocimiento reconciliado a Wasma" },
   "INI-012": { delivered: true, note: "Entregado · overflow i32 corregido (16/16 y 26/26)" },
-  "INI-013": { delivered: false, note: "En curso · 7 instaladores en v0.3.0; WinGet PR y Homebrew pendientes" },
-  "INI-014": { delivered: true, note: "Publicado en v0.3.0 · wasma inspect" },
-  "INI-015": { delivered: true, note: "Publicado en v0.3.0 · --args-json e invocación tipada" },
-  "INI-016": { delivered: true, note: "Publicado en v0.3.0 · diagnósticos JSON estructurados" },
-  "INI-017": { delivered: true, note: "Publicado en v0.3.0 · wasma profile" },
-  "INI-018": { delivered: true, note: "En main · skills/wasma/references/" },
-  "INI-019": { delivered: true, note: "En main · skills/wasma/SKILL.md" },
-  "INI-020": { delivered: false, note: "En curso · EVAL-001 (1/3 agentes evaluados)" },
+  "INI-013": { delivered: false, note: "En curso · Homebrew, Scoop e install.sh activos; WinGet PR #511004 (10/10 checks) esperando moderación" },
+  "INI-014": { delivered: true, note: "Completada en Kaddo · Publicada en v0.3.0 (wasma inspect)" },
+  "INI-015": { delivered: true, note: "Completada en Kaddo · Publicada en v0.3.0 (--args-json)" },
+  "INI-016": { delivered: true, note: "Completada en Kaddo · Publicada en v0.3.0 (diagnósticos JSON)" },
+  "INI-017": { delivered: true, note: "Completada en Kaddo · Publicada en v0.3.0 (wasma profile)" },
+  "INI-018": { delivered: true, note: "Completada en Kaddo · skills/wasma/references/" },
+  "INI-019": { delivered: true, note: "Completada en Kaddo · skills/wasma/SKILL.md" },
+  "INI-020": { delivered: false, note: "En curso · 2/3 agentes evaluados (Antigravity 10/10, Claude Code 10/10)" },
   "INI-021": { delivered: true, note: "En main · ADR-009" },
   "INI-022": { delivered: true, note: "En main · POC Node.js / TypeScript (3/3 tests)" },
   "INI-023": { delivered: true, note: "En main · evaluación de SDK documentada" },
@@ -192,7 +192,7 @@ const historyDescriptions: Record<string, string> = {
               <ul class="roadmap-inis" aria-label={`Iniciativas de ${item.milestone}`}>
                 {item.initiatives.map((ini) => {
                   const delivery = initiativeDeliveryState[ini.id];
-                  const isDelivered = delivery?.delivered ?? false;
+                  const isDelivered = ini.status === "completed";
                   return (
                     <li>
                       <a

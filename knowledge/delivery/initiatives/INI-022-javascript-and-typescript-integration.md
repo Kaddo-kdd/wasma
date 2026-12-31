@@ -2,7 +2,7 @@
 type: initiative
 id: INI-022
 title: JavaScript and TypeScript Integration
-status: in-progress
+status: completed
 knowledge_level: K2
 domains:
   - Application Integration
@@ -20,39 +20,50 @@ candidates:
     notes: >-
       Usar caso de negocio genérico (p. ej. discount-calculator). Sin
       integraciones específicas con productos comerciales.
-  - id: WI-CANDIDATE-002
-    title: TypeScript Component Invocation POC
-    type: feature
-    suggested_knowledge_level: K3
-    expected_value: >-
-      POC funcional en TypeScript que carga, descubre e invoca un componente
-      Wasma sin depender de LLM en runtime (P2).
-    notes: >-
-      Demuestra carga, descubrimiento, invocación tipada, reutilización del
-      componente y límites de recursos cuando esté soportado.
-  - id: WI-CANDIDATE-003
-    title: Node.js Integration Error Handling
-    type: feature
-    suggested_knowledge_level: K3
-    expected_value: >-
-      Manejo tipado de errores de carga, validación de argumentos y límites de
-      ejecución en la integración Node.js (P2).
-    notes: >-
-      Traduce fallos del runtime a errores claros y deterministas sin fallbacks
-      silenciosos (ADR-004).
-  - id: WI-CANDIDATE-004
-    title: Integration Performance Baseline
-    type: chore
-    suggested_knowledge_level: K3
-    expected_value: >-
-      Línea base reproducible de rendimiento para la integración
-      Node.js/TypeScript comparada contra Rust embebido (P2).
-    notes: >-
-      Registra entorno, commit, muestras y metodología honesta sin extrapolar
-      resultados de microbenchmarks.
+    materialized_as: WI-013
 horizon: Q1 2027 · Weeks 5-7
 priority: medium
 epic: EP-013
+removed_candidates:
+  - id: WI-CANDIDATE-002
+    title: TypeScript Component Invocation POC
+    reason: >-
+      Consolidated into WI-013 and delivered in commit 9ef8595
+      (examples/node-ts-integration/).
+    removed_at: '2026-12-31'
+  - id: WI-CANDIDATE-003
+    title: Node.js Integration Error Handling
+    reason: >-
+      Consolidated into WI-013 and delivered in commit 9ef8595
+      (examples/node-ts-integration/).
+    removed_at: '2026-12-31'
+  - id: WI-CANDIDATE-004
+    title: Integration Performance Baseline
+    reason: >-
+      Consolidated into WI-013 and delivered in commit 9ef8595
+      (examples/node-ts-integration/).
+    removed_at: '2026-12-31'
+outcome_verifications:
+  - criterion: >-
+      Reproducible Node.js/TypeScript POC in examples/node-ts-integration/
+      inspects, invokes, and handles errors from a Wasma component without
+      runtime LLM dependency (3/3 tests passing).
+    status: passed
+    evidence: >-
+      Implemented examples/node-ts-integration/ in commit 9ef8595 with 3/3
+      integration tests passing.
+    reference: commit 9ef8595
+    method: automated
+    verified_at: '2026-12-31'
+completed_at: '2026-12-31'
+completion_decision:
+  readiness: READY_TO_COMPLETE
+  decided_at: '2026-12-31'
+  reasons:
+    - >-
+      All success criteria are verified and committed scope is delivered. Human
+      approval is still required to close.
+  decided_by: Julian Dario Luna Patino
 ---
 
 # JavaScript and TypeScript Integration
@@ -75,7 +86,7 @@ _What it explicitly does not cover._
 
 ## Success Criteria
 
-_Observable outcomes that define completion (not just "all Work Items done")._
+- [ ] Reproducible Node.js/TypeScript POC in examples/node-ts-integration/ inspects, invokes, and handles errors from a Wasma component without runtime LLM dependency (3/3 tests passing).
 
 ## Dependencies
 

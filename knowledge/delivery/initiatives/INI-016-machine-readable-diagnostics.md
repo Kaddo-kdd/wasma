@@ -2,7 +2,7 @@
 type: initiative
 id: INI-016
 title: Machine-Readable Diagnostics
-status: in-progress
+status: completed
 knowledge_level: K2
 domains:
   - CLI
@@ -20,37 +20,43 @@ candidates:
     notes: >-
       Base para consumo por agentes de IA y herramientas de automatización;
       compatible hacia atrás con --format json.
-  - id: WI-CANDIDATE-002
-    title: Structured Error Categories
-    type: feature
-    suggested_knowledge_level: K3
-    expected_value: >-
-      Categorías de error tipadas y códigos estables para fallos de
-      verificación, compilación, pruebas e invocación (P1).
-    notes: Alineado con ADR-004 (fail-explicit) y códigos de salida consistentes.
-  - id: WI-CANDIDATE-003
-    title: Machine-Readable Output Consistency
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Consistencia de salida --format json en todos los subcomandos (build,
-      verify, test, run, publish, inspect) (P1).
-    notes: >-
-      Preserva retrocompatibilidad de contratos existentes mientras estandariza
-      campos de diagnóstico.
-  - id: WI-CANDIDATE-004
-    title: Diagnostic Schema Versioning
-    type: chore
-    suggested_knowledge_level: K3
-    expected_value: >-
-      Versionamiento formal del esquema de diagnósticos CLI con política de
-      compatibilidad y pruebas de contrato (P1).
-    notes: >-
-      Evita romper agentes o scripts automatizados al evolucionar el formato de
-      salida estructurada.
+    materialized_as: WI-008
 horizon: Q1 2027 · Weeks 2-3
 priority: high
 epic: EP-011
+removed_candidates:
+  - id: WI-CANDIDATE-002
+    title: Structured Error Categories
+    reason: Consolidated into WI-008 and delivered in commit 7ad26a2 (Wasma v0.3.0).
+    removed_at: '2026-12-31'
+  - id: WI-CANDIDATE-003
+    title: Machine-Readable Output Consistency
+    reason: Consolidated into WI-008 and delivered in commit 7ad26a2 (Wasma v0.3.0).
+    removed_at: '2026-12-31'
+  - id: WI-CANDIDATE-004
+    title: Diagnostic Schema Versioning
+    reason: Consolidated into WI-008 and delivered in commit 7ad26a2 (Wasma v0.3.0).
+    removed_at: '2026-12-31'
+outcome_verifications:
+  - criterion: >-
+      CLI emits structured JSON diagnostics with ErrorCategory, error code, and
+      exit code while preserving backward compatibility.
+    status: passed
+    evidence: >-
+      Implemented CliDiagnostic and ErrorCategory in crates/cli/src/output.rs
+      (commit 7ad26a2); verified across CLI tests and shipped in Wasma v0.3.0.
+    reference: commit 7ad26a2
+    method: automated
+    verified_at: '2026-12-31'
+completed_at: '2026-12-31'
+completion_decision:
+  readiness: READY_TO_COMPLETE
+  decided_at: '2026-12-31'
+  reasons:
+    - >-
+      All success criteria are verified and committed scope is delivered. Human
+      approval is still required to close.
+  decided_by: Julian Dario Luna Patino
 ---
 
 # Machine-Readable Diagnostics
@@ -73,7 +79,7 @@ _What it explicitly does not cover._
 
 ## Success Criteria
 
-_Observable outcomes that define completion (not just "all Work Items done")._
+- [ ] CLI emits structured JSON diagnostics with ErrorCategory, error code, and exit code while preserving backward compatibility.
 
 ## Dependencies
 

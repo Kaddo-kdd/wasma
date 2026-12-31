@@ -156,6 +156,21 @@ flowchart LR
   V -- "FuelExhausted" --> ERR["Revisar lógica o\nescalar límite autorizado"]
 ```
 
+### Perfilado automático con `wasma profile`
+
+Para medir el consumo de fuel de todas las funciones contra una suite YAML y calcular un presupuesto recomendado con margen configurable:
+
+```sh
+wasma --format json profile \
+  --component ./discount-calculator.wasm \
+  --suite ./generated/tests/discount-calculator.yaml \
+  --fuel-ceiling 100000 \
+  --safety-margin 3.0 \
+  --max-budget 5000
+```
+
+Cada caso corre en un `Store` aislado. Si algún caso agota `--fuel-ceiling` o el presupuesto recomendado supera `--max-budget`, el comando finaliza con código `1`.
+
 ### Demostración real (`discount-calculator.wasm`)
 
 1. **Presupuesto amplio (`--fuel 100000`):** `discount-percent 12000 true` consume `12` units; `calculate-quote 12000 true` consume `73` units; `calculate-quote -- -100 true` consume `21` units.

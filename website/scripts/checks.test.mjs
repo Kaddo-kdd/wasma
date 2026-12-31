@@ -241,8 +241,8 @@ test("11. deployment: HTML estático generado con los metadatos correctos", () =
       "Expected .deploy-meta in dist/index.html footer",
     );
     assert.ok(
-      footerMeta.text().includes("web v0.1.0"),
-      "Expected web v0.1.0 in footer",
+      footerMeta.text().includes(webVersionLabel),
+      `Expected ${webVersionLabel} in footer`,
     );
   }
 });

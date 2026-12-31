@@ -3,51 +3,51 @@ title: Instalación
 description: Instala, verifica, actualiza y desinstala Wasma en Windows, macOS o Linux mediante instaladores nativos, paquetes portables o compilación desde fuente.
 ---
 
-> **Instaladores disponibles (`v0.1.0`):** Los instaladores nativos de Wasma `v0.1.0` están publicados en [GitHub Releases (`v0.1.0`)](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.1.0) junto con [`INSTALLER_SHA256SUMS`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.1.0/INSTALLER_SHA256SUMS) e [`INSTALLER_MANIFEST.json`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.1.0/INSTALLER_MANIFEST.json). Consulta también la [página de descargas](/download/).
+> **Instaladores disponibles (`v0.3.0`):** Los instaladores nativos de Wasma `v0.3.0` están publicados en [GitHub Releases (`v0.3.0`)](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.3.0) junto con [`INSTALLER_SHA256SUMS`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/INSTALLER_SHA256SUMS) e [`INSTALLER_MANIFEST.json`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/INSTALLER_MANIFEST.json). Consulta también la [página de descargas](/download/).
 
 ## Instalación rápida
 
 Wasma distribuye binarios autónomos que **no requieren Rust, Cargo ni un LLM en tiempo de ejecución**. Por política de seguridad, **no utilizamos scripts remotos desatendidos** (`curl | sh` ni `iwr | iex`).
 
-| Plataforma | Arquitectura | Descarga directa (GitHub Release `v0.1.0`) |
+| Plataforma | Arquitectura | Descarga directa (GitHub Release `v0.3.0`) |
 | :--- | :--- | :--- |
-| **Windows** | `x86_64` | [`WasmaSetup-v0.1.0-x64.exe`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.1.0/WasmaSetup-v0.1.0-x64.exe) · [`Wasma-v0.1.0-x64.msi`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.1.0/Wasma-v0.1.0-x64.msi) |
-| **macOS** | `ARM64` (Apple Silicon) | [`Wasma-v0.1.0-arm64.pkg`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.1.0/Wasma-v0.1.0-arm64.pkg) |
-| **Linux** *(recomendada, ADR-007)* | `x86_64 GNU` (`glibc 2.31+`) | [`wasma_0.1.0_amd64.deb`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.1.0/wasma_0.1.0_amd64.deb) · [`wasma-0.1.0-1.x86_64.rpm`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.1.0/wasma-0.1.0-1.x86_64.rpm) |
+| **Windows** | `x86_64` | [`WasmaSetup-v0.3.0-x64.exe`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/WasmaSetup-v0.3.0-x64.exe) · [`Wasma-v0.3.0-x64.msi`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-x64.msi) |
+| **macOS** | `ARM64` (Apple Silicon) | [`Wasma-v0.3.0-arm64.pkg`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-arm64.pkg) |
+| **Linux** *(recomendada, ADR-007)* | `x86_64 GNU` (`glibc 2.31+`) | [`wasma_0.3.0_amd64.deb`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/wasma_0.3.0_amd64.deb) · [`wasma-0.3.0-1.x86_64.rpm`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/wasma-0.3.0-1.x86_64.rpm) |
 
 ---
 
 ## Windows
 
-- **Instalador gráfico (por usuario, sin administrador):** descarga y ejecuta [`WasmaSetup-v0.1.0-x64.exe`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.1.0/WasmaSetup-v0.1.0-x64.exe). Instala `wasma.exe` en `%LocalAppData%\Programs\Wasma\bin` y agrega esa ruta al `PATH` de usuario.
-- **Paquete MSI (empresarial / instalación silenciosa):** descarga [`Wasma-v0.1.0-x64.msi`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.1.0/Wasma-v0.1.0-x64.msi) y ejecuta:
+- **Instalador gráfico (por usuario, sin administrador):** descarga y ejecuta [`WasmaSetup-v0.3.0-x64.exe`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/WasmaSetup-v0.3.0-x64.exe). Instala `wasma.exe` en `%LocalAppData%\Programs\Wasma\bin` y agrega esa ruta al `PATH` de usuario.
+- **Paquete MSI (empresarial / instalación silenciosa):** descarga [`Wasma-v0.3.0-x64.msi`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-x64.msi) y ejecuta:
   ```powershell
-  msiexec /i Wasma-v0.1.0-x64.msi /qn /norestart
+  msiexec /i Wasma-v0.3.0-x64.msi /qn /norestart
   ```
 - **WinGet (PR pendiente de aprobación en `winget-pkgs`):** `winget install Kaddo.Wasma` *(mientras se aprueba el PR, usa los enlaces directos `.exe` o `.msi` de arriba)*.
-- **Firma Authenticode:** pendiente de certificado oficial; verifica el hash SHA-256 con [`INSTALLER_SHA256SUMS`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.1.0/INSTALLER_SHA256SUMS) antes de ejecutar.
+- **Firma Authenticode:** pendiente de certificado oficial; verifica el hash SHA-256 con [`INSTALLER_SHA256SUMS`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/INSTALLER_SHA256SUMS) antes de ejecutar.
 
 ## macOS
 
-- **Instalador `.pkg` (Apple Silicon ARM64, macOS 12+):** descarga [`Wasma-v0.1.0-arm64.pkg`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.1.0/Wasma-v0.1.0-arm64.pkg) e instala desde el asistente o terminal:
+- **Instalador `.pkg` (Apple Silicon ARM64, macOS 12+):** descarga [`Wasma-v0.3.0-arm64.pkg`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-arm64.pkg) e instala desde el asistente o terminal:
   ```sh
-  sudo installer -pkg Wasma-v0.1.0-arm64.pkg -target /
+  sudo installer -pkg Wasma-v0.3.0-arm64.pkg -target /
   ```
   Instala el binario en `/usr/local/bin/wasma` y la documentación en `/usr/local/share/doc/wasma/`.
 - **Homebrew (pendiente de publicación):** `brew install kaddo-kdd/tap/wasma`.
-- **Gatekeeper y notarización:** el paquete actual no cuenta con firma Apple Developer ID ni notarización. Verifica el hash con [`INSTALLER_SHA256SUMS`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.1.0/INSTALLER_SHA256SUMS).
+- **Gatekeeper y notarización:** el paquete actual no cuenta con firma Apple Developer ID ni notarización. Verifica el hash con [`INSTALLER_SHA256SUMS`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/INSTALLER_SHA256SUMS).
 
 ## Linux
 
-- **Debian / Ubuntu (`.deb`):** descarga [`wasma_0.1.0_amd64.deb`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.1.0/wasma_0.1.0_amd64.deb) y ejecuta:
+- **Debian / Ubuntu (`.deb`):** descarga [`wasma_0.3.0_amd64.deb`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/wasma_0.3.0_amd64.deb) y ejecuta:
   ```sh
-  sudo dpkg -i wasma_0.1.0_amd64.deb
+  sudo dpkg -i wasma_0.3.0_amd64.deb
   ```
-- **Fedora / RHEL / openSUSE (`.rpm`):** descarga [`wasma-0.1.0-1.x86_64.rpm`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.1.0/wasma-0.1.0-1.x86_64.rpm) y ejecuta:
+- **Fedora / RHEL / openSUSE (`.rpm`):** descarga [`wasma-0.3.0-1.x86_64.rpm`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/wasma-0.3.0-1.x86_64.rpm) y ejecuta:
   ```sh
-  sudo rpm -Uvh wasma-0.1.0-1.x86_64.rpm
+  sudo rpm -Uvh wasma-0.3.0-1.x86_64.rpm
   ```
-  Ambos paquetes instalan `/usr/bin/wasma` sin scripts `postinst`/`postrm` invasivos. Los repositorios APT/DNF públicos se evaluarán después de `v0.1.0`.
+  Ambos paquetes instalan `/usr/bin/wasma` sin scripts `postinst`/`postrm` invasivos. Los repositorios APT/DNF públicos se evaluarán después de `v0.3.0`.
 
 ---
 
@@ -64,7 +64,7 @@ Luego valida el flujo completo ejecutando el [Primer componente (Quickstart)](/d
 
 ## Actualización y desinstalación
 
-- **Windows:** ejecuta el nuevo `.exe`/`.msi` para actualizar in-place (mismo `UpgradeCode`). Desinstala desde *Aplicaciones instaladas* o con `msiexec /x Wasma-v0.1.0-x64.msi /qn`.
+- **Windows:** ejecuta el nuevo `.exe`/`.msi` para actualizar in-place (mismo `UpgradeCode`). Desinstala desde *Aplicaciones instaladas* o con `msiexec /x Wasma-v0.3.0-x64.msi /qn`.
 - **macOS:** ejecuta el nuevo `.pkg` sobre la instalación existente. Para desinstalar:
   ```sh
   sudo rm -f /usr/local/bin/wasma
@@ -103,7 +103,7 @@ sha256sum --check --ignore-missing SHA256SUMS
 
 ```powershell
 # Windows PowerShell
-(Get-FileHash Wasma-v0.1.0-x64.msi -Algorithm SHA256).Hash
+(Get-FileHash Wasma-v0.3.0-x64.msi -Algorithm SHA256).Hash
 ```
 
 Para la verificación criptográfica offline con Minisign (`SHA256SUMS.minisig` + `knowledge/tech/release-signing-key.pub`), consulta [`docs/release-verification.md`](https://github.com/Kaddo-kdd/wasma/blob/main/docs/release-verification.md).

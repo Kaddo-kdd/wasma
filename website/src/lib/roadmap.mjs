@@ -15,6 +15,8 @@ export const statusLabels = {
   planned: "Planeado",
   ready: "Preparado",
   blocked: "Bloqueado",
+  deferred: "Diferido",
+  cancelled: "Cancelado",
 };
 
 function parseScalarFrontmatter(text, name, allowedKeys) {

@@ -44,9 +44,9 @@ const activeMeta: Record<
   M3: {
     titleEs: "Habilitación para agentes de IA",
     release: "v0.4.0 · P1",
-    deliveryBadge: "2/3 cerradas · 2/3 agentes",
+    deliveryBadge: "3/3 cerradas · 3/3 agentes",
     description:
-      "INI-018 (Agent Context Pack) e INI-019 (Wasma Agent Skill) cerradas en Kaddo. En INI-020 ya se verificaron 2 de 3 agentes de forma independiente: Antigravity (EVAL-001, 10/10) y Claude Code (EVAL-002, 10/10). Falta 1 agente adicional (Codex u OpenCode).",
+      "Las 3 iniciativas (INI-018..INI-020) están cerradas formalmente en Kaddo: Agent Context Pack, Wasma Agent Skill (npx skills add Kaddo-kdd/wasma) y validación independiente 10/10 en 3 agentes (Antigravity, Claude Code y OpenAI Codex). La épica espera el cierre de EP-011.",
   },
   M4: {
     titleEs: "Integración con aplicaciones",
@@ -58,9 +58,9 @@ const activeMeta: Record<
   M5: {
     titleEs: "Adopción y ecosistema",
     release: "En paralelo · P1",
-    deliveryBadge: "1/5 cerrada · Abierto",
+    deliveryBadge: "3/4 activas cerradas",
     description:
-      "INI-025 (casos de uso y posicionamiento en wasma.org) cerrada formalmente en Kaddo; guías del Wasma Challenge (INI-027), framework de feedback (INI-028) y workshop (INI-029) publicados. Abierto: piloto externo AN-075 (INI-026) y ejecución comunitaria.",
+      "INI-025 (casos de uso en portal), INI-028 (framework operativo de feedback) e INI-029 (workshop homologado con /docs/ai-workflow/, transmisión de lanzamiento en YouTube y blog v0.3.0) cerradas en Kaddo. INI-027 cancelada por duplicidad con el recorrido interactivo. Abierto: piloto externo AN-075 (INI-026).",
   },
 };
 
@@ -78,16 +78,16 @@ const initiativeDeliveryState: Record<
   "INI-017": { delivered: true, note: "Completada en Kaddo · Publicada en v0.3.0 (wasma profile)" },
   "INI-018": { delivered: true, note: "Completada en Kaddo · skills/wasma/references/" },
   "INI-019": { delivered: true, note: "Completada en Kaddo · skills/wasma/SKILL.md" },
-  "INI-020": { delivered: false, note: "En curso · 2/3 agentes evaluados (Antigravity 10/10, Claude Code 10/10)" },
+  "INI-020": { delivered: true, note: "Completada en Kaddo · 3/3 agentes verificados (Antigravity, Claude Code, Codex 10/10)" },
   "INI-021": { delivered: true, note: "En main · ADR-009" },
   "INI-022": { delivered: true, note: "En main · POC Node.js / TypeScript (3/3 tests)" },
   "INI-023": { delivered: true, note: "En main · evaluación de SDK documentada" },
   "INI-024": { delivered: true, note: "En main · /docs/examples/node-ts/ + CI smoke test" },
   "INI-025": { delivered: true, note: "Publicado en wasma.org · casos de uso y posicionamiento" },
   "INI-026": { delivered: false, note: "Pendiente · requiere participantes externos reales (AN-075)" },
-  "INI-027": { delivered: false, note: "En curso · guía publicada, ejecución comunitaria abierta" },
-  "INI-028": { delivered: false, note: "En curso · framework publicado, esperando evidencia externa" },
-  "INI-029": { delivered: false, note: "En curso · workshop publicado, recursos continuos" },
+  "INI-027": { delivered: false, note: "Cancelada · cubierta por el recorrido interactivo /docs/ai-workflow/" },
+  "INI-028": { delivered: true, note: "Completada en Kaddo · framework de feedback operativo" },
+  "INI-029": { delivered: true, note: "Completada en Kaddo · livestream YouTube, workshop homologado y blog v0.3.0" },
 };
 
 const initiativeTitlesEs: Record<string, string> = {
@@ -190,7 +190,9 @@ const historyDescriptions: Record<string, string> = {
               <h2>{meta.titleEs}</h2>
               <p>{meta.description}</p>
               <ul class="roadmap-inis" aria-label={`Iniciativas de ${item.milestone}`}>
-                {item.initiatives.map((ini) => {
+                {item.initiatives
+                  .filter((ini) => ini.status !== "cancelled")
+                  .map((ini) => {
                   const delivery = initiativeDeliveryState[ini.id];
                   const isDelivered = ini.status === "completed";
                   return (

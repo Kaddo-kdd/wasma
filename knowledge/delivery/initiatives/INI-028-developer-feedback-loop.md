@@ -2,7 +2,7 @@
 type: initiative
 id: INI-028
 title: Developer Feedback Loop
-status: in-progress
+status: completed
 knowledge_level: K2
 domains:
   - Developer Adoption
@@ -21,47 +21,50 @@ candidates:
     notes: >-
       10 categorías de clasificación definidas en PLAN-002; evita crecimiento
       especulativo del backlog.
-  - id: WI-CANDIDATE-002
-    title: Adoption Metrics Collection
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Recolección estructurada de métricas de adopción, DX y experiencia
-      agéntica con denominadores y versiones evaluadas (P2).
-    notes: >-
-      No extrapolar muestras pequeñas como representación estadística general;
-      registrar versiones y criterios exactos.
-  - id: WI-CANDIDATE-003
-    title: External Use Case Inventory
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Inventario verificable de casos de uso reales construidos o propuestos por
-      desarrolladores externos (P2).
-    notes: Distingue claramente prototipos/experimentos de integraciones validadas.
-  - id: WI-CANDIDATE-004
-    title: Evidence-Based Product Backlog
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Priorización del backlog de producto basada estrictamente en evidencia y
-      frecuencia de fricciones externas (P2).
-    notes: >-
-      Transforma hallazgos clasificados en candidatos de Work Item trazables en
-      Kaddo.
-  - id: WI-CANDIDATE-005
-    title: ROADMAP-003 Planning Inputs
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Insumos basados en evidencia real de adopción, agentes e integración para
-      planificar ROADMAP-003 (P2).
-    notes: >-
-      Cierra el ciclo de aprendizaje de PLAN-002 antes de definir la siguiente
-      etapa.
+    materialized_as: WI-017
 horizon: Q1 2027 · Weeks 2-8
 priority: medium
 epic: EP-014
+removed_candidates:
+  - id: WI-CANDIDATE-002
+    title: Adoption Metrics Collection
+    reason: >-
+      Consolidated into WI-017 (docs/community/feedback-framework.md); ongoing
+      collection is operational rather than a blocking PLAN-002 initiative.
+    removed_at: '2027-01-01'
+  - id: WI-CANDIDATE-003
+    title: External Use Case Inventory
+    reason: Consolidated into WI-017 (docs/community/feedback-framework.md).
+    removed_at: '2027-01-01'
+  - id: WI-CANDIDATE-004
+    title: Evidence-Based Product Backlog
+    reason: Consolidated into WI-017 (docs/community/feedback-framework.md).
+    removed_at: '2027-01-01'
+  - id: WI-CANDIDATE-005
+    title: ROADMAP-003 Planning Inputs
+    reason: Consolidated into WI-017 (docs/community/feedback-framework.md).
+    removed_at: '2027-01-01'
+outcome_verifications:
+  - criterion: >-
+      Structured developer feedback classification framework is published in
+      docs/community/feedback-framework.md and operational for ongoing triage.
+    status: passed
+    evidence: >-
+      Published docs/community/feedback-framework.md (commit ec87df6) with 10
+      friction categories, severity rubric, and evidence template; ongoing
+      triage operates via GitHub Issues/Discussions.
+    reference: commit ec87df6
+    method: automated
+    verified_at: '2027-01-01'
+completed_at: '2027-01-01'
+completion_decision:
+  readiness: READY_TO_COMPLETE
+  decided_at: '2027-01-01'
+  reasons:
+    - >-
+      All success criteria are verified and committed scope is delivered. Human
+      approval is still required to close.
+  decided_by: Julian Dario Luna Patino
 ---
 
 # Developer Feedback Loop
@@ -84,7 +87,7 @@ _What it explicitly does not cover._
 
 ## Success Criteria
 
-_Observable outcomes that define completion (not just "all Work Items done")._
+- [ ] Structured developer feedback classification framework is published in docs/community/feedback-framework.md and operational for ongoing triage.
 
 ## Dependencies
 

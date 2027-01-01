@@ -1,60 +1,19 @@
-# Workshop Práctico: De Especificación a WebAssembly con Wasma (`INI-029`)
+# Workshop: De Especificación a WebAssembly con Wasma (`INI-029`)
 
-Duración estimada: **45 minutos** · Prerrequisito: [`wasma`](https://wasma.org/docs/installation/) instalado (opcional: Node.js `>=22` para el bloque 5).
+Este taller homologa el recorrido interactivo oficial del portal ([`/docs/ai-workflow/`](https://wasma.org/docs/ai-workflow/)) con la demostración en vivo del lanzamiento de Wasma en YouTube.
 
----
+## Recursos oficiales
 
-## Bloque 1 — Verifica tu entorno (5 min)
+- **Transmisión de lanzamiento (YouTube):** [Lanzamiento de Wasma](https://www.youtube.com/watch?v=YYzG_Jn9VZU)
+- **Guía interactiva paso a paso:** [De especificación a WASM (`wasma.org/docs/ai-workflow/`)](https://wasma.org/docs/ai-workflow/)
+- **Ejemplo autocontenido en el repositorio:** [`examples/specification-to-wasm/`](../../examples/specification-to-wasm/)
+- **Wasma Agent Skill:** `npx skills add Kaddo-kdd/wasma` ([`skills/wasma/SKILL.md`](../../skills/wasma/SKILL.md))
+- **Artículo de novedades `v0.3.0`:** [Wasma v0.3.0 en el blog oficial](https://wasma.org/blog/wasma-v0-3-0-cli-agentes-integracion/)
 
-```bash
-wasma --version
-git clone https://github.com/Kaddo-kdd/wasma.git
-cd wasma/examples/specification-to-wasm
-```
+## Recorrido práctico (30–45 minutos)
 
-## Bloque 2 — Detección y recuperación de errores reales (10 min)
-
-Ejecuta la verificación sobre un artefacto defectuoso y observa el diagnóstico estático antes de compilar:
-
-```bash
-wasma verify recovery/broken-specification.json
-```
-
-Verás `[E_IF_BRANCH_TYPE]` antes de generar ningún binario. Ahora verifica el artefacto válido y compílalo:
-
-```bash
-wasma verify generated/specification.json
-wasma build generated/specification.json --output ./discount-calculator.wasm
-```
-
-## Bloque 3 — Pruebas declarativas e inspección nativa (10 min)
-
-Ejecuta los 16 casos de aceptación (incluyendo fronteras `i32::MIN`/`i32::MAX` anti-overflow):
-
-```bash
-wasma test --suite generated/tests/discount-calculator.yaml --component ./discount-calculator.wasm
-wasma inspect ./discount-calculator.wasm
-```
-
-## Bloque 4 — Invocación tipada y perfilado de fuel (10 min)
-
-Invoca funciones con `--args-json`, negativos directos y presupuesto explícito de fuel:
-
-```bash
-wasma --format json run --component ./discount-calculator.wasm \
-  --function calculate-quote --fuel 100000 \
-  --args-json '{"subtotal-cents": 12000, "is-member": true}'
-
-wasma profile --component ./discount-calculator.wasm \
-  --suite generated/tests/discount-calculator.yaml --safety-margin 3.0
-```
-
-## Bloque 5 — Consumo sin IA desde Node.js / TypeScript (10 min)
-
-```bash
-cd ../node-ts-integration
-npm run demo
-npm test
-```
-
-En este punto ya ejecutaste una regla de negocio compilada a WebAssembly desde una aplicación TypeScript **sin llamadas a LLM** y con verificación SHA-256 + cuotas de fuel.
+1. **Instalación (5 min):** instalar `wasma` mediante Homebrew (`brew install --cask kaddo-kdd/tap/wasma`), Scoop (`scoop bucket add wasma https://github.com/Kaddo-kdd/scoop-bucket && scoop install wasma`) o Linux (`curl -fsSL https://wasma.org/install.sh | sh`), y verificar con `wasma --version`.
+2. **Especificación y generación asistida (10 min):** revisar [`examples/specification-to-wasm/specification.md`](../../examples/specification-to-wasm/specification.md) e instalar la **Wasma Agent Skill** (`npx skills add Kaddo-kdd/wasma`) para generar `specification.json`, `wit/` y `tests/`.
+3. **Verificación, compilación y pruebas (10 min):** ejecutar `wasma verify`, `wasma build` y `wasma test` (incluyendo el escenario de error y recuperación real `recovery/broken-specification.json`).
+4. **Inspección, fuel y ejecución sin LLM (10 min):** ejecutar `wasma inspect`, `wasma profile` y `wasma run --args-json ... --fuel ...`, verificando el consumo real y el rechazo tipado ante `FuelExhausted`.
+5. **Integración en aplicación (opcional, 10 min):** revisar el ejemplo reproducible en Rust embebido o Node.js/TypeScript ([`examples/node-ts-integration/`](../../examples/node-ts-integration/)).

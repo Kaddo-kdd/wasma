@@ -2,7 +2,7 @@
 type: initiative
 id: INI-029
 title: Developer Education
-status: in-progress
+status: completed
 knowledge_level: K2
 domains:
   - Developer Adoption
@@ -21,47 +21,57 @@ candidates:
     notes: >-
       Alineado con examples/specification-to-wasm/ y las capacidades verificadas
       del CLI.
-  - id: WI-CANDIDATE-002
-    title: Wasma Agent Workflow Tutorial
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Tutorial práctico sobre el flujo de trabajo con agentes de IA usando el
-      Agent Context Pack y la Wasma Agent Skill (P2).
-    notes: 'Depende de M3 (INI-018, INI-019) para referenciar la skill versionada.'
-  - id: WI-CANDIDATE-003
-    title: Runtime and Fuel Control Tutorial
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Tutorial práctico de ejecución controlada, políticas deny-by-default y
-      gestión/estimación de fuel (P2).
-    notes: >-
-      Basado en las guías existentes de ejecución y fuel, enriquecido con
-      resultados de M2.
-  - id: WI-CANDIDATE-004
-    title: Application Integration Tutorial
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Tutorial práctico para consumir componentes Wasma desde aplicaciones
-      convencionales (Rust y JS/TS) (P2).
-    notes: >-
-      Depende de M4 (INI-022, INI-024) para incorporar el flujo verificado en
-      Node.js/TypeScript.
-  - id: WI-CANDIDATE-005
-    title: Community Example Collection
-    type: chore
-    suggested_knowledge_level: K2
-    expected_value: >-
-      Colección curada y verificable de ejemplos construidos por desarrolladores
-      de la comunidad (P2).
-    notes: >-
-      Solo incorpora ejemplos reproducibles y verificados con wasma
-      verify/build/test, con atribución adecuada.
+    materialized_as: WI-018
 horizon: Q1 2027 · Weeks 2-8
 priority: medium
 epic: EP-014
+removed_candidates:
+  - id: WI-CANDIDATE-002
+    title: Wasma Agent Workflow Tutorial
+    reason: >-
+      Consolidated into WI-018 (homologated with /docs/ai-workflow/, YouTube
+      launch livestream, and v0.3.0 blog post).
+    removed_at: '2027-01-01'
+  - id: WI-CANDIDATE-003
+    title: Runtime and Fuel Control Tutorial
+    reason: >-
+      Consolidated into WI-018 (/docs/execution-and-fuel/ + YouTube launch
+      livestream).
+    removed_at: '2027-01-01'
+  - id: WI-CANDIDATE-004
+    title: Application Integration Tutorial
+    reason: Consolidated into WI-018 (/docs/examples/node-ts/ + Rust embedded guide).
+    removed_at: '2027-01-01'
+  - id: WI-CANDIDATE-005
+    title: Community Example Collection
+    reason: >-
+      Ongoing community example curation is operational after establishing the
+      educational baseline in WI-018.
+    removed_at: '2027-01-01'
+outcome_verifications:
+  - criterion: >-
+      Educational baseline is published including interactive spec-to-WASM
+      workshop, YouTube launch livestream, and v0.3.0 release blog post.
+    status: passed
+    evidence: >-
+      Published YouTube launch livestream
+      (https://www.youtube.com/watch?v=YYzG_Jn9VZU), homologated workshop in
+      docs/community/workshop-spec-to-wasm.md with /docs/ai-workflow/, and
+      published v0.3.0 blog post with visual infographics.
+    reference: >-
+      https://www.youtube.com/watch?v=YYzG_Jn9VZU,
+      docs/community/workshop-spec-to-wasm.md
+    method: manual
+    verified_at: '2027-01-01'
+completed_at: '2027-01-01'
+completion_decision:
+  readiness: READY_TO_COMPLETE
+  decided_at: '2027-01-01'
+  reasons:
+    - >-
+      All success criteria are verified and committed scope is delivered. Human
+      approval is still required to close.
+  decided_by: Julian Dario Luna Patino
 ---
 
 # Developer Education
@@ -84,7 +94,7 @@ _What it explicitly does not cover._
 
 ## Success Criteria
 
-_Observable outcomes that define completion (not just "all Work Items done")._
+- [ ] Educational baseline is published including interactive spec-to-WASM workshop, YouTube launch livestream, and v0.3.0 release blog post.
 
 ## Dependencies
 

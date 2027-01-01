@@ -26,19 +26,32 @@ Usa `wasma --help` y `wasma <comando> --help` para tu instalación concreta.
 
 ## Inicio rápido de aplicaciones (`init`, `exec`, `serve`)
 
+Consulta la guía paso a paso completa en [Aplicaciones CLI y HTTP](/docs/applications/) (incluyendo `test`, `inspect`, `run`, `curl` / PowerShell y Postman).
+
 ```sh
-# 1. Crear proyecto HTTP verificable y compilarlo
+# 1. Crear proyecto HTTP verificable, compilarlo y probarlo
 wasma init mi-api --template http
 wasma verify mi-api/wasma.app.yaml
-wasma build mi-api/wasma.app.yaml --output mi-api/dist
+wasma build mi-api/component.json -o mi-api/app.wasm
+wasma test --component mi-api/app.wasm --suite mi-api/tests/suite.yaml
 
 # 2. Servir localmente con aislamiento por solicitud y límite de fuel
-wasma serve mi-api/dist/app.wasm \
+wasma serve mi-api/app.wasm \
   --bind 127.0.0.1:8080 \
-  --route POST:/v1/discount=compute_discount \
+  --route POST:/discount=compute_discount \
   --fuel 100000
 
-# 3. Ejecutar un componente WASI Command con permisos explícitos
+# 3. Invocar el endpoint enviando argumentos en el body JSON
+curl -X POST http://127.0.0.1:8080/discount \
+  -H "Content-Type: application/json" \
+  -d "[2000, 5]"
+
+# 4. Crear y ejecutar una app CLI desde plantilla
+wasma init mi-cli --template cli
+wasma build mi-cli/component.json -o mi-cli/app.wasm
+wasma run --component mi-cli/app.wasm --function compute_discount 2000 5
+
+# 5. Ejecutar un componente WASI Command (wasi:cli/run) con permisos explícitos
 wasma exec app.wasm --allow-stdio --env MODE=prod --dir ./data:/data:ro --fuel 200000 -- arg1
 ```
 

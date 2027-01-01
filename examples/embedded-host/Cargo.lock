@@ -1499,7 +1499,7 @@ dependencies = [
 
 [[package]]
 name = "wasma-example-embedded-host"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "wasma-runtime",
  "wat",
@@ -1507,7 +1507,7 @@ dependencies = [
 
 [[package]]
 name = "wasma-ir"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -1515,7 +1515,7 @@ dependencies = [
 
 [[package]]
 name = "wasma-runtime"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "bytes",
  "serde",

@@ -3,7 +3,7 @@
 
 FROM debian:bookworm-slim AS builder
 
-ARG WASMA_VERSION=v0.5.2
+ARG WASMA_VERSION=v0.5.3
 
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*

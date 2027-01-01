@@ -2,7 +2,7 @@
 type: initiative
 id: INI-030
 title: Existing Scope Reconciliation
-status: in-progress
+status: completed
 knowledge_level: K2
 domains:
   - semantic-ir

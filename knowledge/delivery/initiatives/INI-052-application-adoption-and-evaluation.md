@@ -2,7 +2,7 @@
 type: initiative
 id: INI-052
 title: Application Adoption and Evaluation
-status: planned
+status: in-progress
 knowledge_level: K2
 domains:
   - adoption

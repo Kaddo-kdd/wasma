@@ -2,7 +2,7 @@
 type: epic
 id: EP-015
 title: Baseline and Architectural Alignment
-status: in-progress
+status: completed
 outcome: >-
   Estado real del Semantic IR (WI-021) reconciliado, trazabilidad preservada sin
   duplicación y ADR aprobada para la plataforma de aplicaciones WASI-first.

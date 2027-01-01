@@ -231,9 +231,12 @@ pub fn compile_ir_to_wasm_with_context(
         );
     }
 
-    let is_v06_plus = matches!(ir_version, "0.6" | "0.7" | "0.8" | "0.9");
-    let is_v07_plus = matches!(ir_version, "0.7" | "0.8" | "0.9");
-    let is_cm_version = matches!(ir_version, "0.4" | "0.5" | "0.6" | "0.7" | "0.8" | "0.9");
+    let is_v06_plus = matches!(ir_version, "0.6" | "0.7" | "0.8" | "0.9" | "1.0");
+    let is_v07_plus = matches!(ir_version, "0.7" | "0.8" | "0.9" | "1.0");
+    let is_cm_version = matches!(
+        ir_version,
+        "0.4" | "0.5" | "0.6" | "0.7" | "0.8" | "0.9" | "1.0"
+    );
 
     let wit_contract_def = if is_cm_version {
         root.get("wit_contract")
@@ -914,7 +917,9 @@ fn count_let_locals(
 }
 
 fn synthesize_v06_wit(ctx: &Context, functions: &[Value]) -> String {
-    let pkg_hdr = if ctx.ir_version == "0.9" {
+    let pkg_hdr = if ctx.ir_version == "1.0" {
+        "package kaddo:wasma@1.0.0;\n\nworld component-world {\n"
+    } else if ctx.ir_version == "0.9" {
         "package kaddo:wasma@0.9.0;\n\nworld component-world {\n"
     } else if ctx.ir_version == "0.8" {
         "package kaddo:wasma@0.8.0;\n\nworld component-world {\n"
@@ -1080,7 +1085,10 @@ fn emit_expr(
     let i64_s1 = rec_ptr_local + 5;
     let i64_s2 = rec_ptr_local + 6;
     let i64_s3 = rec_ptr_local + 7;
-    let is_v06_plus = matches!(ctx.ir_version.as_str(), "0.6" | "0.7" | "0.8" | "0.9");
+    let is_v06_plus = matches!(
+        ctx.ir_version.as_str(),
+        "0.6" | "0.7" | "0.8" | "0.9" | "1.0"
+    );
 
     let obj = expr.as_object().unwrap();
     let op = obj["op"].as_str().unwrap();

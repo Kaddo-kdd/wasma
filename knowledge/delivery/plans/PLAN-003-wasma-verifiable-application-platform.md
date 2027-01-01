@@ -2,7 +2,7 @@
 type: delivery-plan
 id: PLAN-003
 title: Wasma Verifiable Application Platform
-status: draft
+status: in-progress
 horizon: Q1–Q3 2027 (14–18 semanas estimadas)
 depends_on:
   - PLAN-001
@@ -106,6 +106,12 @@ references:
   - knowledge/tech/decisions/ADR-011-aritmetica-negocio-punto-fijo-i64.md
   - knowledge/tech/decisions/ADR-012-colecciones-acotadas-semantic-ir-v08.md
   - knowledge/tech/decisions/ADR-013-arquitectura-plataforma-aplicaciones-wasi-first.md
+  - knowledge/tech/decisions/ADR-014-manifiesto-declarativo-aplicaciones-wasma.md
+  - knowledge/tech/decisions/ADR-015-proveedores-capacidades-presupuestos-externos.md
+  - knowledge/tech/decisions/ADR-016-estabilizacion-semantic-ir-v07-v08.md
+  - knowledge/tech/decisions/ADR-017-semantic-ir-v09-operaciones-string.md
+  - knowledge/tech/decisions/ADR-018-composicion-multicomponente-observabilidad.md
+  - knowledge/tech/decisions/ADR-019-promocion-semantic-ir-v1-0-estable.md
   - knowledge/tech/application-ir-traceability-matrix.md
 ---
 

@@ -98,9 +98,9 @@ impl IrType {
         ir_version: &str,
     ) -> Option<Self> {
         let trimmed = s.trim();
-        let is_v06_plus = matches!(ir_version, "0.6" | "0.7" | "0.8" | "0.9");
-        let is_v07_plus = matches!(ir_version, "0.7" | "0.8" | "0.9");
-        let is_v08_plus = matches!(ir_version, "0.8" | "0.9");
+        let is_v06_plus = matches!(ir_version, "0.6" | "0.7" | "0.8" | "0.9" | "1.0");
+        let is_v07_plus = matches!(ir_version, "0.7" | "0.8" | "0.9" | "1.0");
+        let is_v08_plus = matches!(ir_version, "0.8" | "0.9" | "1.0");
         match trimmed {
             "i32" => Some(IrType::I32),
             "i64" if is_v07_plus => Some(IrType::I64),

@@ -2,7 +2,7 @@
 type: initiative
 id: INI-051
 title: Reference Decision Service
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - examples

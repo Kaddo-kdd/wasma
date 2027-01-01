@@ -2,7 +2,7 @@
 type: initiative
 id: INI-050
 title: Reference Commerce Application
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - examples

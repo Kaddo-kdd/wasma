@@ -104,13 +104,21 @@ fn spawn_shutdown_signal_listener(shutdown: Arc<AtomicBool>) {
 
 #[cfg(unix)]
 async fn wait_for_shutdown_signal() {
+    use std::pin::pin;
+    use std::task::Poll;
     use tokio::signal::unix::{SignalKind, signal};
-    let ctrl_c = tokio::signal::ctrl_c();
+
+    let mut ctrl_c = pin!(tokio::signal::ctrl_c());
     if let Ok(mut sigterm) = signal(SignalKind::terminate()) {
-        tokio::select! {
-            _ = ctrl_c => {}
-            _ = sigterm.recv() => {}
-        }
+        let mut sigterm_recv = pin!(sigterm.recv());
+        std::future::poll_fn(|cx| {
+            if ctrl_c.as_mut().poll(cx).is_ready() || sigterm_recv.as_mut().poll(cx).is_ready() {
+                Poll::Ready(())
+            } else {
+                Poll::Pending
+            }
+        })
+        .await;
     } else {
         let _ = ctrl_c.await;
     }

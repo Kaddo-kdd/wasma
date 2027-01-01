@@ -60,6 +60,7 @@ export default defineConfig({
             { label: "Instalación", slug: "docs/installation" },
             { label: "Primer componente", slug: "docs/first-component" },
             { label: "De especificación a WASM", slug: "docs/ai-workflow" },
+            { label: "Videos y recursos", slug: "docs/resources" },
           ],
         },
         {

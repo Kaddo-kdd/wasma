@@ -1,0 +1,60 @@
+---
+title: Videos y recursos
+description: Videos oficiales, demostraciones en vivo, guías de inicio y recursos para aprender a construir y ejecutar componentes WebAssembly con Wasma.
+---
+
+Esta página reúne los **videos oficiales, demostraciones y guías prácticas** para ayudarte a dar tus primeros pasos con Wasma, desde la instalación hasta la integración con agentes de IA y aplicaciones reales.
+
+---
+
+## Videos y demostraciones
+
+### Lanzamiento oficial de Wasma
+
+Presentación en vivo del proyecto, su arquitectura (*Build with AI. Verify with contracts. Run without AI.*) y recorrido práctico desde una especificación funcional hasta un componente WebAssembly verificable.
+
+<div style="position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.25); margin: 1.25rem 0;">
+  <iframe
+    src="https://www.youtube-nocookie.com/embed/YYzG_Jn9VZU"
+    title="Lanzamiento oficial de Wasma en YouTube"
+    style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;"
+    loading="lazy"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+    allowfullscreen
+  ></iframe>
+</div>
+
+- **Enlace directo:** [Ver en YouTube ↗](https://www.youtube.com/watch?v=YYzG_Jn9VZU)
+- **Temas cubiertos:** visión del proyecto, separación entre construcción asistida por IA y ejecución determinista sin LLM, contratos WIT y demostración en vivo.
+
+---
+
+## Ruta recomendada para empezar
+
+Si prefieres seguir paso a paso desde tu terminal:
+
+| Paso | Recurso | Qué lograrás |
+| :--- | :--- | :--- |
+| **1** | [Descargas](/download/) · [Instalación](/docs/installation/) | Instalar `wasma` con Homebrew, Scoop, `install.sh` (Linux) o instaladores nativos. |
+| **2** | [Primer componente](/docs/first-component/) | Verificar, compilar y ejecutar tu primer `.wasm` offline en 5 minutos. |
+| **3** | [De especificación a WASM](/docs/ai-workflow/) | Recorrer el ejemplo interactivo completo e instalar la **Wasma Agent Skill** (`npx skills add Kaddo-kdd/wasma`). |
+| **4** | [Inspección, ejecución y fuel](/docs/execution-and-fuel/) | Descubrir firmas con `wasma inspect`, perfilar con `wasma profile` y ejecutar con `--args-json` y `--fuel`. |
+| **5** | [Node.js / TypeScript](/docs/examples/node-ts/) · [Host Rust embebido](/docs/examples/embedded-host/) | Consumir componentes Wasma desde aplicaciones reales. |
+
+---
+
+## Artículos y lecturas técnicas
+
+- **[Wasma v0.3.0: CLI lista para agentes, inspección WIT, fuel profiling e integración Node.js/TypeScript](/blog/wasma-v0-3-0-cli-agentes-integracion/)** — resumen visual de todas las novedades de `v0.3.0`.
+- **[Cómo construir componentes WebAssembly verificables con agentes de IA y Wasma](/blog/especificacion-a-webassembly-con-agentes-ia/)** — explicación paso a paso del ciclo de verificación y recuperación de errores.
+- **[Reporte de compatibilidad multi-agente (`INI-020`)](https://github.com/Kaddo-kdd/wasma/blob/main/docs/agent-evaluation/compatibility-report.md)** — evidencia independiente en Antigravity, Claude Code y OpenAI Codex (`10/10`).
+
+---
+
+## Comunidad y feedback
+
+¿Tienes dudas, sugerencias o construiste un componente con Wasma?
+
+- **Reportar fricciones o proponer mejoras:** [GitHub Issues ↗](https://github.com/Kaddo-kdd/wasma/issues)
+- **Guía de workshop reutilizable:** [`docs/community/workshop-spec-to-wasm.md` ↗](https://github.com/Kaddo-kdd/wasma/blob/main/docs/community/workshop-spec-to-wasm.md)
+- **Hoja de ruta abierta:** [Ver Roadmap](/roadmap/)

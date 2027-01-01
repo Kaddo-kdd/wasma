@@ -6,10 +6,10 @@ const releaseTag = `v${pkg.version}`;
 const capabilities = [
   [
     "01",
-    "Construcción verificable",
-    "Una especificación se transforma en Semantic IR. El verifier comprueba su estructura antes de compilar a WebAssembly.",
-    "/docs/concepts/",
-    "Explorar los conceptos",
+    "Semantic IR v1.0 y Manifiestos",
+    "Especificaciones declarativas en Semantic IR v1.0 y manifiestos wasma.app.yaml verificados antes de compilar a WebAssembly.",
+    "/docs/app-manifest/",
+    "Ver manifiesto de aplicación",
   ],
   [
     "02",
@@ -21,16 +21,16 @@ const capabilities = [
   [
     "03",
     "Permisos explícitos",
-    "Políticas de acceso, cuotas de fuel, límites de memoria y verificación de integridad. Cada frontera tiene un contrato.",
+    "Políticas Requested ∩ Granted, cuotas de fuel, límites de memoria, protección SSRF y verificación criptográfica Minisign.",
     "/docs/security/",
     "Leer sobre seguridad",
   ],
   [
     "04",
-    "Una CLI, todo el recorrido",
-    "Verifica, compila, prueba, ejecuta y publica en un almacén local. Verifica, compila, prueba, ejecuta y publica con la CLI oficial de Wasma.",
-    "/docs/cli/",
-    "Consultar los comandos",
+    "Aplicaciones CLI y HTTP",
+    "Inicializa proyectos con wasma init, ejecútalos por CLI con wasma exec o sírvelos por HTTP con wasma serve con Store efímero.",
+    "/docs/applications/",
+    "Explorar aplicaciones CLI y HTTP",
   ],
   [
     "05",
@@ -52,7 +52,7 @@ const code =
 const agentPrompt = `Trabajarás en este proyecto siguiendo el ciclo completo de Wasma (\`wasma\` CLI).
 
 1. A partir de mis requisitos, genera o actualiza:
-   - Semantic IR v0.5 (*.json)
+   - Semantic IR v1.0 (*.json) y/o manifiesto \`wasma.app.yaml\`
    - Contrato WIT (*.wit)
    - Suite de pruebas independiente (*.yaml) con casos exitosos, fronteras y errores
 2. Verifica con \`wasma verify <ir.json>\`. Si falla, corrige el IR/WIT según el diagnóstico sin alterar las reglas de negocio.
@@ -159,12 +159,15 @@ const agentPrompt = `Trabajarás en este proyecto siguiendo el ciclo completo de
         </div>
       </div>
       <div class="actions">
-        <a class="button primary" href="/docs/ai-workflow/">
-          Ver ejemplo: de especificación a WASM{" "}
-          <span aria-hidden="true">↗</span>
+        <a class="button primary" href="/docs/examples/http-api/">
+          Ejemplo API HTTP (wasma serve){" "}
+          <span aria-hidden="true">→</span>
         </a>
-        <a class="button" href="/docs/execution-and-fuel/">
-          Inspección, ejecución y fuel <span aria-hidden="true">→</span>
+        <a class="button" href="/docs/examples/cli-app/">
+          Ejemplo App CLI (wasma exec) <span aria-hidden="true">→</span>
+        </a>
+        <a class="text-link" href="/docs/ai-workflow/">
+          De especificación a WASM <span aria-hidden="true">↗</span>
         </a>
       </div>
     </div>

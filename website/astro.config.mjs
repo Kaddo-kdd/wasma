@@ -69,6 +69,7 @@ export default defineConfig({
             { label: "Conceptos", slug: "docs/concepts" },
             { label: "Semantic IR (v1.0)", slug: "docs/semantic-ir" },
             { label: "Referencia CLI", slug: "docs/cli" },
+            { label: "Manifiesto de aplicación", slug: "docs/app-manifest" },
             { label: "Aplicaciones CLI y HTTP", slug: "docs/applications" },
             {
               label: "Inspección, ejecución y fuel",
@@ -82,6 +83,8 @@ export default defineConfig({
         {
           label: "Ejemplos",
           items: [
+            { label: "API HTTP (wasma serve)", slug: "docs/examples/http-api" },
+            { label: "Aplicación CLI (wasma exec)", slug: "docs/examples/cli-app" },
             { label: "Motor de reglas", slug: "docs/examples/business-rules" },
             {
               label: "Host Rust embebido",

@@ -1,165 +1,68 @@
 ---
 title: Aplicaciones CLI y HTTP
-description: Ciclo completo paso a paso para inicializar, verificar, compilar, probar y ejecutar aplicaciones CLI y HTTP con Wasma v0.5.0.
+description: Modelo conceptual de aplicaciones verificables en Wasma — separación entre núcleo de negocio puro, contratos WIT, capacidades y aislamiento por invocación.
 ---
 
-Desde **Wasma v0.5.0**, el CLI incorpora un ciclo completo para crear y ejecutar
-aplicaciones **HTTP** y **CLI** a partir de plantillas reproducibles (`wasma init`),
-manifiestos declarativos (`wasma.app.yaml`) y aislamiento por invocación sin
-dependencia de un LLM en tiempo de ejecución.
+Wasma evoluciona desde componentes aislados hacia **aplicaciones verificables**
+(`CLI`, `HTTP` y componentes componibles) manteniendo un principio central:
+**la lógica de negocio permanece pura, determinista y desacoplada del transporte
+o del sistema operativo**.
 
-## 1. Aplicación HTTP de principio a fin
+## Arquitectura conceptual
 
-### Paso 1 — Inicializar el proyecto
+En lugar de acoplar reglas de negocio a un framework HTTP o a librerías de línea
+de comandos, Wasma separa la aplicación en tres capas:
 
-```sh
-wasma init mi-api --template http
+1. **Núcleo semántico (`.wasm`):** lógica verificada compilada desde Semantic IR
+   `v1.0` o desde cualquier lenguaje compatible con WebAssembly Component Model.
+2. **Manifiesto declarativo (`wasma.app.yaml`):** declara identidad, modalidad
+   (`cli` o `http`), punto de entrada, dependencias entre componentes,
+   capacidades solicitadas y cuotas de recursos. Consulta
+   [Manifiesto de aplicación](/docs/app-manifest/).
+3. **Adaptador de ejecución (Host / CLI):** `wasma exec`, `wasma serve` o un host
+   embebido en Rust traducen argumentos CLI o solicitudes HTTP hacia el contrato
+   del componente, aplicando aislamiento y límites estrictos.
+
+```mermaid
+flowchart LR
+    M["wasma.app.yaml<br/>(Manifiesto + Límites)"] --> B["wasma build"]
+    IR["component.json<br/>(Semantic IR v1.0)"] --> B
+    B --> W["app.wasm<br/>(Artefacto verificable)"]
+    W --> CLI["wasma exec / run<br/>(Modalidad CLI)"]
+    W --> HTTP["wasma serve<br/>(Modalidad HTTP/1.1)"]
+    W --> HOST["Host Rust embebido<br/>(wasma-runtime)"]
 ```
 
-Crea la siguiente estructura en `mi-api/`:
+Gracias a esta separación, **el mismo componente de negocio puede reutilizarse
+sin cambios** desde una aplicación CLI, un servicio HTTP o un servicio backend
+embebido.
 
-- `wasma.app.yaml` — manifiesto declarativo de la aplicación (`kind: http`, entrypoint, límites de fuel/memoria/payload).
-- `specification.md` — especificación funcional legible por humanos y agentes IA.
-- `component.json` — implementación declarativa en Semantic IR.
-- `tests/suite.yaml` — suite de aceptación declarativa.
+## Modalidades soportadas
 
-### Paso 2 — Verificar el manifiesto y compilar
+| Modalidad | Manifiesto (`kind`) | Cómo se ejecuta | Aislamiento y frontera |
+| --- | --- | --- | --- |
+| **HTTP** | `http` | `wasma serve` (`HttpAppHost` + `HttpRouter`) | Un `Store` efímero de Wasmtime por solicitud HTTP; límites de `fuel`, memoria y tamaño de body; política SSRF *deny-by-default* para llamadas salientes. |
+| **CLI (contrato Semantic IR)** | `cli` | `wasma exec wasma.app.yaml -- <args>` o `wasma run` | Un `Store` efímero por invocación; argumentos tipados según contrato; sin acceso implícito a red, entorno ni disco. |
+| **CLI (WASI Command)** | `cli` | `wasma exec app.wasm [flags] -- <args>` | Ejecuta `wasi:cli/run@0.2.0` bajo política *deny-by-default*: `stdio`, `--env` y `--dir` (con protección anti-*path traversal*) se conceden solo si se autorizan explícitamente. |
 
-Puedes compilar directamente el manifiesto (`wasma.app.yaml`) o el archivo `component.json`:
+## Límites de recursos complementarios
 
-```sh
-wasma verify mi-api/wasma.app.yaml
-wasma build mi-api/component.json -o mi-api/app.wasm
-```
+En una aplicación real, el `fuel` controla las instrucciones ejecutadas dentro
+del guest WebAssembly, pero **no controla por sí solo** el transporte HTTP, la
+memoria ni las operaciones externas. Por eso Wasma separa:
 
-*(Si prefieres compilar a través del manifiesto, ejecuta `wasma build mi-api/wasma.app.yaml --output mi-api/dist`, lo que genera `mi-api/dist/app.wasm` junto con su manifiesto de integridad `.integrity.json`.)*
+- **Límites internos (guest):** `fuel`, `max_memory_bytes`, `max_table_elements`.
+- **Límites de frontera (host y capacidades):** `timeout_ms`, `max_input_bytes`,
+  `max_output_bytes`, `max_external_calls`, `max_concurrency`.
+- **Protección de red saliente (`OutgoingHttpPolicy`):** bloqueo por defecto de
+  destinos no autorizados, redirecciones, redes privadas, *loopback* y endpoints
+  de metadatos cloud (`169.254.169.254`).
 
-### Paso 3 — Ejecutar las pruebas de aceptación
+## Ver ejemplos ejecutables paso a paso
 
-`wasma test` recibe `--component` y `--suite` de forma explícita:
+Para llevar estos conceptos a tu terminal de inmediato, sigue los dos ejemplos
+completos y reproducibles:
 
-```sh
-wasma test --component mi-api/app.wasm --suite mi-api/tests/suite.yaml
-```
-
-### Paso 4 — Inspeccionar el artefacto compilado
-
-Antes de exponer una ruta, inspecciona las funciones y parámetros que expone el `.wasm`:
-
-```sh
-wasma inspect mi-api/app.wasm
-```
-
-### Paso 5 — Levantar el servidor HTTP local (`wasma serve`)
-
-```sh
-wasma serve mi-api/app.wasm \
-  --bind 127.0.0.1:8080 \
-  --route POST:/discount=compute_discount \
-  --fuel 100000
-```
-
-Cada solicitud HTTP se ejecuta dentro de un `Store` efímero independiente en Wasmtime,
-con límites explícitos de `fuel`, memoria lineal y tamaño máximo de payload (`--max-request-bytes`).
-
-### Paso 6 — Probar el endpoint (`curl`, PowerShell o Postman)
-
-`wasma serve` lee los argumentos desde el **body JSON** de la petición (no desde *query params*):
-
-- **Arreglo JSON posicional (recomendado — funciona siempre, tanto en Core WASM como en Component Model):**
-
-```bash
-# Bash / Linux / macOS
-curl -X POST http://127.0.0.1:8080/discount \
-  -H "Content-Type: application/json" \
-  -d "[2000, 5]"
-```
-
-```powershell
-# Windows PowerShell (curl.exe)
-curl.exe -X POST http://127.0.0.1:8080/discount -H "Content-Type: application/json" -d "[2000, 5]"
-
-# Windows PowerShell (nativo)
-Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8080/discount -ContentType "application/json" -Body '[2000, 5]'
-```
-
-- **Objeto JSON con nombres:**
-  - En módulos **Core WASM** (como los compilados desde `ir_version: "0.1"`), el binario no almacena nombres de parámetros, por lo que `wasma inspect` los expone como `arg0`, `arg1`, etc.:
-    ```json
-    { "arg0": 2000, "arg1": 5 }
-    ```
-  - En componentes **WebAssembly Component Model** con contrato WIT, `wasma inspect` preserva los nombres reales del contrato (se aceptan tanto en `kebab-case` como en `snake_case`, por ejemplo `{"subtotal_cents": 2000, "discount_cents": 5}`).
-
-- **Respuesta esperada (`200 OK`):**
-
-```json
-{
-  "result": 1995,
-  "fuel_consumed": 15
-}
-```
-
----
-
-## 2. Aplicación CLI de principio a fin
-
-Existen dos modalidades complementarias para aplicaciones CLI en Wasma:
-
-### Modalidad A — Proyecto desde plantilla Semantic IR (`wasma init --template cli` + `wasma run`)
-
-#### Paso 1 — Inicializar el proyecto
-
-```sh
-wasma init mi-cli --template cli
-```
-
-Genera `wasma.app.yaml` (`kind: cli`), `specification.md`, `component.json` y `tests/suite.yaml`.
-
-#### Paso 2 — Verificar, compilar y probar
-
-```sh
-wasma verify mi-cli/wasma.app.yaml
-wasma build mi-cli/wasma.app.yaml --output mi-cli/dist
-wasma test --component mi-cli/dist/app.wasm --suite mi-cli/tests/suite.yaml
-```
-
-#### Paso 3 — Ejecutar con `wasma exec` (vía manifiesto) o `wasma run`
-
-```sh
-# Opción 1: ejecutar directamente usando el manifiesto wasma.app.yaml (aplica los límites del manifiesto)
-wasma exec mi-cli/wasma.app.yaml -- 2000 5
-
-# Opción 2: invocar la función exportada explícitamente sobre el .wasm
-wasma inspect mi-cli/dist/app.wasm
-wasma run --component mi-cli/dist/app.wasm --function compute_discount 2000 5
-```
-
-También puedes pasar los argumentos en formato JSON y fijar un presupuesto de fuel:
-
-```sh
-wasma run --component mi-cli/dist/app.wasm --function compute_discount --args-json "[2000, 5]" --fuel 100000
-```
-
-### Modalidad B — Componentes WASI Command (`wasma exec`)
-
-Si dispones de un componente compilado al contrato estándar **WASI Command** (`wasi:cli/run@0.2.0`, por ejemplo compilado a `wasm32-wasip2`), puedes ejecutarlo bajo política estricta *deny-by-default* con `wasma exec`:
-
-```sh
-wasma exec app.wasm \
-  --allow-stdio \
-  --allow-env \
-  --env MODE=prod \
-  --dir ./data:/data:ro \
-  --fuel 200000 \
-  -- arg1 arg2
-```
-
-- Sin `--allow-stdio` (o `--allow-stdin` / `--allow-stdout` / `--allow-stderr`), el componente no tiene acceso a consola.
-- Sin `--allow-env` y `--env KEY=VALUE`, el componente no recibe variables de entorno (nunca se hereda el entorno del host).
-- Sin `--dir HOST:GUEST[:ro|rw]`, el acceso a filesystem permanece bloqueado y protegido contra *path traversal*.
-
-## Siguientes pasos
-
-- Consulta [Referencia CLI](/docs/cli/) para todas las opciones y códigos de salida.
-- Revisa [Semantic IR (v1.0)](/docs/semantic-ir/) para los tipos y operadores disponibles al escribir `component.json`.
-- Consulta [Inspección, ejecución y fuel](/docs/execution-and-fuel/) para perfilar presupuestos de `fuel` con `wasma profile`.
+- **[Ejemplo: API HTTP con `wasma serve`](/docs/examples/http-api/)** — crea un proyecto HTTP, compílalo, pruébalo con YAML y consúmelo con `curl`, PowerShell o Postman.
+- **[Ejemplo: Aplicación CLI con `wasma exec`](/docs/examples/cli-app/)** — crea un proyecto CLI, compílalo, ejecútalo vía `wasma.app.yaml` y conoce el modo WASI Command (`wasm32-wasip2`).
+- **[Manifiesto de aplicación (`wasma.app.yaml`)](/docs/app-manifest/)** — referencia completa del esquema y sus invariantes de seguridad.

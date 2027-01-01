@@ -26,7 +26,7 @@ Usa `wasma --help` y `wasma <comando> --help` para tu instalación concreta.
 
 ## Inicio rápido de aplicaciones (`init`, `exec`, `serve`)
 
-Consulta la guía paso a paso completa en [Aplicaciones CLI y HTTP](/docs/applications/) (incluyendo `test`, `inspect`, `run`, `curl` / PowerShell y Postman).
+Consulta el modelo conceptual en [Aplicaciones CLI y HTTP](/docs/applications/), el esquema en [Manifiesto de aplicación](/docs/app-manifest/) y los tutoriales completos en [API HTTP (`wasma serve`)](/docs/examples/http-api/) y [Aplicación CLI (`wasma exec`)](/docs/examples/cli-app/).
 
 ```sh
 # 1. Crear proyecto HTTP verificable, compilarlo y probarlo

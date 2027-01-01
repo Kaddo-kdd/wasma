@@ -728,6 +728,8 @@ pub(crate) fn component_val_matches_type(v: &Val, ty: &wasmtime::component::type
             | (Val::U64(_), Type::U64)
             | (Val::String(_), Type::String)
             | (Val::Result(_), Type::Result(_))
+            | (Val::Option(_), Type::Option(_))
+            | (Val::List(_), Type::List(_))
             | (Val::Record(_), Type::Record(_))
     )
 }

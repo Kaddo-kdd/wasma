@@ -24,8 +24,10 @@ pub enum IrType {
         err: Box<IrType>,
         repr: String,
     },
-    /// Typed flat option `option<T>` (Semantic IR v0.7, experimental).
+    /// Typed flat option `option<T>` (Semantic IR v0.7+, experimental).
     Option { inner: Box<IrType>, repr: String },
+    /// Typed flat list `list<T>` (Semantic IR v0.8, experimental, ADR-012).
+    List { elem: Box<IrType>, repr: String },
     /// A record type defined in the current IR document, identified by name.
     Record(String),
 }
@@ -52,6 +54,16 @@ impl IrType {
         }
     }
 
+    /// Constructs a canonical `list<elem>` IR type.
+    #[must_use]
+    pub fn list(elem: IrType) -> Self {
+        let repr = format!("list<{}>", elem.as_str());
+        Self::List {
+            elem: Box::new(elem),
+            repr,
+        }
+    }
+
     /// Returns the canonical textual representation of the type.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -60,7 +72,9 @@ impl IrType {
             IrType::I64 => "i64",
             IrType::Bool => "bool",
             IrType::String => "string",
-            IrType::Result { repr, .. } | IrType::Option { repr, .. } => repr.as_str(),
+            IrType::Result { repr, .. }
+            | IrType::Option { repr, .. }
+            | IrType::List { repr, .. } => repr.as_str(),
             IrType::Record(name) => name.as_str(),
         }
     }
@@ -84,24 +98,35 @@ impl IrType {
         ir_version: &str,
     ) -> Option<Self> {
         let trimmed = s.trim();
-        let is_v06_plus = ir_version == "0.6" || ir_version == "0.7";
-        let is_v07 = ir_version == "0.7";
+        let is_v06_plus = matches!(ir_version, "0.6" | "0.7" | "0.8");
+        let is_v07_plus = matches!(ir_version, "0.7" | "0.8");
+        let is_v08 = ir_version == "0.8";
         match trimmed {
             "i32" => Some(IrType::I32),
-            "i64" if is_v07 => Some(IrType::I64),
+            "i64" if is_v07_plus => Some(IrType::I64),
             "bool" => Some(IrType::Bool),
             "string" if is_v06_plus => Some(IrType::String),
             other if is_v06_plus && other.starts_with("result<") && other.ends_with('>') => {
                 let inner = &other["result<".len()..other.len() - 1];
                 let (ok_raw, err_raw) = inner.split_once(',')?;
-                let ok_ty = Self::parse_payload_type(ok_raw.trim(), known_records, is_v07)?;
-                let err_ty = Self::parse_payload_type(err_raw.trim(), known_records, is_v07)?;
+                let ok_ty = Self::parse_payload_type(ok_raw.trim(), known_records, is_v07_plus)?;
+                let err_ty = Self::parse_payload_type(err_raw.trim(), known_records, is_v07_plus)?;
                 Some(IrType::result(ok_ty, err_ty))
             }
-            other if is_v07 && other.starts_with("option<") && other.ends_with('>') => {
+            other if is_v07_plus && other.starts_with("option<") && other.ends_with('>') => {
                 let inner = &other["option<".len()..other.len() - 1];
                 let inner_ty = Self::parse_payload_type(inner.trim(), known_records, true)?;
                 Some(IrType::option(inner_ty))
+            }
+            other if is_v08 && other.starts_with("list<") && other.ends_with('>') => {
+                let elem_raw = other["list<".len()..other.len() - 1].trim();
+                let elem_ty = match elem_raw {
+                    "i32" => IrType::I32,
+                    "i64" => IrType::I64,
+                    "bool" => IrType::Bool,
+                    _ => return None,
+                };
+                Some(IrType::list(elem_ty))
             }
             other if known_records.contains(other) => Some(IrType::Record(other.to_string())),
             _ => None,

@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
 PackageIdentifier: Kaddo.Wasma
-PackageVersion: 0.3.0
+PackageVersion: 0.4.0
 InstallerLocale: en-US
 Platform:
   - Windows.Desktop
@@ -18,13 +18,12 @@ ProductCode: '{C180C013-2205-42B1-B500-246DAF817D9F}'
 AppsAndFeaturesEntries:
   - DisplayName: Wasma
     Publisher: Kaddo
-    DisplayVersion: 0.3.0
     ProductCode: '{C180C013-2205-42B1-B500-246DAF817D9F}'
     UpgradeCode: '{7E9B4C2A-8D1F-4B6E-9A3C-5F2D1E8C4A90}'
     InstallerType: msi
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-x64.msi
-    InstallerSha256: A938F5A904B04CB1DDB84AA1C80E204F32E84ADE3E972D521AB89933BC03C346
+    InstallerUrl: https://github.com/Kaddo-kdd/wasma/releases/download/v0.4.0/Wasma-v0.4.0-x64.msi
+    InstallerSha256: 792CEE6611217482D1DAE7ED7959C92BBD7635CBA01965F61A1B2AB5CBED14E3
 ManifestType: installer
 ManifestVersion: 1.6.0

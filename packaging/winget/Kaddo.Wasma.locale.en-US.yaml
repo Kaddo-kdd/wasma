@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
 PackageIdentifier: Kaddo.Wasma
-PackageVersion: 0.3.0
+PackageVersion: 0.4.0
 PackageLocale: en-US
 Publisher: Kaddo
 PublisherUrl: https://wasma.org
@@ -20,7 +20,7 @@ Tags:
   - runtime
   - cli
   - wasi
-ReleaseNotesUrl: https://github.com/Kaddo-kdd/wasma/releases/tag/v0.3.0
+ReleaseNotesUrl: https://github.com/Kaddo-kdd/wasma/releases/tag/v0.4.0
 Documentations:
   - DocumentLabel: Installation Guide
     DocumentUrl: https://wasma.org/docs/installation/

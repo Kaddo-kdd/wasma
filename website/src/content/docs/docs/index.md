@@ -9,14 +9,14 @@ Wasma conecta **especificación, verificación y ejecución**. Una narrativa pue
 en `SystemSpec`, después en Semantic IR, y finalmente en un componente WebAssembly.
 El runtime ejecuta componentes sin depender de un LLM ni del compilador.
 
-La versión actual es **[v0.5.0](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.5.0)**, con **Semantic IR `v1.0` estable** (`ADR-019`) y la plataforma de aplicaciones CLI/HTTP (`PLAN-003`). **Wasma es la identidad técnica oficial del proyecto** (conocido durante su fase preliminar como *Agent Native*; consulte [ADR-008](https://github.com/Kaddo-kdd/wasma/blob/main/knowledge/tech/decisions/ADR-008-identidad-tecnica-migracion-wasma.md)). La CLI canónica se distribuye como `wasma`, los paquetes oficiales se publican bajo `wasma-*` y la configuración emplea el prefijo `WASMA_LLM_*`.
+La versión actual es **[v0.5.3](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.5.3)**, con **Semantic IR `v1.0` estable** (`ADR-019`) y la plataforma de aplicaciones CLI/HTTP (`PLAN-003`). **Wasma es la identidad técnica oficial del proyecto** (conocido durante su fase preliminar como *Agent Native*; consulte [ADR-008](https://github.com/Kaddo-kdd/wasma/blob/main/knowledge/tech/decisions/ADR-008-identidad-tecnica-migracion-wasma.md)). La CLI canónica se distribuye como `wasma`, los paquetes oficiales se publican bajo `wasma-*` y la configuración emplea el prefijo `WASMA_LLM_*`.
 
 ## Cómo funciona el flujo (LLM → Wasma CLI → Runtime)
 
 Wasma separa claramente lo que ocurre **en tiempo de construcción con un LLM** de lo que
 ocurre **de forma determinista en la CLI y el runtime** (sin LLM):
 
-![Diagrama de arquitectura de Wasma v0.5.1: Fase 1 de construcción con IA (Especificación Markdown, Agente IA + Wasma Skill, Semantic IR v1.0, Manifiesto wasma.app.yaml, Contratos WIT y Pruebas YAML) y Fase 2 determinista sin IA (wasma verify, wasma build, wasma test / inspect / profile, Diagnósticos JSON y ejecución sin LLM en CLI wasma exec/run, HTTP wasma serve y Host embebido Rust SDK)](/images/wasma-flow-diagram.jpg)
+![Diagrama de arquitectura de Wasma v0.5.3: Fase 1 de construcción con IA (Especificación Markdown, Agente IA + Wasma Skill, Semantic IR v1.0, Manifiesto wasma.app.yaml, Contratos WIT y Pruebas YAML) y Fase 2 determinista sin IA (wasma verify, wasma build, wasma test / inspect / profile, Diagnósticos JSON y ejecución sin LLM en CLI wasma exec/run, HTTP wasma serve y Host embebido Rust SDK)](/images/wasma-flow-diagram.jpg)
 
 | Etapa | Dónde ocurre | Qué sucede |
 | --- | --- | --- |

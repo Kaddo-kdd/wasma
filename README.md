@@ -15,8 +15,9 @@
 
 ## Estado del proyecto
 
-🟢 **Release actual: [`Wasma v0.5.0`](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.5.0)** (`PLAN-003` — Verifiable Application Platform & **`Semantic IR v1.0` estable**). Hitos publicados:
+🟢 **Release actual: [`Wasma v0.5.3`](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.5.3)** (`PLAN-003` — Verifiable Application Platform & **`Semantic IR v1.0` estable**). Hitos publicados:
 
+- [`v0.5.3`](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.5.3) — **Cloud-Ready `wasma serve` (`WI-030`) & Container Deployment:** concurrencia acotada (`--max-concurrency` + backpressure `503`), timeouts de socket (`--socket-timeout-ms`), `GET /healthz`/`/readyz` sin consumo de fuel, variable `PORT`, apagado elegante (`SIGTERM`/`SIGINT`), logs JSON estructurados en `stderr` con `X-Request-Id` y ejemplo reproducible `examples/aws-container-api/` (`Dockerfile` + AWS App Runner / ECS Fargate).
 - [`v0.5.0`](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.5.0) — **Verifiable Application Platform & `Semantic IR v1.0` Stable (`PLAN-003` M0–M6):** **`Semantic IR v1.0` estable** congelado (`ADR-019`, `ir.schema.v1.0.json`, retrocompatibilidad `v0.1`–`v1.0`), `ApplicationManifest v1.0` (`ADR-014`), `CapabilityRegistry`/`CapabilityBudget`/`MockCapabilityProvider` (`ADR-015`), **`wasma exec`** con filesystem acotado, **`wasma serve`** + política HTTP saliente con bloqueo SSRF, `ComposedApplication` con atribución de fuel (`ADR-018`) y **`wasma init --template cli|http`**.
 - [`v0.4.0`](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.4.0) — **Semantic IR Evolution (`WI-021`) & Stabilization (`WI-020`):** **Semantic IR `v0.6` estable** por defecto (`string` UTF-8 + `result<T, E>` plano, `ADR-010`), **`v0.7`** (`i64`, `checked_*`, `mul_div_round`, `let`/`local`, `option<T>`) y **`v0.8`** (`list<T>` acotado), Agent Skill actualizada y guardas de consistencia de versiones en CI.
 - [`v0.3.0`](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.3.0) — **Agent-Ready CLI, Skill & Application Integration:** `wasma inspect`, invocación tipada consciente de WIT (`--args-json` y números negativos), diagnósticos JSON estructurados, `wasma profile`, **Wasma Agent Skill** (`skills/wasma/`, verificada `10/10` en Antigravity, Claude Code y Codex), POC Node.js/TypeScript (`ADR-009`), Homebrew Tap, Scoop Bucket e instalador Linux `install.sh` con SHA-256.
@@ -125,30 +126,30 @@ cases:
 wasma test --suite identity.yaml --component identity.wasm
 ```
 
-### 2. Instalación rápida (`v0.3.0`)
+### 2. Instalación rápida (`v0.5.3`)
 
 - **Windows (Scoop — disponible ahora):**
   ```powershell
   scoop bucket add wasma https://github.com/Kaddo-kdd/scoop-bucket
   scoop install wasma
   ```
-  También disponibles instaladores directos [`.exe`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/WasmaSetup-v0.3.0-x64.exe) / [`.msi`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-x64.msi) *(WinGet PR `#511004` con 10/10 checks verdes esperando moderación)*.
+  También disponibles instaladores directos [`.exe`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.5.3/WasmaSetup-v0.5.3-x64.exe) / [`.msi`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.5.3/Wasma-v0.5.3-x64.msi) *(WinGet PR `#511004` con 10/10 checks verdes esperando moderación)*.
 - **macOS Apple Silicon ARM64 (Homebrew — disponible ahora):**
   ```bash
   brew install --cask kaddo-kdd/tap/wasma
   ```
-  También disponible instalador directo [`.pkg`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-arm64.pkg).
+  También disponible instalador directo [`.pkg`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.5.3/Wasma-v0.5.3-arm64.pkg).
 - **Linux x86_64 GNU (script verificado con SHA-256 — disponible ahora):**
   ```bash
   curl -fsSL https://wasma.org/install.sh | sh
   ```
-  Detecta `.deb` o `.rpm` del último release y verifica el hash contra `INSTALLER_SHA256SUMS` antes de instalar. También disponibles descargas directas [`.deb`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/wasma_0.3.0_amd64.deb) y [`.rpm`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/wasma-0.3.0-1.x86_64.rpm).
+  Detecta `.deb` o `.rpm` del último release y verifica el hash contra `INSTALLER_SHA256SUMS` antes de instalar. También disponibles descargas directas [`.deb`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.5.3/wasma_0.5.3_amd64.deb) y [`.rpm`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.5.3/wasma-0.5.3-1.x86_64.rpm).
 - **Wasma Agent Skill (Claude Code, Codex, OpenCode, Cursor, Antigravity):**
   ```bash
   npx skills add Kaddo-kdd/wasma
   ```
 
-Ver [Guía completa de instalación](docs/installation.md) y [`INSTALLER_SHA256SUMS`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/INSTALLER_SHA256SUMS).
+Ver [Guía completa de instalación](docs/installation.md) y [`INSTALLER_SHA256SUMS`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.5.3/INSTALLER_SHA256SUMS).
 
 ### 2.1. Evaluaciones independientes con agentes de IA (`INI-020`)
 

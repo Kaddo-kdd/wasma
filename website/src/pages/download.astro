@@ -1,16 +1,16 @@
 ---
 import Site from "../layouts/Site.astro";
 
-const CLI_VERSION = "v0.5.0";
+const CLI_VERSION = "v0.5.3";
 const RELEASE_URL = `https://github.com/Kaddo-kdd/wasma/releases/tag/${CLI_VERSION}`;
 const DL_BASE = `https://github.com/Kaddo-kdd/wasma/releases/download/${CLI_VERSION}`;
 
 const downloads = {
-  windowsExe: `${DL_BASE}/WasmaSetup-v0.5.0-x64.exe`,
-  windowsMsi: `${DL_BASE}/Wasma-v0.5.0-x64.msi`,
-  macosPkg: `${DL_BASE}/Wasma-v0.5.0-arm64.pkg`,
-  linuxDeb: `${DL_BASE}/wasma_0.5.0_amd64.deb`,
-  linuxRpm: `${DL_BASE}/wasma-0.5.0-1.x86_64.rpm`,
+  windowsExe: `${DL_BASE}/WasmaSetup-v0.5.3-x64.exe`,
+  windowsMsi: `${DL_BASE}/Wasma-v0.5.3-x64.msi`,
+  macosPkg: `${DL_BASE}/Wasma-v0.5.3-arm64.pkg`,
+  linuxDeb: `${DL_BASE}/wasma_0.5.3_amd64.deb`,
+  linuxRpm: `${DL_BASE}/wasma-0.5.3-1.x86_64.rpm`,
   checksums: `${DL_BASE}/INSTALLER_SHA256SUMS`,
   manifest: `${DL_BASE}/INSTALLER_MANIFEST.json`,
 };
@@ -100,13 +100,13 @@ const downloads = {
             <ul class="artifact-list">
               <li>
                 <a href={downloads.windowsExe}>
-                  <code>WasmaSetup-v0.5.0-x64.exe</code>
+                  <code>WasmaSetup-v0.5.3-x64.exe</code>
                 </a>{" "}
                 — Instalador gráfico (WiX Burn)
               </li>
               <li>
                 <a href={downloads.windowsMsi}>
-                  <code>Wasma-v0.5.0-x64.msi</code>
+                  <code>Wasma-v0.5.3-x64.msi</code>
                 </a>{" "}
                 — Paquete MSI empresarial / silencioso
               </li>
@@ -165,7 +165,7 @@ scoop install wasma</code></pre>
             <ul class="artifact-list">
               <li>
                 <a href={downloads.macosPkg}>
-                  <code>Wasma-v0.5.0-arm64.pkg</code>
+                  <code>Wasma-v0.5.3-arm64.pkg</code>
                 </a>{" "}
                 — Instalador nativo macOS ARM64
               </li>
@@ -194,9 +194,9 @@ scoop install wasma</code></pre>
             </p>
             <pre><code>brew install --cask kaddo-kdd/tap/wasma</code></pre>
             <p>O desde terminal con el paquete descargado:</p>
-            <pre><code>sudo installer -pkg Wasma-v0.5.0-arm64.pkg -target /</code></pre>
+            <pre><code>sudo installer -pkg Wasma-v0.5.3-arm64.pkg -target /</code></pre>
             <p class="note">
-              macOS Intel (<code>x86_64</code>) no está contemplado en v0.5.0
+              macOS Intel (<code>x86_64</code>) no está contemplado en v0.5.3
               (ADR-007).
             </p>
           </article>
@@ -219,13 +219,13 @@ scoop install wasma</code></pre>
             <ul class="artifact-list">
               <li>
                 <a href={downloads.linuxDeb}>
-                  <code>wasma_0.5.0_amd64.deb</code>
+                  <code>wasma_0.5.3_amd64.deb</code>
                 </a>{" "}
                 — Debian / Ubuntu
               </li>
               <li>
                 <a href={downloads.linuxRpm}>
-                  <code>wasma-0.5.0-1.x86_64.rpm</code>
+                  <code>wasma-0.5.3-1.x86_64.rpm</code>
                 </a>{" "}
                 — Fedora / RHEL / openSUSE
               </li>
@@ -238,9 +238,9 @@ scoop install wasma</code></pre>
                 Descargar .rpm <span aria-hidden="true">↓</span>
               </a>
             </div>
-            <pre><code>sudo dpkg -i wasma_0.5.0_amd64.deb
+            <pre><code>sudo dpkg -i wasma_0.5.3_amd64.deb
 # o en sistemas RPM:
-sudo rpm -Uvh wasma-0.5.0-1.x86_64.rpm</code></pre>
+sudo rpm -Uvh wasma-0.5.3-1.x86_64.rpm</code></pre>
           </article>
 
           <article class="dl-card">
@@ -256,7 +256,7 @@ sudo rpm -Uvh wasma-0.5.0-1.x86_64.rpm</code></pre>
             <pre><code>curl -fsSLO https://wasma.org/install.sh &amp;&amp; sh install.sh</code></pre>
             <p class="note">
               También puedes fijar versión con{" "}
-              <code>WASMA_VERSION=v0.5.0</code> o revisar{" "}
+              <code>WASMA_VERSION=v0.5.3</code> o revisar{" "}
               <a href="/install.sh">el código de <code>install.sh</code></a>.
             </p>
           </article>

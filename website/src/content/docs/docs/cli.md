@@ -1,13 +1,13 @@
 ---
 title: Referencia CLI
-description: Los diez subcomandos reales de wasma v0.5.0 — init, verify, build, inspect, profile, run, exec, serve, test y publish.
+description: Los diez subcomandos reales de wasma v0.5.3 — init, verify, build, inspect, profile, run, exec, serve, test y publish.
 ---
 
 La referencia se contrasta con
 [`crates/cli/src/cli.rs`](https://github.com/Kaddo-kdd/wasma/blob/main/crates/cli/src/cli.rs).
 Usa `wasma --help` y `wasma <comando> --help` para tu instalación concreta.
 
-## Comandos (`v0.5.0`)
+## Comandos (`v0.5.3`)
 
 | Comando              | Entrada y propósito                                                       | Opciones principales                                                          |
 | -------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |

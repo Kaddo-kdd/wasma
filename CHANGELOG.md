@@ -10,6 +10,35 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ---
 
+## [0.4.0] - 2026-12-31
+
+Evolución del lenguaje **Semantic IR** (`WI-021`) y estabilización de CI/documentación (`WI-020`): `v0.6` promovido a estable por defecto, `v0.7` experimental con `i64`/aritmética comprobada/punto fijo de negocio/`option<T>`, y `v0.8` experimental con colecciones acotadas `list<T>`.
+
+### Añadido
+
+- **Semantic IR `v0.6` promovido a estable por defecto (`ADR-010`, `WI-021 / IR-P1`):**
+  - Soporte nativo sin `--experimental` para cadenas UTF-8 (`string`) y resultados tipados planos `result<T, E>` (payloads escalares/records).
+  - Inventario canónico de capacidades en `knowledge/tech/semantic-ir-capability-inventory.md` y pruebas de frontera y regresión sobre `v0.5`.
+- **Semantic IR `v0.7` (`--experimental`, `WI-021 / IR-P2` y `IR-P3`):**
+  - Enteros de 64 bits (`i64`) y operaciones aritméticas comprobadas (`checked_add`, `checked_sub`, `checked_mul`, `checked_div`) que retornan `result<i64, string>` explícito (`"overflow"` / `"division_by_zero"`), sin traps silenciosos.
+  - Aritmética de negocio de punto fijo sobre `i64` (`ADR-011`): operador `mul_div_round` con modos `"trunc"` y `"half_up"`.
+  - Bindings locales inmutables (`let` / `local`) y tipos opcionales planos (`option<T>`).
+- **Semantic IR `v0.8` (`--experimental`, `ADR-012`, `WI-021 / IR-P4`):**
+  - Listas acotadas `list<T>` (`i32`, `i64`, `bool`) con combinadores declarativos sin closures: `list.new`, `list.len`, `list.get -> option<T>`, `list.sum`, `list.count_gte`, gobernados por `--fuel` y `--max-memory-bytes`.
+  - Soporte de `Val::Option` y `Val::List` en la verificación de tipos de `wasma-runtime`.
+- **Evaluación comparativa multi-dominio y Agent Skill actualizada (`WI-021 / IR-P5`):**
+  - Suite `ir_evolution_benchmark.rs` cubriendo autorización (`v0.6`), impuestos comerciales (`v0.7`) y fidelización e-commerce (`v0.8`).
+  - Referencia de **Wasma Agent Skill** (`skills/wasma/context/semantic-ir.md` y `COMPATIBILITY.md`) actualizada con `v0.6` estable y `v0.7`/`v0.8` experimentales.
+- **Guardas de CI y Documentation as Tests (`WI-020`):**
+  - Verificador automático de versiones internas `scripts/check_internal_versions.py` integrado en CI.
+  - Cobertura ampliada de pruebas ejecutables de documentación (`website/scripts/test-docs.mjs`).
+
+### Corregido
+
+- Sincronización de dependencias internas y `Cargo.lock` en `examples/embedded-host` y `examples/aws-lambda` (`WI-020`).
+
+---
+
 ## [0.3.0] - 2026-12-31
 
 Consolidación de **M1–M5 de `PLAN-002`**: CLI preparada para agentes de IA, habilitación agnóstica al proveedor, integración Node.js/TypeScript y marcos de adopción comunitaria.

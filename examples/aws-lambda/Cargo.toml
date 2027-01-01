@@ -1,6 +1,6 @@
 [package]
 name = "agent-native-aws-lambda"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -8,7 +8,7 @@ publish = false
 [workspace]
 
 [dependencies]
-wasma-runtime = { path = "../../crates/runtime", version = "0.3.0" }
+wasma-runtime = { path = "../../crates/runtime", version = "0.4.0" }
 lambda_runtime = "0.13"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 serde = { version = "1", features = ["derive"] }
@@ -18,7 +18,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 thiserror = "2"
 
 [build-dependencies]
-wasma-compiler = { path = "../../crates/compiler", version = "0.3.0" }
+wasma-compiler = { path = "../../crates/compiler", version = "0.4.0" }
 serde_json = "1"
 
 [dev-dependencies]

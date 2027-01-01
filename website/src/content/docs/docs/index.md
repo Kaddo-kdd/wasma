@@ -9,7 +9,7 @@ Wasma conecta **especificación, verificación y ejecución**. Una narrativa pue
 en `SystemSpec`, después en Semantic IR, y finalmente en un componente WebAssembly.
 El runtime ejecuta componentes sin depender de un LLM ni del compilador.
 
-La versión publicada actual es **[v0.3.0](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.3.0)**, con evolución activa bajo `PLAN-002`. **Wasma es la identidad técnica oficial del proyecto** (conocido durante su fase preliminar como *Agent Native*; consulte [ADR-008](https://github.com/Kaddo-kdd/wasma/blob/main/knowledge/tech/decisions/ADR-008-identidad-tecnica-migracion-wasma.md)). La CLI canónica se distribuye como `wasma`, los paquetes oficiales se publican bajo `wasma-*` y la configuración emplea el prefijo `WASMA_LLM_*`.
+La versión actual es **[v0.4.0](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.4.0)**, con evolución activa bajo `PLAN-002`. **Wasma es la identidad técnica oficial del proyecto** (conocido durante su fase preliminar como *Agent Native*; consulte [ADR-008](https://github.com/Kaddo-kdd/wasma/blob/main/knowledge/tech/decisions/ADR-008-identidad-tecnica-migracion-wasma.md)). La CLI canónica se distribuye como `wasma`, los paquetes oficiales se publican bajo `wasma-*` y la configuración emplea el prefijo `WASMA_LLM_*`.
 
 ## Cómo funciona el flujo (LLM → Wasma CLI → Runtime)
 
@@ -54,7 +54,7 @@ recursos seleccionadas, e invoca una exportación. No necesita llamar a un model
 - Invocación tipada consciente del contrato WIT (incluyendo `--args-json` y valores negativos) y diagnósticos estructurados en JSON.
 - **Wasma Agent Skill** (`skills/wasma/`) y Agent Context Pack versionados e independientes del proveedor de LLM.
 - Políticas de permisos *deny-by-default*, aislamiento por invocación y límites configurables de fuel y memoria.
-- Semantic IR v0.5 y v0.6 estables (`string` UTF-8 y `result<T, E>` plano por ADR-010), baseline WASI con I/O acotada en memoria y guía de integración [Node.js / TypeScript](/docs/examples/node-ts/) (POC).
+- Semantic IR **v0.5 y v0.6 estables** (`string` UTF-8 y `result<T, E>` plano por `ADR-010`), más **v0.7** (`i64`, aritmética comprobada, punto fijo `mul_div_round`, `let`, `option<T>`) y **v0.8** (`list<T>` acotado sin closures) bajo `--experimental`, baseline WASI con I/O acotada en memoria y guía de integración [Node.js / TypeScript](/docs/examples/node-ts/) (POC).
 
 Consulta el [roadmap](/roadmap/) para distinguir hitos y ampliaciones pendientes.
 

@@ -38,7 +38,7 @@ que una especificación refleje correctamente la intención humana.
 2. [Construye tu primer componente](/docs/first-component/) con un ejemplo mínimo offline (`identity.json`).
 3. Recorre el ejemplo completo [De especificación a WASM](/docs/ai-workflow/) (reglas de negocio, contrato WIT y demo interactiva).
 4. **Empieza a construir:** copia el [prompt para agentes](/docs/ai-workflow/#prompt-para-agentes) y úsalo con tu propia especificación Markdown.
-5. Consulta [inspección, ejecución y control de fuel](/docs/execution-and-fuel/), los [conceptos](/docs/concepts/), las [fronteras de seguridad](/docs/security/) y los [videos y recursos](/docs/resources/).
+5. Consulta [Semantic IR (v1.0)](/docs/semantic-ir/), [inspección, ejecución y control de fuel](/docs/execution-and-fuel/), los [conceptos](/docs/concepts/), las [fronteras de seguridad](/docs/security/) y los [videos y recursos](/docs/resources/).
 
 ## Dos momentos diferentes
 

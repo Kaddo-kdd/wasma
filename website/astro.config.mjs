@@ -67,6 +67,7 @@ export default defineConfig({
           label: "Entender y construir",
           items: [
             { label: "Conceptos", slug: "docs/concepts" },
+            { label: "Semantic IR (v1.0)", slug: "docs/semantic-ir" },
             { label: "Referencia CLI", slug: "docs/cli" },
             {
               label: "Inspección, ejecución y fuel",

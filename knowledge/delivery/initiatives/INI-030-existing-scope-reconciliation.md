@@ -71,6 +71,7 @@ candidates:
     expected_value: >-
       Cross-cutting IR: evaluar strings extendidos, listas de
       strings/bytes/compuestos, enums/variantes y tipos anidados.
+    materialized_as: WI-029
   - id: WI-CANDIDATE-009
     title: Bounded Stream Semantics
     type: spike

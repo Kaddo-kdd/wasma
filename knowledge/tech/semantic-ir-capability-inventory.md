@@ -21,6 +21,7 @@ Inventario verificable del estado actual de Semantic IR en Wasma, derivado direc
 - **v0.6 (estable por ADR-010):** todo v0.5 + `string.len`, `string.concat`, comparación `eq`/`ne` sobre `string`, `result.ok`, `result.err`, `result.is_ok`, `result.unwrap_ok`, `result.unwrap_err`.
 - **v0.7 (estable por ADR-016, ADR-011):** todo v0.6 + `i64`, `checked_add`, `checked_sub`, `checked_mul`, `checked_div`, `mul_div_round` (`trunc`/`half_up`), `let`, `local`, `option.some`, `option.none`, `option.is_some`, `option.unwrap_or`.
 - **v0.8 (estable por ADR-016, ADR-012):** todo v0.7 + `list.new`, `list.len`, `list.get`, `list.sum`, `list.count_gte`.
+- **v0.9 (`--experimental`, ADR-017):** todo v0.8 + `string.is_empty`, `string.starts_with`, `string.contains`.
 
 ## 3. Limitaciones actuales documentadas
 

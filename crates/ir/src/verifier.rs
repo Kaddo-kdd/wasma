@@ -83,7 +83,7 @@ pub fn verify_ir(root: &Value) -> Vec<Diagnostic> {
 }
 
 /// Validates a Semantic IR JSON document under explicit [`VerifyOptions`].
-pub fn verify_ir_with_options(root: &Value, _options: &VerifyOptions) -> Vec<Diagnostic> {
+pub fn verify_ir_with_options(root: &Value, options: &VerifyOptions) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
 
     let Some(obj) = root.as_object() else {
@@ -107,16 +107,34 @@ pub fn verify_ir_with_options(root: &Value, _options: &VerifyOptions) -> Vec<Dia
         Some("0.6") => "0.6",
         Some("0.7") => "0.7",
         Some("0.8") => "0.8",
+        Some("0.9") => {
+            if !options.allow_experimental {
+                diags.push(Diagnostic {
+                    code: "E_EXPERIMENTAL_IR_VERSION".to_string(),
+                    function: None,
+                    path: "$.ir_version".to_string(),
+                    message:
+                        "Semantic IR v0.9 is experimental and requires explicit opt-in (--experimental)."
+                            .to_string(),
+                    expected: Some(
+                        "\"0.5\"..=\"0.8\" (stable) or \"0.9\" with --experimental".to_string(),
+                    ),
+                    found: Some("0.9".to_string()),
+                });
+                return diags;
+            }
+            "0.9"
+        }
         Some(other) => {
             diags.push(Diagnostic {
                 code: "E_SCHEMA_INVALID".to_string(),
                 function: None,
                 path: "$.ir_version".to_string(),
                 message:
-                    "ir_version must be \"0.1\", \"0.2\", \"0.3\", \"0.4\", \"0.5\", \"0.6\", \"0.7\", or \"0.8\"."
+                    "ir_version must be \"0.1\"..\"0.8\" (stable) or \"0.9\" (--experimental)."
                         .to_string(),
                 expected: Some(
-                    "\"0.1\" | \"0.2\" | \"0.3\" | \"0.4\" | \"0.5\" | \"0.6\" | \"0.7\" | \"0.8\""
+                    "\"0.1\" | \"0.2\" | \"0.3\" | \"0.4\" | \"0.5\" | \"0.6\" | \"0.7\" | \"0.8\" | \"0.9\""
                         .to_string(),
                 ),
                 found: Some(other.to_string()),
@@ -147,7 +165,7 @@ pub fn verify_ir_with_options(root: &Value, _options: &VerifyOptions) -> Vec<Dia
                 key.as_str(),
                 "ir_version" | "spec_version" | "capabilities" | "imports" | "types" | "functions"
             ),
-            "0.4" | "0.5" | "0.6" | "0.7" | "0.8" => matches!(
+            "0.4" | "0.5" | "0.6" | "0.7" | "0.8" | "0.9" => matches!(
                 key.as_str(),
                 "ir_version"
                     | "spec_version"
@@ -200,7 +218,7 @@ pub fn verify_ir_with_options(root: &Value, _options: &VerifyOptions) -> Vec<Dia
     }
 
     let mut wit_contract_def = None;
-    if matches!(ir_version, "0.4" | "0.5" | "0.6" | "0.7" | "0.8") {
+    if matches!(ir_version, "0.4" | "0.5" | "0.6" | "0.7" | "0.8" | "0.9") {
         if let Some(wit_val) = obj.get("wit_contract") {
             if let Some(wit_obj) = wit_val.as_object() {
                 let pkg = wit_obj
@@ -407,9 +425,9 @@ pub fn verify_ir_with_options(root: &Value, _options: &VerifyOptions) -> Vec<Dia
                     let f_type_str = f_obj.get("type").and_then(|v| v.as_str());
                     let f_type = match f_type_str {
                         Some("i32") => IrType::I32,
-                        Some("i64") if matches!(ir_version, "0.7" | "0.8") => IrType::I64,
+                        Some("i64") if matches!(ir_version, "0.7" | "0.8" | "0.9") => IrType::I64,
                         Some("bool") => IrType::Bool,
-                        Some("string") if matches!(ir_version, "0.6" | "0.7" | "0.8") => {
+                        Some("string") if matches!(ir_version, "0.6" | "0.7" | "0.8" | "0.9") => {
                             IrType::String
                         }
                         Some(other) => {
@@ -641,7 +659,7 @@ pub fn verify_ir_with_options(root: &Value, _options: &VerifyOptions) -> Vec<Dia
             .get("wit_interface")
             .and_then(|v| v.as_str())
             .map(|s| s.to_string());
-        if matches!(ir_version, "0.4" | "0.5" | "0.6" | "0.7" | "0.8") && is_export {
+        if matches!(ir_version, "0.4" | "0.5" | "0.6" | "0.7" | "0.8" | "0.9") && is_export {
             if let Some(ref wit_c) = wit_contract_def {
                 match &wit_interface {
                     Some(iface) if iface == &wit_c.export_interface => {}
@@ -943,8 +961,12 @@ fn check_expr(
             let ir_ty = match type_str {
                 Some("i32") => IrType::I32,
                 Some("bool") => IrType::Bool,
-                Some("i64") if matches!(ctx.ir_version.as_str(), "0.7" | "0.8") => IrType::I64,
-                Some("string") if matches!(ctx.ir_version.as_str(), "0.6" | "0.7" | "0.8") => {
+                Some("i64") if matches!(ctx.ir_version.as_str(), "0.7" | "0.8" | "0.9") => {
+                    IrType::I64
+                }
+                Some("string")
+                    if matches!(ctx.ir_version.as_str(), "0.6" | "0.7" | "0.8" | "0.9") =>
+                {
                     IrType::String
                 }
                 _ => {
@@ -1169,7 +1191,7 @@ fn check_expr(
                 "add" | "sub" | "mul" | "div_s" => {
                     if lt == IrType::I32 && rt == IrType::I32 {
                         Some(IrType::I32)
-                    } else if matches!(ctx.ir_version.as_str(), "0.7" | "0.8")
+                    } else if matches!(ctx.ir_version.as_str(), "0.7" | "0.8" | "0.9")
                         && lt == IrType::I64
                         && rt == IrType::I64
                     {
@@ -1196,7 +1218,7 @@ fn check_expr(
                 }
                 "lt_s" | "gte_s" => {
                     if (lt == IrType::I32 && rt == IrType::I32)
-                        || (matches!(ctx.ir_version.as_str(), "0.7" | "0.8")
+                        || (matches!(ctx.ir_version.as_str(), "0.7" | "0.8" | "0.9")
                             && lt == IrType::I64
                             && rt == IrType::I64)
                     {
@@ -1223,11 +1245,11 @@ fn check_expr(
                 }
                 "eq" => {
                     if (lt == IrType::I32 && rt == IrType::I32)
-                        || (matches!(ctx.ir_version.as_str(), "0.7" | "0.8")
+                        || (matches!(ctx.ir_version.as_str(), "0.7" | "0.8" | "0.9")
                             && lt == IrType::I64
                             && rt == IrType::I64)
                         || (lt == IrType::Bool && rt == IrType::Bool)
-                        || (matches!(ctx.ir_version.as_str(), "0.6" | "0.7" | "0.8")
+                        || (matches!(ctx.ir_version.as_str(), "0.6" | "0.7" | "0.8" | "0.9")
                             && lt == IrType::String
                             && rt == IrType::String)
                     {
@@ -1733,7 +1755,7 @@ fn check_expr(
                 }
             }
         }
-        "string.len" if matches!(ctx.ir_version.as_str(), "0.6" | "0.7" | "0.8") => {
+        "string.len" if matches!(ctx.ir_version.as_str(), "0.6" | "0.7" | "0.8" | "0.9") => {
             let Some(inner) = obj.get("value") else {
                 diags.push(Diagnostic {
                     code: "E_SCHEMA_INVALID".to_string(),
@@ -1769,7 +1791,112 @@ fn check_expr(
             }
             Some(IrType::I32)
         }
-        "string.concat" if matches!(ctx.ir_version.as_str(), "0.6" | "0.7" | "0.8") => {
+        "string.is_empty" if ctx.ir_version == "0.9" => {
+            let Some(val) = obj.get("value") else {
+                diags.push(Diagnostic {
+                    code: "E_SCHEMA_INVALID".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: path.to_string(),
+                    message: "'string.is_empty' requires 'value'.".to_string(),
+                    expected: Some("string expression".to_string()),
+                    found: None,
+                });
+                return None;
+            };
+            let ty = check_expr(val, &format!("{path}.value"), func_name, params, ctx, diags)?;
+            if ty != IrType::String {
+                diags.push(Diagnostic {
+                    code: "E_TYPE_MISMATCH".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.value"),
+                    message: format!(
+                        "'string.is_empty' requires 'string', found '{}'.",
+                        ty.as_str()
+                    ),
+                    expected: Some("string".to_string()),
+                    found: Some(ty.as_str().to_string()),
+                });
+                return None;
+            }
+            Some(IrType::Bool)
+        }
+        "string.starts_with" if ctx.ir_version == "0.9" => {
+            let (Some(val), Some(pref)) = (obj.get("value"), obj.get("prefix")) else {
+                diags.push(Diagnostic {
+                    code: "E_SCHEMA_INVALID".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: path.to_string(),
+                    message: "'string.starts_with' requires 'value' and 'prefix'.".to_string(),
+                    expected: Some("value and prefix string expressions".to_string()),
+                    found: None,
+                });
+                return None;
+            };
+            let vt = check_expr(val, &format!("{path}.value"), func_name, params, ctx, diags)?;
+            let pt = check_expr(
+                pref,
+                &format!("{path}.prefix"),
+                func_name,
+                params,
+                ctx,
+                diags,
+            )?;
+            if vt != IrType::String || pt != IrType::String {
+                diags.push(Diagnostic {
+                    code: "E_TYPE_MISMATCH".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: path.to_string(),
+                    message: format!(
+                        "'string.starts_with' requires string operands, found '{}' and '{}'.",
+                        vt.as_str(),
+                        pt.as_str()
+                    ),
+                    expected: Some("string".to_string()),
+                    found: Some(format!("{}, {}", vt.as_str(), pt.as_str())),
+                });
+                return None;
+            }
+            Some(IrType::Bool)
+        }
+        "string.contains" if ctx.ir_version == "0.9" => {
+            let (Some(val), Some(needle)) = (obj.get("value"), obj.get("needle")) else {
+                diags.push(Diagnostic {
+                    code: "E_SCHEMA_INVALID".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: path.to_string(),
+                    message: "'string.contains' requires 'value' and 'needle'.".to_string(),
+                    expected: Some("value and needle string expressions".to_string()),
+                    found: None,
+                });
+                return None;
+            };
+            let vt = check_expr(val, &format!("{path}.value"), func_name, params, ctx, diags)?;
+            let nt = check_expr(
+                needle,
+                &format!("{path}.needle"),
+                func_name,
+                params,
+                ctx,
+                diags,
+            )?;
+            if vt != IrType::String || nt != IrType::String {
+                diags.push(Diagnostic {
+                    code: "E_TYPE_MISMATCH".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: path.to_string(),
+                    message: format!(
+                        "'string.contains' requires string operands, found '{}' and '{}'.",
+                        vt.as_str(),
+                        nt.as_str()
+                    ),
+                    expected: Some("string".to_string()),
+                    found: Some(format!("{}, {}", vt.as_str(), nt.as_str())),
+                });
+                return None;
+            }
+            Some(IrType::Bool)
+        }
+        "string.concat" if matches!(ctx.ir_version.as_str(), "0.6" | "0.7" | "0.8" | "0.9") => {
             let left_val = obj.get("left");
             let right_val = obj.get("right");
             if left_val.is_none() || right_val.is_none() {
@@ -1819,7 +1946,9 @@ fn check_expr(
             }
             Some(IrType::String)
         }
-        "result.ok" | "result.err" if matches!(ctx.ir_version.as_str(), "0.6" | "0.7" | "0.8") => {
+        "result.ok" | "result.err"
+            if matches!(ctx.ir_version.as_str(), "0.6" | "0.7" | "0.8" | "0.9") =>
+        {
             let Some(ty_str) = obj.get("type").and_then(|v| v.as_str()) else {
                 diags.push(Diagnostic {
                     code: "E_SCHEMA_INVALID".to_string(),
@@ -1902,7 +2031,7 @@ fn check_expr(
             }
             Some(res_ty)
         }
-        "result.is_ok" if matches!(ctx.ir_version.as_str(), "0.6" | "0.7" | "0.8") => {
+        "result.is_ok" if matches!(ctx.ir_version.as_str(), "0.6" | "0.7" | "0.8" | "0.9") => {
             let Some(val_expr) = obj.get("value") else {
                 diags.push(Diagnostic {
                     code: "E_SCHEMA_INVALID".to_string(),
@@ -1939,7 +2068,7 @@ fn check_expr(
             Some(IrType::Bool)
         }
         "result.unwrap_ok" | "result.unwrap_err"
-            if matches!(ctx.ir_version.as_str(), "0.6" | "0.7" | "0.8") =>
+            if matches!(ctx.ir_version.as_str(), "0.6" | "0.7" | "0.8" | "0.9") =>
         {
             let val_expr = obj.get("value");
             let def_expr = obj.get("default");
@@ -2006,7 +2135,7 @@ fn check_expr(
             Some(target_ty)
         }
         "checked_add" | "checked_sub" | "checked_mul" | "checked_div"
-            if matches!(ctx.ir_version.as_str(), "0.7" | "0.8") =>
+            if matches!(ctx.ir_version.as_str(), "0.7" | "0.8" | "0.9") =>
         {
             let Some(left_val) = obj.get("left") else {
                 diags.push(Diagnostic {
@@ -2063,7 +2192,7 @@ fn check_expr(
             }
             Some(IrType::result(IrType::I64, IrType::String))
         }
-        "mul_div_round" if matches!(ctx.ir_version.as_str(), "0.7" | "0.8") => {
+        "mul_div_round" if matches!(ctx.ir_version.as_str(), "0.7" | "0.8" | "0.9") => {
             for field in ["value", "numerator", "denominator"] {
                 let Some(expr_val) = obj.get(field) else {
                     diags.push(Diagnostic {
@@ -2114,7 +2243,7 @@ fn check_expr(
             }
             Some(IrType::result(IrType::I64, IrType::String))
         }
-        "let" if matches!(ctx.ir_version.as_str(), "0.7" | "0.8") => {
+        "let" if matches!(ctx.ir_version.as_str(), "0.7" | "0.8" | "0.9") => {
             let Some(name) = obj.get("name").and_then(|v| v.as_str()) else {
                 diags.push(Diagnostic {
                     code: "E_SCHEMA_INVALID".to_string(),
@@ -2178,7 +2307,7 @@ fn check_expr(
                 diags,
             )
         }
-        "local" if matches!(ctx.ir_version.as_str(), "0.7" | "0.8") => {
+        "local" if matches!(ctx.ir_version.as_str(), "0.7" | "0.8" | "0.9") => {
             let Some(name) = obj.get("name").and_then(|v| v.as_str()) else {
                 diags.push(Diagnostic {
                     code: "E_UNKNOWN_LOCAL".to_string(),
@@ -2204,7 +2333,9 @@ fn check_expr(
                 None
             }
         }
-        "option.some" | "option.none" if matches!(ctx.ir_version.as_str(), "0.7" | "0.8") => {
+        "option.some" | "option.none"
+            if matches!(ctx.ir_version.as_str(), "0.7" | "0.8" | "0.9") =>
+        {
             let Some(ty_str) = obj.get("type").and_then(|v| v.as_str()) else {
                 diags.push(Diagnostic {
                     code: "E_SCHEMA_INVALID".to_string(),
@@ -2277,7 +2408,7 @@ fn check_expr(
             }
             Some(opt_ty)
         }
-        "option.is_some" if matches!(ctx.ir_version.as_str(), "0.7" | "0.8") => {
+        "option.is_some" if matches!(ctx.ir_version.as_str(), "0.7" | "0.8" | "0.9") => {
             let Some(val_expr) = obj.get("value") else {
                 diags.push(Diagnostic {
                     code: "E_SCHEMA_INVALID".to_string(),
@@ -2313,7 +2444,7 @@ fn check_expr(
             }
             Some(IrType::Bool)
         }
-        "option.unwrap_or" if matches!(ctx.ir_version.as_str(), "0.7" | "0.8") => {
+        "option.unwrap_or" if matches!(ctx.ir_version.as_str(), "0.7" | "0.8" | "0.9") => {
             let Some(val_expr) = obj.get("value") else {
                 diags.push(Diagnostic {
                     code: "E_SCHEMA_INVALID".to_string(),
@@ -2383,7 +2514,7 @@ fn check_expr(
             }
             Some(*inner)
         }
-        "list.new" if ctx.ir_version == "0.8" => {
+        "list.new" if matches!(ctx.ir_version.as_str(), "0.8" | "0.9") => {
             let Some(ty_str) = obj.get("type").and_then(|v| v.as_str()) else {
                 diags.push(Diagnostic {
                     code: "E_SCHEMA_INVALID".to_string(),
@@ -2456,7 +2587,7 @@ fn check_expr(
             }
             Some(list_ty)
         }
-        "list.len" if ctx.ir_version == "0.8" => {
+        "list.len" if matches!(ctx.ir_version.as_str(), "0.8" | "0.9") => {
             let Some(val_expr) = obj.get("value") else {
                 diags.push(Diagnostic {
                     code: "E_SCHEMA_INVALID".to_string(),
@@ -2489,7 +2620,7 @@ fn check_expr(
             }
             Some(IrType::I32)
         }
-        "list.get" if ctx.ir_version == "0.8" => {
+        "list.get" if matches!(ctx.ir_version.as_str(), "0.8" | "0.9") => {
             let Some(val_expr) = obj.get("value") else {
                 diags.push(Diagnostic {
                     code: "E_SCHEMA_INVALID".to_string(),
@@ -2552,7 +2683,7 @@ fn check_expr(
             }
             Some(IrType::option(*elem))
         }
-        "list.sum" if ctx.ir_version == "0.8" => {
+        "list.sum" if matches!(ctx.ir_version.as_str(), "0.8" | "0.9") => {
             let Some(val_expr) = obj.get("value") else {
                 diags.push(Diagnostic {
                     code: "E_SCHEMA_INVALID".to_string(),
@@ -2592,7 +2723,7 @@ fn check_expr(
                 }
             }
         }
-        "list.count_gte" if ctx.ir_version == "0.8" => {
+        "list.count_gte" if matches!(ctx.ir_version.as_str(), "0.8" | "0.9") => {
             let Some(val_expr) = obj.get("value") else {
                 diags.push(Diagnostic {
                     code: "E_SCHEMA_INVALID".to_string(),

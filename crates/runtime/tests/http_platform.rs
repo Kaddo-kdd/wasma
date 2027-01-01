@@ -118,7 +118,7 @@ fn http_app_host_routes_executes_isolated_and_runs_declarative_suite() {
             id: "valid-discount".to_string(),
             method: HttpMethod::Post,
             path: "/v1/discount".to_string(),
-            body: Some(r#"[1000, 150]"#.to_string()),
+            body: Some("[1000, 150]".to_string()),
             expected_status: 200,
             expected_body_contains: Some(r#""result":850"#.to_string()),
         },

@@ -231,9 +231,9 @@ pub fn compile_ir_to_wasm_with_context(
         );
     }
 
-    let is_v06_plus = matches!(ir_version, "0.6" | "0.7" | "0.8");
-    let is_v07_plus = matches!(ir_version, "0.7" | "0.8");
-    let is_cm_version = matches!(ir_version, "0.4" | "0.5" | "0.6" | "0.7" | "0.8");
+    let is_v06_plus = matches!(ir_version, "0.6" | "0.7" | "0.8" | "0.9");
+    let is_v07_plus = matches!(ir_version, "0.7" | "0.8" | "0.9");
+    let is_cm_version = matches!(ir_version, "0.4" | "0.5" | "0.6" | "0.7" | "0.8" | "0.9");
 
     let wit_contract_def = if is_cm_version {
         root.get("wit_contract")
@@ -914,7 +914,9 @@ fn count_let_locals(
 }
 
 fn synthesize_v06_wit(ctx: &Context, functions: &[Value]) -> String {
-    let pkg_hdr = if ctx.ir_version == "0.8" {
+    let pkg_hdr = if ctx.ir_version == "0.9" {
+        "package kaddo:wasma@0.9.0;\n\nworld component-world {\n"
+    } else if ctx.ir_version == "0.8" {
         "package kaddo:wasma@0.8.0;\n\nworld component-world {\n"
     } else if ctx.ir_version == "0.7" {
         "package kaddo:wasma@0.7.0;\n\nworld component-world {\n"
@@ -1078,7 +1080,7 @@ fn emit_expr(
     let i64_s1 = rec_ptr_local + 5;
     let i64_s2 = rec_ptr_local + 6;
     let i64_s3 = rec_ptr_local + 7;
-    let is_v06_plus = matches!(ctx.ir_version.as_str(), "0.6" | "0.7" | "0.8");
+    let is_v06_plus = matches!(ctx.ir_version.as_str(), "0.6" | "0.7" | "0.8" | "0.9");
 
     let obj = expr.as_object().unwrap();
     let op = obj["op"].as_str().unwrap();
@@ -1648,6 +1650,279 @@ fn emit_expr(
                 align: 2,
                 memory_index: 0,
             }));
+        }
+        "string.is_empty" => {
+            emit_expr(
+                &obj["value"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            func.instruction(&Instruction::I32Load(MemArg {
+                offset: 4,
+                align: 2,
+                memory_index: 0,
+            }));
+            func.instruction(&Instruction::I32Eqz);
+        }
+        "string.starts_with" => {
+            emit_expr(
+                &obj["value"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            emit_expr(
+                &obj["prefix"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            func.instruction(&Instruction::LocalSet(s1)); // prefix_desc
+            func.instruction(&Instruction::LocalSet(s0)); // value_desc
+
+            // s3 = result (default 0)
+            func.instruction(&Instruction::I32Const(0));
+            func.instruction(&Instruction::LocalSet(s3));
+
+            func.instruction(&Instruction::Block(BlockType::Empty)); // $done
+            // if value_len < prefix_len -> br $done (result stays 0)
+            func.instruction(&Instruction::LocalGet(s0));
+            func.instruction(&Instruction::I32Load(MemArg {
+                offset: 4,
+                align: 2,
+                memory_index: 0,
+            }));
+            func.instruction(&Instruction::LocalGet(s1));
+            func.instruction(&Instruction::I32Load(MemArg {
+                offset: 4,
+                align: 2,
+                memory_index: 0,
+            }));
+            func.instruction(&Instruction::I32LtU);
+            func.instruction(&Instruction::BrIf(0));
+
+            // s2 = 0 (byte index)
+            func.instruction(&Instruction::I32Const(0));
+            func.instruction(&Instruction::LocalSet(s2));
+            func.instruction(&Instruction::Loop(BlockType::Empty)); // $cmp
+            // if s2 >= prefix_len -> match! s3 = 1; br $done
+            func.instruction(&Instruction::LocalGet(s2));
+            func.instruction(&Instruction::LocalGet(s1));
+            func.instruction(&Instruction::I32Load(MemArg {
+                offset: 4,
+                align: 2,
+                memory_index: 0,
+            }));
+            func.instruction(&Instruction::I32GeU);
+            func.instruction(&Instruction::If(BlockType::Empty));
+            func.instruction(&Instruction::I32Const(1));
+            func.instruction(&Instruction::LocalSet(s3));
+            func.instruction(&Instruction::Br(2)); // $done
+            func.instruction(&Instruction::End);
+
+            // compare value[s2] vs prefix[s2]
+            func.instruction(&Instruction::LocalGet(s0));
+            func.instruction(&Instruction::I32Load(MemArg {
+                offset: 0,
+                align: 2,
+                memory_index: 0,
+            }));
+            func.instruction(&Instruction::LocalGet(s2));
+            func.instruction(&Instruction::I32Add);
+            func.instruction(&Instruction::I32Load8U(MemArg {
+                offset: 0,
+                align: 0,
+                memory_index: 0,
+            }));
+
+            func.instruction(&Instruction::LocalGet(s1));
+            func.instruction(&Instruction::I32Load(MemArg {
+                offset: 0,
+                align: 2,
+                memory_index: 0,
+            }));
+            func.instruction(&Instruction::LocalGet(s2));
+            func.instruction(&Instruction::I32Add);
+            func.instruction(&Instruction::I32Load8U(MemArg {
+                offset: 0,
+                align: 0,
+                memory_index: 0,
+            }));
+
+            func.instruction(&Instruction::I32Ne);
+            func.instruction(&Instruction::BrIf(1)); // mismatch -> $done (s3 = 0)
+
+            func.instruction(&Instruction::LocalGet(s2));
+            func.instruction(&Instruction::I32Const(1));
+            func.instruction(&Instruction::I32Add);
+            func.instruction(&Instruction::LocalSet(s2));
+            func.instruction(&Instruction::Br(0)); // continue $cmp
+            func.instruction(&Instruction::End); // end $cmp
+            func.instruction(&Instruction::End); // end $done
+
+            func.instruction(&Instruction::LocalGet(s3));
+        }
+        "string.contains" => {
+            emit_expr(
+                &obj["value"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            emit_expr(
+                &obj["needle"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            func.instruction(&Instruction::LocalSet(s1)); // needle_desc
+            func.instruction(&Instruction::LocalSet(s0)); // value_desc
+
+            // Use i64_s0 as found flag (0 or 1), s2 = outer idx, s3 = inner idx
+            func.instruction(&Instruction::I64Const(0));
+            func.instruction(&Instruction::LocalSet(i64_s0));
+
+            func.instruction(&Instruction::Block(BlockType::Empty)); // $done
+            // if needle_len == 0 -> found = 1; br $done
+            func.instruction(&Instruction::LocalGet(s1));
+            func.instruction(&Instruction::I32Load(MemArg {
+                offset: 4,
+                align: 2,
+                memory_index: 0,
+            }));
+            func.instruction(&Instruction::I32Eqz);
+            func.instruction(&Instruction::If(BlockType::Empty));
+            func.instruction(&Instruction::I64Const(1));
+            func.instruction(&Instruction::LocalSet(i64_s0));
+            func.instruction(&Instruction::Br(1)); // $done
+            func.instruction(&Instruction::End);
+
+            // if value_len < needle_len -> br $done (found stays 0)
+            func.instruction(&Instruction::LocalGet(s0));
+            func.instruction(&Instruction::I32Load(MemArg {
+                offset: 4,
+                align: 2,
+                memory_index: 0,
+            }));
+            func.instruction(&Instruction::LocalGet(s1));
+            func.instruction(&Instruction::I32Load(MemArg {
+                offset: 4,
+                align: 2,
+                memory_index: 0,
+            }));
+            func.instruction(&Instruction::I32LtU);
+            func.instruction(&Instruction::BrIf(0));
+
+            // s2 = 0 (outer offset)
+            func.instruction(&Instruction::I32Const(0));
+            func.instruction(&Instruction::LocalSet(s2));
+            func.instruction(&Instruction::Loop(BlockType::Empty)); // $outer
+            // if s2 > value_len - needle_len -> br $done
+            func.instruction(&Instruction::LocalGet(s2));
+            func.instruction(&Instruction::LocalGet(s0));
+            func.instruction(&Instruction::I32Load(MemArg {
+                offset: 4,
+                align: 2,
+                memory_index: 0,
+            }));
+            func.instruction(&Instruction::LocalGet(s1));
+            func.instruction(&Instruction::I32Load(MemArg {
+                offset: 4,
+                align: 2,
+                memory_index: 0,
+            }));
+            func.instruction(&Instruction::I32Sub);
+            func.instruction(&Instruction::I32GtU);
+            func.instruction(&Instruction::BrIf(1)); // $done
+
+            // s3 = 0 (inner offset)
+            func.instruction(&Instruction::I32Const(0));
+            func.instruction(&Instruction::LocalSet(s3));
+            func.instruction(&Instruction::Block(BlockType::Empty)); // $mismatch
+            func.instruction(&Instruction::Loop(BlockType::Empty)); // $inner
+            // if s3 >= needle_len -> match! found = 1; br $done (depth 3)
+            func.instruction(&Instruction::LocalGet(s3));
+            func.instruction(&Instruction::LocalGet(s1));
+            func.instruction(&Instruction::I32Load(MemArg {
+                offset: 4,
+                align: 2,
+                memory_index: 0,
+            }));
+            func.instruction(&Instruction::I32GeU);
+            func.instruction(&Instruction::If(BlockType::Empty));
+            func.instruction(&Instruction::I64Const(1));
+            func.instruction(&Instruction::LocalSet(i64_s0));
+            func.instruction(&Instruction::Br(4)); // $done
+            func.instruction(&Instruction::End);
+
+            // compare value[s2 + s3] vs needle[s3]
+            func.instruction(&Instruction::LocalGet(s0));
+            func.instruction(&Instruction::I32Load(MemArg {
+                offset: 0,
+                align: 2,
+                memory_index: 0,
+            }));
+            func.instruction(&Instruction::LocalGet(s2));
+            func.instruction(&Instruction::I32Add);
+            func.instruction(&Instruction::LocalGet(s3));
+            func.instruction(&Instruction::I32Add);
+            func.instruction(&Instruction::I32Load8U(MemArg {
+                offset: 0,
+                align: 0,
+                memory_index: 0,
+            }));
+
+            func.instruction(&Instruction::LocalGet(s1));
+            func.instruction(&Instruction::I32Load(MemArg {
+                offset: 0,
+                align: 2,
+                memory_index: 0,
+            }));
+            func.instruction(&Instruction::LocalGet(s3));
+            func.instruction(&Instruction::I32Add);
+            func.instruction(&Instruction::I32Load8U(MemArg {
+                offset: 0,
+                align: 0,
+                memory_index: 0,
+            }));
+
+            func.instruction(&Instruction::I32Ne);
+            func.instruction(&Instruction::BrIf(1)); // break to $mismatch
+
+            func.instruction(&Instruction::LocalGet(s3));
+            func.instruction(&Instruction::I32Const(1));
+            func.instruction(&Instruction::I32Add);
+            func.instruction(&Instruction::LocalSet(s3));
+            func.instruction(&Instruction::Br(0)); // continue $inner
+            func.instruction(&Instruction::End); // end $inner
+            func.instruction(&Instruction::End); // end $mismatch
+
+            func.instruction(&Instruction::LocalGet(s2));
+            func.instruction(&Instruction::I32Const(1));
+            func.instruction(&Instruction::I32Add);
+            func.instruction(&Instruction::LocalSet(s2));
+            func.instruction(&Instruction::Br(0)); // continue $outer
+            func.instruction(&Instruction::End); // end $outer
+            func.instruction(&Instruction::End); // end $done
+
+            func.instruction(&Instruction::LocalGet(i64_s0));
+            func.instruction(&Instruction::I32WrapI64);
         }
         "string.concat" => {
             emit_expr(
@@ -3101,6 +3376,7 @@ fn infer_expr_type(
         }
         "if" => infer_expr_type(obj.get("then")?, param_types, ctx),
         "string.len" => Some(IrType::I32),
+        "string.is_empty" | "string.starts_with" | "string.contains" => Some(IrType::Bool),
         "string.concat" => Some(IrType::String),
         "result.ok" | "result.err" => {
             let known_recs: HashSet<String> = ctx.records.keys().cloned().collect();

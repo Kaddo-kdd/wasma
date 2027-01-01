@@ -98,9 +98,9 @@ impl IrType {
         ir_version: &str,
     ) -> Option<Self> {
         let trimmed = s.trim();
-        let is_v06_plus = matches!(ir_version, "0.6" | "0.7" | "0.8");
-        let is_v07_plus = matches!(ir_version, "0.7" | "0.8");
-        let is_v08 = ir_version == "0.8";
+        let is_v06_plus = matches!(ir_version, "0.6" | "0.7" | "0.8" | "0.9");
+        let is_v07_plus = matches!(ir_version, "0.7" | "0.8" | "0.9");
+        let is_v08_plus = matches!(ir_version, "0.8" | "0.9");
         match trimmed {
             "i32" => Some(IrType::I32),
             "i64" if is_v07_plus => Some(IrType::I64),
@@ -118,7 +118,7 @@ impl IrType {
                 let inner_ty = Self::parse_payload_type(inner.trim(), known_records, true)?;
                 Some(IrType::option(inner_ty))
             }
-            other if is_v08 && other.starts_with("list<") && other.ends_with('>') => {
+            other if is_v08_plus && other.starts_with("list<") && other.ends_with('>') => {
                 let elem_raw = other["list<".len()..other.len() - 1].trim();
                 let elem_ty = match elem_raw {
                     "i32" => IrType::I32,

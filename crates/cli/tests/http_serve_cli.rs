@@ -88,7 +88,7 @@ fn cli_serve_handles_live_http_request_with_ephemeral_store() {
         std::thread::sleep(Duration::from_millis(50));
     }
     let mut stream = stream.expect("connect to wasma serve");
-    let body = r#"[14]"#;
+    let body = "[14]";
     let req = format!(
         "POST /v1/triple HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
         body.len(),

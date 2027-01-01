@@ -181,12 +181,13 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
 
     let limits = ExecutionLimits {
         fuel_budget: opts.fuel.or(manifest_fuel),
-        instance_limits: opts.max_memory_bytes.or(manifest_max_mem).map(|max_mem| {
-            InstanceLimits {
+        instance_limits: opts
+            .max_memory_bytes
+            .or(manifest_max_mem)
+            .map(|max_mem| InstanceLimits {
                 max_memory_bytes: max_mem,
                 ..InstanceLimits::default()
-            }
-        }),
+            }),
         ..ExecutionLimits::default()
     };
     let max_req_bytes = manifest_max_req

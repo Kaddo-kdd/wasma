@@ -98,8 +98,8 @@ pub struct InitArgs {
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Args)]
 pub struct ExecArgs {
-    /// Path to the compiled WASI Command .wasm component.
-    #[arg(help = "Path to the compiled WASI Command .wasm component")]
+    /// Path to a compiled WASI Command .wasm component or `ApplicationManifest` (.yaml).
+    #[arg(help = "Path to a compiled WASI Command .wasm component or ApplicationManifest (.yaml)")]
     pub component: PathBuf,
 
     /// Authorize stdin, stdout and stderr streams.

@@ -12,6 +12,7 @@ use wasma_runtime::{
     HttpMethod, HttpRequest, HttpRouter, InstanceLimits,
 };
 
+use crate::commands::exec::resolve_manifest_wasm;
 use crate::output::{CliDiagnostic, CliExitCode, ErrorCategory, OutputFormat, emit_diagnostic};
 
 /// Options controlling `wasma serve`.
@@ -94,8 +95,26 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
             );
             return emit_diagnostic(format, &diag, CliExitCode::DomainFailure);
         };
+        let Some(resolved_wasm) =
+            resolve_manifest_wasm(base_dir, &entry_comp.name, &entry_comp.source)
+        else {
+            let diag = CliDiagnostic::new(
+                "serve",
+                "E_APP_NOT_BUILT",
+                ErrorCategory::Io,
+                format!(
+                    "Compiled WASM artifact for component '{}' not found. Run 'wasma build {} --output {}/dist' first.",
+                    entry_comp.name,
+                    target_path.display(),
+                    base_dir.display()
+                ),
+                CliExitCode::UsageOrIoError,
+            )
+            .with_artifact(target_path.display().to_string());
+            return emit_diagnostic(format, &diag, CliExitCode::UsageOrIoError);
+        };
         (
-            base_dir.join(&entry_comp.source),
+            resolved_wasm,
             manifest.entrypoint.function.clone(),
             manifest.limits.fuel,
             manifest.limits.max_memory_bytes,

@@ -119,21 +119,25 @@ Genera `wasma.app.yaml` (`kind: cli`), `specification.md`, `component.json` y `t
 
 ```sh
 wasma verify mi-cli/wasma.app.yaml
-wasma build mi-cli/component.json -o mi-cli/app.wasm
-wasma test --component mi-cli/app.wasm --suite mi-cli/tests/suite.yaml
+wasma build mi-cli/wasma.app.yaml --output mi-cli/dist
+wasma test --component mi-cli/dist/app.wasm --suite mi-cli/tests/suite.yaml
 ```
 
-#### Paso 3 — Inspeccionar y ejecutar (`wasma run`)
+#### Paso 3 — Ejecutar con `wasma exec` (vía manifiesto) o `wasma run`
 
 ```sh
-wasma inspect mi-cli/app.wasm
-wasma run --component mi-cli/app.wasm --function compute_discount 2000 5
+# Opción 1: ejecutar directamente usando el manifiesto wasma.app.yaml (aplica los límites del manifiesto)
+wasma exec mi-cli/wasma.app.yaml -- 2000 5
+
+# Opción 2: invocar la función exportada explícitamente sobre el .wasm
+wasma inspect mi-cli/dist/app.wasm
+wasma run --component mi-cli/dist/app.wasm --function compute_discount 2000 5
 ```
 
 También puedes pasar los argumentos en formato JSON y fijar un presupuesto de fuel:
 
 ```sh
-wasma run --component mi-cli/app.wasm --function compute_discount --args-json "[2000, 5]" --fuel 100000
+wasma run --component mi-cli/dist/app.wasm --function compute_discount --args-json "[2000, 5]" --fuel 100000
 ```
 
 ### Modalidad B — Componentes WASI Command (`wasma exec`)

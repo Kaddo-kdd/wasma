@@ -46,10 +46,10 @@ curl -X POST http://127.0.0.1:8080/discount \
   -H "Content-Type: application/json" \
   -d "[2000, 5]"
 
-# 4. Crear y ejecutar una app CLI desde plantilla
+# 4. Crear y ejecutar una app CLI desde plantilla (vía manifiesto o run)
 wasma init mi-cli --template cli
-wasma build mi-cli/component.json -o mi-cli/app.wasm
-wasma run --component mi-cli/app.wasm --function compute_discount 2000 5
+wasma build mi-cli/wasma.app.yaml --output mi-cli/dist
+wasma exec mi-cli/wasma.app.yaml -- 2000 5
 
 # 5. Ejecutar un componente WASI Command (wasi:cli/run) con permisos explícitos
 wasma exec app.wasm --allow-stdio --env MODE=prod --dir ./data:/data:ro --fuel 200000 -- arg1

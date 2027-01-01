@@ -112,6 +112,7 @@ references:
   - knowledge/tech/decisions/ADR-017-semantic-ir-v09-operaciones-string.md
   - knowledge/tech/decisions/ADR-018-composicion-multicomponente-observabilidad.md
   - knowledge/tech/decisions/ADR-019-promocion-semantic-ir-v1-0-estable.md
+  - knowledge/tech/decisions/ADR-020-arquitectura-http-dual-y-reconciliacion-wasi-http.md
   - knowledge/tech/application-ir-traceability-matrix.md
 ---
 
@@ -144,6 +145,8 @@ La lógica de negocio se mantiene desacoplada de HTTP, CLI y capacidades externa
 Las brechas candidatas se gestionan en `INI-030` (`WI-CANDIDATE-005..011`) y se materializan solo cuando un spike o aplicación de referencia demuestre su necesidad concreta.
 
 ## 4. Mapa de releases (reconciliado con `v0.4.0` publicada)
+
+> **Reconciliación M3 / `EP-019` (`ADR-020`, 2027-01-01):** Tras auditar `WI-028` y `WI-030` en `v0.5.3`, se formaliza la arquitectura HTTP dual (**Function-based HTTP** ya implementada + **Native WASI HTTP** pendiente) y se reabren `EP-019` e `INI-040`..`INI-043` en estado `in-progress` con los Work Items incrementales `WI-031`..`WI-037` (sin duplicar iniciativas ni perder trazabilidad). Los criterios de salida de `M3` no se consideran cerrados hasta contar con evidencia reproducible de runtime nativo `wasi:http/incoming-handler`, proveedor real `wasi:http/outgoing-handler` con guards DNS/redirecciones, endurecimiento operativo real de `wasma serve` e interoperabilidad verificada con un segundo host WASI HTTP.
 
 La versión del Semantic IR es independiente del SemVer de Wasma:
 

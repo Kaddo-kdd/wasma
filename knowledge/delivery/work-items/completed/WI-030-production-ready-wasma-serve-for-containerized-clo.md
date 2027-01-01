@@ -107,3 +107,9 @@ Habilitar `wasma serve` para operar de forma confiable detrás de balanceadores 
 - `cargo test -p wasma-cli --lib serve`: **2/2** (`try_acquire_slot` backpressure + `resolve_bind_addr`).
 - `cargo clippy --workspace --all-targets -- -D warnings`: **0 warnings**.
 - `website/scripts/checks.test.mjs`: **14/14** aprobados.
+
+## 8. Reconciliación operativa (`ADR-020`, 2027-01-01)
+
+`WI-030` se preserva en estado histórico `completed` por su entrega incremental sobre la modalidad **Function-based HTTP** (`max_concurrency` en vuelo, `socket_timeout_ms`, `/healthz`/`/readyz`, `PORT`, `X-Request-Id`, logs JSON, listener de señales y ejemplo `examples/aws-container-api/`).
+
+La auditoría de endurecimiento operativo (`ADR-020`) identificó brechas pendientes para declarar operación productiva validada: creación no acotada de hilos en `accept()`, parser HTTP/1.1 manual sin límites de headers/request-line, precedencia de flags CLI que puede debilitar límites del manifiesto, `/readyz` no independiente de `/healthz`, ausencia de pruebas con señales OS reales, validación SHA-256 al arranque, pruebas de carga/soak y smoke test sobre imagen Docker real. Estas brechas se gestionan en `WI-034` (`INI-043`) y `WI-037` (`INI-043`).

@@ -3,8 +3,8 @@ type: capabilities
 project_state: active
 generated_by: kaddo-bootstrap
 refined_by: capability-agent
-reconciled_at: 2026-12-31
-reconciled_by: INI-011
+reconciled_at: 2027-01-01
+reconciled_by: ADR-020
 template_version: 1
 ---
 
@@ -20,10 +20,10 @@ Wasma separa construcción asistida por IA de verificación, compilación y ejec
 
 ## Capability Map
 
-### Semantic IR Verification (`[implemented]`)
-- **Description:** Verificación estática de documentos Semantic IR v0.5 (tipos, aridad, operaciones, contratos WIT) con diagnósticos localizados; rechazo *fail-explicit* antes de compilar. IR v0.6 (`string` y errores) disponible bajo `--experimental`.
-- **Modules:** `crates/ir/src/**/*.rs`
-- **Evidence:** Pruebas unitarias e integración en `crates/ir` en verde en CI multi-OS.
+### Semantic IR Verification (`[implemented — v1.0 stable]`)
+- **Description:** Verificación estática de documentos Semantic IR `v0.5`–`v1.0` (`ADR-019`, `v1.0` estable por defecto con retrocompatibilidad `v0.1`–`v0.9`, JSON Schema versionado `ir.schema.v1.0.json`, tipos `i32`/`i64`/`bool`/`string`/`Record`/`result`/`option`/`list<T>`) con diagnósticos localizados; rechazo *fail-explicit* antes de compilar.
+- **Modules:** `crates/ir/src/**/*.rs`, `crates/ir/schemas/ir.schema.v1.0.json`
+- **Evidence:** Suite de conformidad multi-versión (`crates/runtime/tests/ir_v1_0_conformance.rs`) y pruebas de `crates/ir` en verde en CI multi-OS.
 
 ### Deterministic Component Compilation (`[implemented]`)
 - **Description:** Compilación determinista de Semantic IR verificada a WebAssembly Component Model con contratos WIT, validación de bytes, inspección WAT y cálculo SHA-256.
@@ -70,3 +70,21 @@ Wasma separa construcción asistida por IA de verificación, compilación y ejec
 ### Developer Adoption & Ecosystem Validation (`[in-progress — PLAN-002 M5]`)
 - **Description:** Posicionamiento por casos de uso en `wasma.org`, piloto externo (`AN-075`), *Wasma Community Challenge*, ciclo de feedback basado en evidencia y recursos educativos.
 - **Initiatives:** `INI-025`..`INI-029` (`EP-014`).
+
+### Function-based HTTP Serving (`[implemented — WI-028 / WI-030, hardening pending in WI-034]`)
+- **Description:** Modalidad HTTP 1 (`ADR-020`): exposición de funciones puras WebAssembly vía `HttpAppHost` + `HttpRouter` + `wasma serve` con `Store` efímero por solicitud, límites de fuel/memoria/payload, `max_concurrency` (`503`), `/healthz`/`/readyz`, `PORT`, `X-Request-Id`, logs JSON estructurados y `run_http_test_suite` offline.
+- **Modules:** `crates/runtime/src/http.rs`, `crates/cli/src/commands/serve.rs`, `examples/aws-container-api/`
+- **Evidence:** `http_platform` (3/3), `http_serve_cli` (1/1), `serve_cloud_readiness_test` (1/1), `commands::serve::tests` (2/2). Brechas de endurecimiento productivo (aceptación/pool acotado, biblioteca HTTP madura, strictest-wins, señales OS reales, integridad al arranque, carga/soak y smoke Docker real) en `WI-034` (`INI-043`).
+
+### Native WASI HTTP Runtime (`[planned / in-progress — INI-040, WI-031, WI-032]`)
+- **Description:** Modalidad HTTP 2 (`ADR-020`): ejecución nativa de componentes `wasi:http/incoming-handler@0.2.x` mediante `wasmtime-wasi-http` con ciclo de vida completo de recursos WIT, `Store`/`ResourceTable` efímeros, enlace selectivo `Requested ∩ Granted` e interoperabilidad con componentes externos.
+- **Initiatives / WIs:** `INI-040` (`WI-031` spike, `WI-032` runtime nativo).
+
+### Authorized Outgoing HTTP Capability (`[partial — policy/mock implemented in WI-028; real provider planned in WI-033]`)
+- **Description:** `OutgoingHttpPolicy` (allowlist sintáctica + bloqueo estático SSRF) y `MockHttpProvider` offline implementados; pendiente proveedor real `wasi:http/outgoing-handler` con verificación post-DNS, validación de redirecciones y presupuestos externos independientes del fuel.
+- **Modules:** `crates/runtime/src/http.rs`
+- **Initiatives / WIs:** `INI-042` (`WI-033`).
+
+### WASI Application Adapter Generation & Multi-Host Conformance (`[planned — INI-041 / INI-043, WI-035..WI-037]`)
+- **Description:** Generación determinista/composición de adaptadores `wasi:http/incoming-handler` y CLI reutilizando componentes de negocio puros sin romper `Semantic IR v1.0`, actualización de la skill oficial de Wasma y validación E2E multi-host (Wasma + segundo host WASI HTTP).
+- **Initiatives / WIs:** `INI-041` (`WI-035`, `WI-036`), `INI-043` (`WI-037`).

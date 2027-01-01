@@ -3,8 +3,8 @@ type: current-state
 project_state: active
 generated_by: kaddo-bootstrap
 refined_by: architecture-agent
-reconciled_at: 2026-12-31
-reconciled_by: INI-011
+reconciled_at: 2027-01-01
+reconciled_by: ADR-020
 template_version: 1
 ---
 
@@ -65,9 +65,9 @@ Especificación Markdown ──▶ Agente IA / Proveedor LLM (build-time) ──
 - **Dependencias internas:** Únicamente `wasma-ir` (sin dependencia de compilador ni LLM; auditado en CI).
 
 ### `crates/cli` (`wasma-cli` → binario `wasma`)
-- **Estado:** Implementado (versión `0.1.0` en `Cargo.toml`).
-- **Responsabilidad:** Subcomandos `build`, `verify`, `test`, `run` (con `--fuel`, `--max-memory-bytes`, `--max-table-elements`, `--verify`), `publish`, salida `--format json` e integración HTTP real de LLM (`--mode real`, sin fallback silencioso).
-- **Brechas conocidas (abordadas en `PLAN-002` M2):** No dispone aún de `wasma inspect` (`GAP-04`) ni de conversión de argumentos guiada por el contrato WIT (`GAP-05`).
+- **Estado:** Implementado (versión `0.5.3` en `Cargo.toml`).
+- **Responsabilidad:** Subcomandos `init`, `build`, `verify`, `test`, `run`, `exec`, `serve`, `inspect`, `profile`, `publish`, salida `--format json` e integración HTTP real de LLM (`--mode real`, sin fallback silencioso).
+- **Estado HTTP reconciliado (`ADR-020`):** `wasma serve` implementa la modalidad **Function-based HTTP** (`WI-028`, `WI-030`) con `Store` efímero por solicitud, `max_concurrency`, `socket_timeout_ms`, `/healthz`, `PORT`, `X-Request-Id` y logs JSON. Quedan pendientes en `EP-019` (`WI-031`..`WI-037`): runtime nativo `wasi:http/incoming-handler` (`wasmtime-wasi-http`), proveedor saliente real `wasi:http/outgoing-handler` con DNS/redirecciones SSRF, endurecimiento productivo de `wasma serve` (pool acotado desde aceptación, biblioteca HTTP madura, strictest-wins, readiness independiente, señales reales, integridad al arranque, carga/soak y smoke Docker real), generación determinista de adaptadores WASI HTTP y conformidad multi-host.
 
 ### `website/` (`wasma-website` → `wasma.org`)
 - **Estado:** Implementado (versión `0.2.0` en `website/package.json`), desplegado en Astro + Starlight.
@@ -90,6 +90,8 @@ Todas las decisiones arquitectónicas están materializadas en `knowledge/tech/d
 - **ADR-006:** Empaquetado, firma Minisign y verificación offline de releases.
 - **ADR-007:** Plataforma operativa inicial de Wasma.
 - **ADR-008:** Identidad técnica y migración de `agent-native` a `wasma`.
+- **ADR-013..ADR-019:** Arquitectura WASI-first (`ADR-013`), manifiesto declarativo (`ADR-014`), proveedores de capacidades y presupuestos externos (`ADR-015`), estabilización IR `v0.7`–`v0.9` (`ADR-016`, `ADR-017`), composición multicomponente (`ADR-018`) y promoción de `Semantic IR v1.0` estable (`ADR-019`).
+- **ADR-020:** Arquitectura HTTP dual (Function-based HTTP preservada + Native WASI HTTP) y reconciliación de `EP-019` (`INI-040`..`INI-043`, `WI-031`..`WI-037`).
 
 ## Infrastructure & Release Governance
 

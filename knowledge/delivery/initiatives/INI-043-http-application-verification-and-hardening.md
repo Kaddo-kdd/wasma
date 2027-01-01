@@ -2,70 +2,81 @@
 type: initiative
 id: INI-043
 title: HTTP Application Verification and Hardening
-status: completed
-knowledge_level: K2
+status: in-progress
+knowledge_level: K3
 domains:
   - http
   - testing
   - security
-related_capabilities: []
+  - operations
+related_capabilities:
+  - HTTP Production Hardening
+  - Interoperability & E2E Conformance
 created_at: '2027-01-01'
+reconciled_at: '2027-01-01'
 external_links: []
 horizon: M3 (3-4 weeks)
-priority: P1
+priority: P0
 epic: EP-019
 candidates:
   - id: WI-CANDIDATE-001
     title: "Declarative HTTP Request/Response Test Schema"
     type: feature
     suggested_knowledge_level: K2
-    expected_value: "Esquema YAML para probar solicitudes/respuestas HTTP sin levantar sockets reales."
+    expected_value: "Esquema YAML para probar solicitudes/respuestas HTTP sin levantar sockets reales (base Rust en WI-028; integración E2E dual en WI-037)."
+    materialized_as: WI-037
   - id: WI-CANDIDATE-002
     title: "HTTP Contract and Status Code Assertions"
     type: feature
     suggested_knowledge_level: K2
-    expected_value: "Validar códigos de estado, headers, esquemas de body y errores controlados."
+    expected_value: "Validar códigos de estado, headers, esquemas de body y errores controlados en ambas modalidades HTTP."
+    materialized_as: WI-037
   - id: WI-CANDIDATE-003
     title: "External Service Failure Simulation"
     type: feature
     suggested_knowledge_level: K2
     expected_value: "Probar resiliencia ante 5xx, timeouts y respuestas truncadas de servicios externos."
+    materialized_as: WI-037
   - id: WI-CANDIDATE-004
-    title: "Request and Response Streaming Limits"
-    type: feature
-    suggested_knowledge_level: K2
-    expected_value: "Verificar contención de cuerpos grandes y streams lentos."
-  - id: WI-CANDIDATE-005
-    title: "HTTP Concurrency and Instance Isolation"
+    title: "HTTP Production Hardening (Accept/Pool Bounds, Protocol Limits, Strictest-Wins, Signals, Integrity & Container Smoke)"
     type: feature
     suggested_knowledge_level: K3
-    expected_value: "Validar aislamiento por solicitud bajo concurrencia acotada."
+    expected_value: "Cerrar las brechas operativas de WI-030 en wasma serve con pruebas reproducibles de saturación, apagado real y contenedor Docker."
+    materialized_as: WI-034
+  - id: WI-CANDIDATE-005
+    title: "HTTP Concurrency and Instance Isolation (WI-030 baseline)"
+    type: feature
+    suggested_knowledge_level: K3
+    expected_value: "Base inicial de concurrencia y /healthz entregada en WI-030; endurecimiento acotado desde aceptación en WI-034."
+    materialized_as: WI-030
   - id: WI-CANDIDATE-006
-    title: "HTTP Integration and Negative Security Tests"
+    title: "Reference WASI HTTP App & Multi-Host Interoperability Conformance"
     type: chore
-    suggested_knowledge_level: K2
-    expected_value: "Suite negativa de SSRF, capacidades denegadas e interoperabilidad con host WASI HTTP adicional."
+    suggested_knowledge_level: K3
+    expected_value: "Aplicación HTTP de referencia verificada en Wasma y en al menos otro host WASI HTTP documentando garantías por runtime."
+    materialized_as: WI-037
 ---
 
 # HTTP Application Verification and Hardening
 
 ## Goal
 
-Establecer pruebas declarativas y endurecimiento de seguridad, streaming y aislamiento para aplicaciones HTTP.
+Endurecer `wasma serve` para operación productiva verificada (concurrencia acotada desde aceptación, biblioteca HTTP madura, límites strictest-wins, readiness vs liveness, señales reales, integridad al arranque, pruebas de carga/soak y smoke test sobre imagen Docker real) y demostrar conformidad E2E e interoperabilidad multi-host con una aplicación HTTP de referencia (`ADR-020`).
 
 ## Scope
 
-Esquema YAML de pruebas HTTP, aserciones de status/contrato, simulación de fallos externos, límites de streaming, concurrencia/aislamiento e interoperabilidad con host externo.
+Endurecimiento productivo de `wasma serve`, evaluación de biblioteca HTTP madura en Rust, pruebas de carga/saturación/drenaje real, validación de contenedor Docker real, aplicación HTTP de referencia E2E y conformidad en Wasma + otro host WASI HTTP.
+
+## Reconciliation (`ADR-020`, 2027-01-01)
+
+Reabierta desde `completed` a `in-progress`: `WI-028` entregó `run_http_test_suite` offline y `WI-030` entregó una base inicial de `wasma serve` + `Dockerfile`, pero faltan el endurecimiento operativo completo (`WI-034`) y la conformidad E2E multi-host (`WI-037`).
 
 ## Dependencies
 
-INI-041, INI-042, INI-036.
+INI-040 (`WI-032`), INI-041 (`WI-036`), INI-042 (`WI-033`), INI-036, WI-030, ADR-020.
 
-## Work Item Candidates
+## Work Item Candidates & Materialized Work Items
 
-- **WI-CANDIDATE-001** (`feature` / `K2`): Declarative HTTP Request/Response Test Schema — Esquema YAML para probar solicitudes/respuestas HTTP sin levantar sockets reales.
-- **WI-CANDIDATE-002** (`feature` / `K2`): HTTP Contract and Status Code Assertions — Validar códigos de estado, headers, esquemas de body y errores controlados.
-- **WI-CANDIDATE-003** (`feature` / `K2`): External Service Failure Simulation — Probar resiliencia ante 5xx, timeouts y respuestas truncadas de servicios externos.
-- **WI-CANDIDATE-004** (`feature` / `K2`): Request and Response Streaming Limits — Verificar contención de cuerpos grandes y streams lentos.
-- **WI-CANDIDATE-005** (`feature` / `K3`): HTTP Concurrency and Instance Isolation — Validar aislamiento por solicitud bajo concurrencia acotada.
-- **WI-CANDIDATE-006** (`chore` / `K2`): HTTP Integration and Negative Security Tests — Suite negativa de SSRF, capacidades denegadas e interoperabilidad con host WASI HTTP adicional.
+- **WI-CANDIDATE-004** (`feature` / `K3` → **`WI-034`**, `ready`, P0): HTTP Server Production Hardening (Bounded Accept/Pool, Mature HTTP Library, Strictest-Wins Limits, Readiness vs Liveness, Real Signals, Startup Integrity, Load/Soak & Real Container Smoke).
+- **WI-CANDIDATE-001 / 002 / 003 / 006** (`chore` / `K3` → **`WI-037`**, `ready`, P1): Reference WASI HTTP Application & Multi-Host Interoperability Conformance.
+- **WI-CANDIDATE-005** (`feature` / `K2` → **`WI-028`**, **`WI-030`**, `completed`, histórico): Línea base `run_http_test_suite` y `wasma serve` cloud-readiness inicial.

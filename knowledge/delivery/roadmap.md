@@ -6,7 +6,7 @@ generated_by: roadmap-agent
 knowledge_level: K3
 project_state: ai-assisted
 refined_by: roadmap-agent
-updated_at: 2026-10-17
+updated_at: 2027-01-01
 ---
 
 # Roadmap — Agent-Native
@@ -94,6 +94,7 @@ Fuentes:
 | INIT-08-03 | Caché de componentes y warm pool | medium | INIT-06-03, INIT-08-02 | Decisión de no adopción documentada; Store/instancia fresca preservados | completed (AN-063, AN-064) |
 | INIT-08-04 | Concurrencia host-side (workers) | low | INIT-06-03, INIT-08-01, AN-055 | Workers acotados con aislamiento, backpressure y caracterización controlada | completed (AN-065, AN-066, AN-067) |
 | **INI-009** | **Public Release, Technical Identity & Developer Adoption** | high | INI-001..INI-008 | Wasma v0.1.0 publicado bajo identidad técnica coherente, distribución verificable y adopción externa validada | planned (10 de 12 completados, 83.3 %) |
+| **PLAN-003 / EP-019** | **WASI HTTP Conformance, Interoperability & Production Hardening (`INI-040`..`INI-043`)** | high (P0/P1) | ADR-013, ADR-020, WI-028, WI-030 | Arquitectura HTTP dual (Function-based HTTP preservada + Native WASI HTTP `incoming-handler`/`outgoing-handler` real, hardening productivo `wasma serve`, generación determinista de adaptadores e interoperabilidad multi-host) | **in-progress (reconciliado 2027-01-01; `WI-031`..`WI-037` en `ready`)** |
 | **Diferido** | Interoperabilidad con componentes WIT externos | — | — | Objetivo arquitectónico; sin iniciativa activa | diferido |
 
 Total: 8 bloques completados (núcleo técnico), 1 iniciativa activa de adopción y release (INI-009: 10 completados, 2 candidatos) y 1 objetivo diferido.

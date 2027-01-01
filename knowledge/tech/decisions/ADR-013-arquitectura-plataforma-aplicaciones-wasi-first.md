@@ -3,7 +3,7 @@
 - **Estado:** Aceptado (Línea base de `PLAN-003` M0 — `WI-023` / `INI-031`)
 - **Fecha:** 2027-01-01
 - **Plan / Épica:** `PLAN-003` / `EP-015`
-- **Relacionado con:** `ADR-001`, `ADR-002`, `ADR-004`, `ADR-005`, `ADR-009`, `ADR-010`, `ADR-011`, `ADR-012`
+- **Relacionado con:** `ADR-001`, `ADR-002`, `ADR-004`, `ADR-005`, `ADR-009`, `ADR-010`, `ADR-011`, `ADR-012`, `ADR-020`
 
 ---
 

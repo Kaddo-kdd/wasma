@@ -36,3 +36,9 @@ affected_modules:
 - [x] **AC-02 (`INI-042` — SSRF & Outbound Policy):** `OutgoingHttpPolicy` deny-by-default con allowlist explícita de destinos/esquemas/métodos/headers y bloqueo incondicional por defecto de loopback, RFC1918, ULA/link-local IPv6 y metadatos cloud (`169.254.169.254`), integrado en `MockHttpProvider`.
 - [x] **AC-03 (`INI-043` — Pruebas declarativas):** `HttpTestCase` y `run_http_test_suite` sin sockets reales, validando status `200`/`400`/`404`/`413` y contenido de respuesta.
 - [x] **AC-04 (Pruebas y calidad):** `http_platform` (3/3), `http_serve_cli` (1/1 TCP E2E real) y `cargo clippy --workspace --all-targets -- -D warnings` en verde.
+
+## Reconciliación arquitectónica (`ADR-020`, 2027-01-01)
+
+`WI-028` se preserva en estado histórico `completed` como evidencia de la línea base **Function-based HTTP** (`HttpAppHost`, `HttpRouter`, `wasma serve`), `OutgoingHttpPolicy` sintáctica, `MockHttpProvider` offline y `run_http_test_suite`.
+
+La auditoría contra `ADR-013` y `PLAN-003` M3 confirmó que `WI-028` **no** completó `wasmtime-wasi-http`, `wasi:http/incoming-handler`, `wasi:http/outgoing-handler` real con DNS/redirecciones, generación de adaptadores WASI HTTP ni interoperabilidad multi-host. En consecuencia, `EP-019` e `INI-040`..`INI-043` fueron reconciliadas a `in-progress` y las brechas pendientes se materializaron en `WI-031`..`WI-037` (ver `ADR-020`).

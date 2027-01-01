@@ -1061,6 +1061,7 @@ fn emit_expr(
     let i64_s0 = rec_ptr_local + 4;
     let i64_s1 = rec_ptr_local + 5;
     let i64_s2 = rec_ptr_local + 6;
+    let i64_s3 = rec_ptr_local + 7;
     let is_v06_plus = ctx.ir_version == "0.6" || ctx.ir_version == "0.7";
 
     let obj = expr.as_object().unwrap();
@@ -2157,6 +2158,235 @@ fn emit_expr(
             }
             func.instruction(&Instruction::LocalGet(s1));
         }
+        "mul_div_round" => {
+            let rounding = obj["rounding"].as_str().unwrap();
+            emit_expr(
+                &obj["value"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            func.instruction(&Instruction::LocalSet(i64_s0));
+            emit_expr(
+                &obj["numerator"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            func.instruction(&Instruction::LocalSet(i64_s1));
+            emit_expr(
+                &obj["denominator"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            func.instruction(&Instruction::LocalSet(i64_s3));
+
+            emit_align_bump_8(func);
+            func.instruction(&Instruction::GlobalGet(0));
+            func.instruction(&Instruction::LocalTee(s1));
+            func.instruction(&Instruction::I32Const(16));
+            func.instruction(&Instruction::I32Add);
+            func.instruction(&Instruction::GlobalSet(0));
+
+            let emit_err = |msg: &str, f: &mut Function| {
+                emit_static_string_desc(msg, s0, f);
+                f.instruction(&Instruction::LocalGet(s1));
+                f.instruction(&Instruction::I32Const(1));
+                f.instruction(&Instruction::I32Store(MemArg {
+                    offset: 0,
+                    align: 2,
+                    memory_index: 0,
+                }));
+                f.instruction(&Instruction::LocalGet(s1));
+                f.instruction(&Instruction::LocalGet(s0));
+                f.instruction(&Instruction::I32Load(MemArg {
+                    offset: 0,
+                    align: 2,
+                    memory_index: 0,
+                }));
+                f.instruction(&Instruction::I32Store(MemArg {
+                    offset: 8,
+                    align: 2,
+                    memory_index: 0,
+                }));
+                f.instruction(&Instruction::LocalGet(s1));
+                f.instruction(&Instruction::LocalGet(s0));
+                f.instruction(&Instruction::I32Load(MemArg {
+                    offset: 4,
+                    align: 2,
+                    memory_index: 0,
+                }));
+                f.instruction(&Instruction::I32Store(MemArg {
+                    offset: 12,
+                    align: 2,
+                    memory_index: 0,
+                }));
+            };
+
+            let emit_ok = |val_local: u32, f: &mut Function| {
+                f.instruction(&Instruction::LocalGet(s1));
+                f.instruction(&Instruction::I32Const(0));
+                f.instruction(&Instruction::I32Store(MemArg {
+                    offset: 0,
+                    align: 2,
+                    memory_index: 0,
+                }));
+                f.instruction(&Instruction::LocalGet(s1));
+                f.instruction(&Instruction::LocalGet(val_local));
+                f.instruction(&Instruction::I64Store(MemArg {
+                    offset: 8,
+                    align: 3,
+                    memory_index: 0,
+                }));
+            };
+
+            // Step 1: denominator == 0 -> Err("division_by_zero")
+            func.instruction(&Instruction::LocalGet(i64_s3));
+            func.instruction(&Instruction::I64Eqz);
+            func.instruction(&Instruction::If(BlockType::Empty));
+            emit_err("division_by_zero", func);
+            func.instruction(&Instruction::Else);
+
+            // Step 2: checked multiply i64_s0 * i64_s1 -> i64_s2 (s2 = 1 if overflow)
+            func.instruction(&Instruction::I32Const(0));
+            func.instruction(&Instruction::LocalSet(s2));
+            func.instruction(&Instruction::LocalGet(i64_s0));
+            func.instruction(&Instruction::I64Eqz);
+            func.instruction(&Instruction::LocalGet(i64_s1));
+            func.instruction(&Instruction::I64Eqz);
+            func.instruction(&Instruction::I32Or);
+            func.instruction(&Instruction::If(BlockType::Empty));
+            func.instruction(&Instruction::I64Const(0));
+            func.instruction(&Instruction::LocalSet(i64_s2));
+            func.instruction(&Instruction::Else);
+            // Check MIN * -1
+            func.instruction(&Instruction::LocalGet(i64_s0));
+            func.instruction(&Instruction::I64Const(i64::MIN));
+            func.instruction(&Instruction::I64Eq);
+            func.instruction(&Instruction::LocalGet(i64_s1));
+            func.instruction(&Instruction::I64Const(-1));
+            func.instruction(&Instruction::I64Eq);
+            func.instruction(&Instruction::I32And);
+            func.instruction(&Instruction::LocalGet(i64_s1));
+            func.instruction(&Instruction::I64Const(i64::MIN));
+            func.instruction(&Instruction::I64Eq);
+            func.instruction(&Instruction::LocalGet(i64_s0));
+            func.instruction(&Instruction::I64Const(-1));
+            func.instruction(&Instruction::I64Eq);
+            func.instruction(&Instruction::I32And);
+            func.instruction(&Instruction::I32Or);
+            func.instruction(&Instruction::If(BlockType::Empty));
+            func.instruction(&Instruction::I32Const(1));
+            func.instruction(&Instruction::LocalSet(s2));
+            func.instruction(&Instruction::Else);
+            func.instruction(&Instruction::LocalGet(i64_s0));
+            func.instruction(&Instruction::LocalGet(i64_s1));
+            func.instruction(&Instruction::I64Mul);
+            func.instruction(&Instruction::LocalTee(i64_s2));
+            func.instruction(&Instruction::LocalGet(i64_s1));
+            func.instruction(&Instruction::I64DivS);
+            func.instruction(&Instruction::LocalGet(i64_s0));
+            func.instruction(&Instruction::I64Ne);
+            func.instruction(&Instruction::If(BlockType::Empty));
+            func.instruction(&Instruction::I32Const(1));
+            func.instruction(&Instruction::LocalSet(s2));
+            func.instruction(&Instruction::End);
+            func.instruction(&Instruction::End);
+            func.instruction(&Instruction::End);
+
+            // Check overflow flag or (product == MIN && den == -1)
+            func.instruction(&Instruction::LocalGet(s2));
+            func.instruction(&Instruction::LocalGet(i64_s2));
+            func.instruction(&Instruction::I64Const(i64::MIN));
+            func.instruction(&Instruction::I64Eq);
+            func.instruction(&Instruction::LocalGet(i64_s3));
+            func.instruction(&Instruction::I64Const(-1));
+            func.instruction(&Instruction::I64Eq);
+            func.instruction(&Instruction::I32And);
+            func.instruction(&Instruction::I32Or);
+            func.instruction(&Instruction::If(BlockType::Empty));
+            emit_err("overflow", func);
+            func.instruction(&Instruction::Else);
+
+            // i64_s0 = product / den
+            func.instruction(&Instruction::LocalGet(i64_s2));
+            func.instruction(&Instruction::LocalGet(i64_s3));
+            func.instruction(&Instruction::I64DivS);
+            func.instruction(&Instruction::LocalSet(i64_s0));
+
+            if rounding == "half_up" {
+                // i64_s1 = abs(product % den)
+                func.instruction(&Instruction::LocalGet(i64_s2));
+                func.instruction(&Instruction::LocalGet(i64_s3));
+                func.instruction(&Instruction::I64RemS);
+                func.instruction(&Instruction::LocalTee(i64_s1));
+                func.instruction(&Instruction::I64Const(0));
+                func.instruction(&Instruction::I64LtS);
+                func.instruction(&Instruction::If(BlockType::Empty));
+                func.instruction(&Instruction::I64Const(0));
+                func.instruction(&Instruction::LocalGet(i64_s1));
+                func.instruction(&Instruction::I64Sub);
+                func.instruction(&Instruction::LocalSet(i64_s1));
+                func.instruction(&Instruction::End);
+
+                // s3 = 1 if (product ^ den) >= 0 (same sign), else 0
+                func.instruction(&Instruction::LocalGet(i64_s2));
+                func.instruction(&Instruction::LocalGet(i64_s3));
+                func.instruction(&Instruction::I64Xor);
+                func.instruction(&Instruction::I64Const(0));
+                func.instruction(&Instruction::I64GeS);
+                func.instruction(&Instruction::LocalSet(s3));
+
+                // i64_s3 = abs(den)
+                func.instruction(&Instruction::LocalGet(i64_s3));
+                func.instruction(&Instruction::I64Const(0));
+                func.instruction(&Instruction::I64LtS);
+                func.instruction(&Instruction::If(BlockType::Empty));
+                func.instruction(&Instruction::I64Const(0));
+                func.instruction(&Instruction::LocalGet(i64_s3));
+                func.instruction(&Instruction::I64Sub);
+                func.instruction(&Instruction::LocalSet(i64_s3));
+                func.instruction(&Instruction::End);
+
+                // round if abs_rem >= abs_den - (abs_den / 2)
+                func.instruction(&Instruction::LocalGet(i64_s1));
+                func.instruction(&Instruction::LocalGet(i64_s3));
+                func.instruction(&Instruction::LocalGet(i64_s3));
+                func.instruction(&Instruction::I64Const(2));
+                func.instruction(&Instruction::I64DivS);
+                func.instruction(&Instruction::I64Sub);
+                func.instruction(&Instruction::I64GeS);
+                func.instruction(&Instruction::If(BlockType::Empty));
+                func.instruction(&Instruction::LocalGet(s3));
+                func.instruction(&Instruction::If(BlockType::Empty));
+                func.instruction(&Instruction::LocalGet(i64_s0));
+                func.instruction(&Instruction::I64Const(1));
+                func.instruction(&Instruction::I64Add);
+                func.instruction(&Instruction::LocalSet(i64_s0));
+                func.instruction(&Instruction::Else);
+                func.instruction(&Instruction::LocalGet(i64_s0));
+                func.instruction(&Instruction::I64Const(1));
+                func.instruction(&Instruction::I64Sub);
+                func.instruction(&Instruction::LocalSet(i64_s0));
+                func.instruction(&Instruction::End);
+                func.instruction(&Instruction::End);
+            }
+
+            emit_ok(i64_s0, func);
+            func.instruction(&Instruction::End);
+            func.instruction(&Instruction::End);
+            func.instruction(&Instruction::LocalGet(s1));
+        }
         "option.some" | "option.none" => {
             let known_recs: HashSet<String> = ctx.records.keys().cloned().collect();
             let opt_ty = IrType::from_str_for_version(
@@ -2387,7 +2617,7 @@ fn infer_expr_type(
         }
         "add" | "sub" | "mul" | "div_s" => infer_expr_type(obj.get("left")?, param_types, ctx),
         "eq" | "lt_s" | "gte_s" | "and" | "or" | "not" => Some(IrType::Bool),
-        "checked_add" | "checked_sub" | "checked_mul" | "checked_div" => {
+        "checked_add" | "checked_sub" | "checked_mul" | "checked_div" | "mul_div_round" => {
             Some(IrType::result(IrType::I64, IrType::String))
         }
         "option.some" | "option.none" => {

@@ -236,3 +236,120 @@ fn ir_v07_i64_checked_arithmetic_let_and_option_execute_end_to_end() {
         .expect("option unwrap_or");
     assert_eq!(unwrapped, vec![Val::S64(999)]);
 }
+
+#[test]
+#[allow(clippy::too_many_lines)]
+fn ir_v07_business_arithmetic_mul_div_round_adr_011() {
+    let ir = json!({
+      "ir_version": "0.7",
+      "spec_version": 1,
+      "functions": [
+        {
+          "name": "tax_half_up",
+          "export": true,
+          "params": [
+            { "name": "cents", "type": "i64" },
+            { "name": "bps", "type": "i64" }
+          ],
+          "returns": "result<i64, string>",
+          "requirements": ["ADR011-HALF-UP"],
+          "body": {
+            "op": "mul_div_round",
+            "value": { "op": "param", "name": "cents" },
+            "numerator": { "op": "param", "name": "bps" },
+            "denominator": { "op": "const", "type": "i64", "value": 10000 },
+            "rounding": "half_up"
+          }
+        },
+        {
+          "name": "tax_trunc",
+          "export": true,
+          "params": [
+            { "name": "cents", "type": "i64" },
+            { "name": "bps", "type": "i64" }
+          ],
+          "returns": "result<i64, string>",
+          "requirements": ["ADR011-TRUNC"],
+          "body": {
+            "op": "mul_div_round",
+            "value": { "op": "param", "name": "cents" },
+            "numerator": { "op": "param", "name": "bps" },
+            "denominator": { "op": "const", "type": "i64", "value": 10000 },
+            "rounding": "trunc"
+          }
+        },
+        {
+          "name": "scale_custom",
+          "export": true,
+          "params": [
+            { "name": "v", "type": "i64" },
+            { "name": "num", "type": "i64" },
+            { "name": "den", "type": "i64" }
+          ],
+          "returns": "result<i64, string>",
+          "requirements": ["ADR011-ERRORS"],
+          "body": {
+            "op": "mul_div_round",
+            "value": { "op": "param", "name": "v" },
+            "numerator": { "op": "param", "name": "num" },
+            "denominator": { "op": "param", "name": "den" },
+            "rounding": "half_up"
+          }
+        }
+      ]
+    });
+
+    let ctx = CompileContext::default().with_experimental(true);
+    let wasm = compile_ir_to_wasm_with_context(&ir, &ctx).expect("mul_div_round IR must compile");
+    let engine = Engine::new().expect("engine");
+    let component = engine.load_component(&wasm).expect("load component");
+
+    // $19.99 (1999 cents) * 15.00% (1500 bps / 10000) = 299.85 -> half_up: 300, trunc: 299
+    assert_eq!(
+        component
+            .invoke("tax-half-up", &[Val::S64(1999), Val::S64(1500)])
+            .expect("half_up"),
+        vec![Val::Result(Ok(Some(Box::new(Val::S64(300)))))]
+    );
+    assert_eq!(
+        component
+            .invoke("tax-trunc", &[Val::S64(1999), Val::S64(1500)])
+            .expect("trunc"),
+        vec![Val::Result(Ok(Some(Box::new(Val::S64(299)))))]
+    );
+
+    // Exact .5 tie: 105 * 1 / 2 = 52.5 -> half_up: 53; negative -105 * 1 / 2 = -52.5 -> half_up: -53
+    assert_eq!(
+        component
+            .invoke("scale-custom", &[Val::S64(105), Val::S64(1), Val::S64(2)])
+            .expect("tie pos"),
+        vec![Val::Result(Ok(Some(Box::new(Val::S64(53)))))]
+    );
+    assert_eq!(
+        component
+            .invoke("scale-custom", &[Val::S64(-105), Val::S64(1), Val::S64(2)])
+            .expect("tie neg"),
+        vec![Val::Result(Ok(Some(Box::new(Val::S64(-53)))))]
+    );
+
+    // Division by zero & overflow -> explicit Err
+    assert_eq!(
+        component
+            .invoke("scale-custom", &[Val::S64(100), Val::S64(5), Val::S64(0)])
+            .expect("div zero"),
+        vec![Val::Result(Err(Some(Box::new(Val::String(
+            "division_by_zero".to_string()
+        )))))]
+    );
+    assert_eq!(
+        component
+            .invoke(
+                "scale-custom",
+                &[Val::S64(i64::MAX), Val::S64(2), Val::S64(10)]
+            )
+            .expect("overflow"),
+        vec![Val::Result(Err(Some(Box::new(Val::String(
+            "overflow".to_string()
+        )))))]
+    );
+}

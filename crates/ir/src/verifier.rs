@@ -2077,6 +2077,57 @@ fn check_expr(
             }
             Some(IrType::result(IrType::I64, IrType::String))
         }
+        "mul_div_round" if ctx.ir_version == "0.7" => {
+            for field in ["value", "numerator", "denominator"] {
+                let Some(expr_val) = obj.get(field) else {
+                    diags.push(Diagnostic {
+                        code: "E_SCHEMA_INVALID".to_string(),
+                        function: func_name.map(ToOwned::to_owned),
+                        path: format!("{path}.{field}"),
+                        message: format!("'mul_div_round' requires '{field}' operand."),
+                        expected: Some("i64 expression".to_string()),
+                        found: None,
+                    });
+                    return None;
+                };
+                let ty = check_expr(
+                    expr_val,
+                    &format!("{path}.{field}"),
+                    func_name,
+                    params,
+                    ctx,
+                    diags,
+                )?;
+                if ty != IrType::I64 {
+                    diags.push(Diagnostic {
+                        code: "E_TYPE_MISMATCH".to_string(),
+                        function: func_name.map(ToOwned::to_owned),
+                        path: format!("{path}.{field}"),
+                        message: format!(
+                            "'mul_div_round' '{field}' must be 'i64', found '{}'.",
+                            ty.as_str()
+                        ),
+                        expected: Some("i64".to_string()),
+                        found: Some(ty.as_str().to_string()),
+                    });
+                    return None;
+                }
+            }
+            let rounding = obj.get("rounding").and_then(|v| v.as_str());
+            if !matches!(rounding, Some("trunc" | "half_up")) {
+                diags.push(Diagnostic {
+                    code: "E_SCHEMA_INVALID".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.rounding"),
+                    message: "'mul_div_round' requires 'rounding' to be 'trunc' or 'half_up'."
+                        .to_string(),
+                    expected: Some("\"trunc\" | \"half_up\"".to_string()),
+                    found: obj.get("rounding").map(ToString::to_string),
+                });
+                return None;
+            }
+            Some(IrType::result(IrType::I64, IrType::String))
+        }
         "let" if ctx.ir_version == "0.7" => {
             let Some(name) = obj.get("name").and_then(|v| v.as_str()) else {
                 diags.push(Diagnostic {

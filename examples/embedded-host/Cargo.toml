@@ -1,6 +1,6 @@
 [package]
 name = "wasma-example-embedded-host"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -8,5 +8,5 @@ publish = false
 [workspace]
 
 [dependencies]
-wasma-runtime = { path = "../../crates/runtime", version = "0.4.0" }
+wasma-runtime = { path = "../../crates/runtime", version = "0.5.0" }
 wat = "1.221"

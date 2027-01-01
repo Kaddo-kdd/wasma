@@ -10,6 +10,31 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ---
 
+## [0.5.0] - 2027-01-01
+
+**Wasma Verifiable Application Platform (`PLAN-003` M0–M6) y `Semantic IR v1.0` estable (`ADR-019`)**: manifiesto declarativo de aplicaciones, proveedores de capacidades con presupuestos externos, ejecución WASI CLI (`wasma exec`), plataforma HTTP con protección SSRF (`wasma serve`), composición multi-componente con atribución de fuel y scaffolding (`wasma init --template cli|http`).
+
+### Añadido
+
+- **`Semantic IR v1.0` estable congelado (`ADR-016`, `ADR-017`, `ADR-019`):**
+  - Promoción a estable por defecto de `v0.7` (`i64`, `checked_*`, `mul_div_round`, `let`/`local`, `option<T>`), `v0.8` (`list<T>` acotado sin closures), `v0.9` (`string.is_empty`, `string.starts_with`, `string.contains`) y **`v1.0`** (`package kaddo:wasma@1.0.0;`).
+  - JSON Schema oficial congelado en `crates/ir/schemas/ir.schema.v1.0.json` con retrocompatibilidad verificada `v0.1`–`v1.0` (`crates/runtime/tests/ir_v1_0_conformance.rs`).
+- **Manifiesto de Aplicación y Build (`EP-016` / `ADR-014`):**
+  - `ApplicationManifest` (`manifest_version: "1.0"`) en `crates/runtime/src/app_manifest.rs` con verificación de grafo acíclico, intersección `Requested ∩ Granted` y soporte en `wasma verify`, `wasma inspect` y `wasma build` (emitiendo `<app>.integrity.json`).
+- **Proveedores de Capacidades, Presupuestos Externos y Mocks (`EP-017` / `ADR-015`):**
+  - `CapabilityProvider`, `CapabilityRegistry`, `CapabilityBudget`/`CapabilityMeter` independientes del fuel y `MockCapabilityProvider` con `CapabilityExpectation` en `crates/runtime/src/capabilities.rs`.
+- **Aplicaciones WASI CLI (`EP-018` / `wasma exec`):**
+  - Subcomando público `wasma exec <component.wasm> [flags] [-- args...]` con inyección explícita de `args`/`env` (sin heredar entorno del host) y `WasiPreopenedDir` deny-by-default protegido contra path traversal (`--dir HOST:GUEST[:ro|rw]`).
+- **Plataforma HTTP con Protección SSRF (`EP-019` / `wasma serve`):**
+  - `HttpRouter`, `HttpAppHost` (Store efímero por solicitud), `OutgoingHttpPolicy` con bloqueo SSRF (IPs privadas, loopback, `169.254.169.254`), `MockHttpProvider`, `run_http_test_suite` y subcomando público `wasma serve`.
+- **Composición Multi-Componente y Observabilidad (`EP-020` / `ADR-018`):**
+  - `ComposedApplication` en `crates/runtime/src/composition.rs` con validación de reemplazo compatible, ejecución de pipelines y atribución de fuel por componente (`ApplicationExecutionReport`).
+- **Developer Experience y Agent Skill `0.2.0` (`EP-021`, `EP-022`):**
+  - Subcomando `wasma init <dir> --template cli|http` con plantillas verificables y compilables.
+  - Aplicaciones de referencia `v1.0` (Comercio reutilizado entre CLI/pipeline y HTTP + Servicio de Decisiones) y `skills/wasma/COMPATIBILITY.md` actualizado a `0.2.0`.
+
+---
+
 ## [0.4.0] - 2026-12-31
 
 Evolución del lenguaje **Semantic IR** (`WI-021`) y estabilización de CI/documentación (`WI-020`): `v0.6` promovido a estable por defecto, `v0.7` experimental con `i64`/aritmética comprobada/punto fijo de negocio/`option<T>`, y `v0.8` experimental con colecciones acotadas `list<T>`.

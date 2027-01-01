@@ -9,7 +9,7 @@ Wasma conecta **especificación, verificación y ejecución**. Una narrativa pue
 en `SystemSpec`, después en Semantic IR, y finalmente en un componente WebAssembly.
 El runtime ejecuta componentes sin depender de un LLM ni del compilador.
 
-La versión actual es **[v0.4.0](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.4.0)**, con evolución activa bajo `PLAN-002`. **Wasma es la identidad técnica oficial del proyecto** (conocido durante su fase preliminar como *Agent Native*; consulte [ADR-008](https://github.com/Kaddo-kdd/wasma/blob/main/knowledge/tech/decisions/ADR-008-identidad-tecnica-migracion-wasma.md)). La CLI canónica se distribuye como `wasma`, los paquetes oficiales se publican bajo `wasma-*` y la configuración emplea el prefijo `WASMA_LLM_*`.
+La versión actual es **[v0.5.0](https://github.com/Kaddo-kdd/wasma/releases/tag/v0.5.0)**, con **Semantic IR `v1.0` estable** (`ADR-019`) y la plataforma de aplicaciones CLI/HTTP (`PLAN-003`). **Wasma es la identidad técnica oficial del proyecto** (conocido durante su fase preliminar como *Agent Native*; consulte [ADR-008](https://github.com/Kaddo-kdd/wasma/blob/main/knowledge/tech/decisions/ADR-008-identidad-tecnica-migracion-wasma.md)). La CLI canónica se distribuye como `wasma`, los paquetes oficiales se publican bajo `wasma-*` y la configuración emplea el prefijo `WASMA_LLM_*`.
 
 ## Cómo funciona el flujo (LLM → Wasma CLI → Runtime)
 
@@ -50,11 +50,11 @@ recursos seleccionadas, e invoca una exportación. No necesita llamar a un model
 
 ## Alcance actual
 
-- Siete subcomandos: `build`, `verify`, `test`, `inspect`, `profile`, `run` y `publish`.
-- Invocación tipada consciente del contrato WIT (incluyendo `--args-json` y valores negativos) y diagnósticos estructurados en JSON.
-- **Wasma Agent Skill** (`skills/wasma/`) y Agent Context Pack versionados e independientes del proveedor de LLM.
-- Políticas de permisos *deny-by-default*, aislamiento por invocación y límites configurables de fuel y memoria.
-- Semantic IR **v0.5 y v0.6 estables** (`string` UTF-8 y `result<T, E>` plano por `ADR-010`), más **v0.7** (`i64`, aritmética comprobada, punto fijo `mul_div_round`, `let`, `option<T>`) y **v0.8** (`list<T>` acotado sin closures) bajo `--experimental`, baseline WASI con I/O acotada en memoria y guía de integración [Node.js / TypeScript](/docs/examples/node-ts/) (POC).
+- Diez subcomandos: `init`, `verify`, `build`, `test`, `inspect`, `profile`, `run`, `exec`, `serve` y `publish`.
+- Invocación tipada consciente del contrato WIT (incluyendo `--args-json` y valores negativos), manifiestos de aplicación (`wasma.app.yaml`, `ADR-014`) y diagnósticos estructurados en JSON.
+- **Wasma Agent Skill `0.2.0`** (`skills/wasma/`) y Agent Context Pack versionados e independientes del proveedor de LLM.
+- Políticas de permisos *deny-by-default* (`Requested ∩ Granted`), presupuestos externos (`CapabilityBudget`, `ADR-015`), protección SSRF en HTTP saliente, aislamiento por invocación y límites configurables de fuel y memoria.
+- **Semantic IR `v1.0` estable congelado** (`ADR-019`, retrocompatible `v0.5`–`v1.0`): `i64`, aritmética comprobada, punto fijo `mul_div_round`, `let`/`local`, `string` UTF-8 (`is_empty`, `starts_with`, `contains`), `result<T, E>`, `option<T>` y `list<T>` acotado sin closures; composición multi-componente (`ADR-018`) y guía de integración [Node.js / TypeScript](/docs/examples/node-ts/) (POC).
 
 Consulta el [roadmap](/roadmap/) para distinguir hitos y ampliaciones pendientes.
 

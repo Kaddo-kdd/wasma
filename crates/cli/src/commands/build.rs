@@ -7,6 +7,7 @@ use serde::Serialize;
 use std::path::Path;
 
 use wasma_ir::{Diagnostic, VerifyOptions, verify_ir_with_options};
+use wasma_runtime::{AppManifestError, ApplicationManifest, Engine};
 
 use crate::agent::{FixtureLlmProvider, HttpLlmProvider, LlmProvider, SynthesizerLlmProvider};
 use crate::output::{CliExitCode, OutputFormat, emit_error, emit_result};
@@ -66,6 +67,15 @@ pub fn execute_build_with_options(
             );
         }
     };
+
+    let is_yaml = input
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("yaml") || ext.eq_ignore_ascii_case("yml"));
+
+    if is_yaml {
+        return build_application_manifest(input, &content, output, experimental, format);
+    }
 
     let is_json = input
         .extension()
@@ -333,6 +343,408 @@ pub fn execute_build_with_options(
                 s.push_str(&format!("\nOutput:     {p}"));
             }
             s
+        },
+        CliExitCode::Success,
+    )
+}
+
+/// Built artifact metadata recorded per component in an application build.
+#[derive(Debug, Serialize)]
+pub struct BuiltComponentArtifact {
+    pub name: String,
+    pub source: String,
+    pub artifact_path: String,
+    pub size_bytes: usize,
+    pub sha256: String,
+    pub exported_functions: Vec<String>,
+}
+
+/// Deterministic application integrity metadata (`<app>.integrity.json`, `INI-033`).
+#[derive(Debug, Serialize)]
+pub struct ApplicationIntegrityManifest {
+    pub schema_version: String,
+    pub app_name: String,
+    pub app_version: String,
+    pub kind: String,
+    pub entrypoint_component: String,
+    pub resolved_world: Option<String>,
+    pub entrypoint_function: Option<String>,
+    pub components: Vec<BuiltComponentArtifact>,
+}
+
+/// Structured output report for `wasma build <wasma.app.yaml>`.
+#[derive(Debug, Serialize)]
+pub struct ApplicationBuildReport {
+    pub success: bool,
+    pub app_name: String,
+    pub app_version: String,
+    pub kind: String,
+    pub resolved_world: Option<String>,
+    pub integrity_manifest_path: Option<String>,
+    pub components: Vec<BuiltComponentArtifact>,
+    pub diagnostics: Vec<Diagnostic>,
+    pub summary: String,
+}
+
+#[allow(clippy::too_many_lines)]
+fn build_application_manifest(
+    input: &Path,
+    content: &str,
+    output: Option<&Path>,
+    experimental: bool,
+    format: OutputFormat,
+) -> CliExitCode {
+    let manifest = match ApplicationManifest::from_yaml_str(content) {
+        Ok(m) => m,
+        Err(AppManifestError::ParseError(msg)) => {
+            return emit_error(
+                format,
+                &format!("Failed to parse application manifest: {msg}"),
+                CliExitCode::DomainFailure,
+            );
+        }
+        Err(AppManifestError::ValidationFailed(diags)) => {
+            let mapped: Vec<Diagnostic> = diags
+                .into_iter()
+                .map(|d| Diagnostic {
+                    code: d.code,
+                    function: None,
+                    path: d.path,
+                    message: d.message,
+                    expected: None,
+                    found: None,
+                })
+                .collect();
+            let report = ApplicationBuildReport {
+                success: false,
+                app_name: String::new(),
+                app_version: String::new(),
+                kind: String::new(),
+                resolved_world: None,
+                integrity_manifest_path: None,
+                components: Vec::new(),
+                diagnostics: mapped,
+                summary: "Application manifest validation failed".to_string(),
+            };
+            return emit_result(
+                format,
+                &report,
+                |r| {
+                    let mut out = format!("Application build FAILED: {}", r.summary);
+                    for d in &r.diagnostics {
+                        out.push_str(&format!("\n  [{}] {} — {}", d.code, d.path, d.message));
+                    }
+                    out
+                },
+                CliExitCode::DomainFailure,
+            );
+        }
+    };
+
+    let base_dir = input
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let out_dir = output.unwrap_or(base_dir);
+    if let Err(err) = std::fs::create_dir_all(out_dir) {
+        return emit_error(
+            format,
+            &format!(
+                "Failed to create application output directory '{}': {err}",
+                out_dir.display()
+            ),
+            CliExitCode::UsageOrIoError,
+        );
+    }
+
+    let engine = match Engine::new() {
+        Ok(e) => e,
+        Err(err) => {
+            return emit_error(
+                format,
+                &format!("Failed to initialize WASM runtime engine: {err}"),
+                CliExitCode::DomainFailure,
+            );
+        }
+    };
+
+    let mut built_components = Vec::new();
+    let verify_opts = VerifyOptions {
+        allow_experimental: experimental,
+    };
+
+    for comp in &manifest.components {
+        let src_path = base_dir.join(&comp.source);
+        if !src_path.exists() {
+            return emit_error(
+                format,
+                &format!(
+                    "Component '{}' source file does not exist: {}",
+                    comp.name,
+                    src_path.display()
+                ),
+                CliExitCode::UsageOrIoError,
+            );
+        }
+
+        let is_ir_json = src_path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("json"));
+
+        let (wasm_bytes, artifact_path) = if is_ir_json {
+            let ir_str = match std::fs::read_to_string(&src_path) {
+                Ok(s) => s,
+                Err(err) => {
+                    return emit_error(
+                        format,
+                        &format!(
+                            "Failed to read IR source '{}' for component '{}': {err}",
+                            src_path.display(),
+                            comp.name
+                        ),
+                        CliExitCode::UsageOrIoError,
+                    );
+                }
+            };
+            let ir_val: serde_json::Value = match serde_json::from_str(&ir_str) {
+                Ok(v) => v,
+                Err(err) => {
+                    return emit_error(
+                        format,
+                        &format!(
+                            "Malformed Semantic IR JSON for component '{}': {err}",
+                            comp.name
+                        ),
+                        CliExitCode::DomainFailure,
+                    );
+                }
+            };
+            let diags = verify_ir_with_options(&ir_val, &verify_opts);
+            if !diags.is_empty() {
+                let report = ApplicationBuildReport {
+                    success: false,
+                    app_name: manifest.name.clone(),
+                    app_version: manifest.version.clone(),
+                    kind: manifest.kind.as_str().to_string(),
+                    resolved_world: manifest.resolved_world().map(ToOwned::to_owned),
+                    integrity_manifest_path: None,
+                    components: built_components,
+                    diagnostics: diags,
+                    summary: format!(
+                        "Semantic IR verification failed for component '{}'",
+                        comp.name
+                    ),
+                };
+                return emit_result(
+                    format,
+                    &report,
+                    |r| format!("Application build FAILED: {}", r.summary),
+                    CliExitCode::DomainFailure,
+                );
+            }
+            let ctx = wasma_compiler::CompileContext::new(base_dir).with_experimental(experimental);
+            let bytes = match wasma_compiler::compile_ir_to_wasm_with_context(&ir_val, &ctx) {
+                Ok(b) => b,
+                Err(diags) => {
+                    let report = ApplicationBuildReport {
+                        success: false,
+                        app_name: manifest.name.clone(),
+                        app_version: manifest.version.clone(),
+                        kind: manifest.kind.as_str().to_string(),
+                        resolved_world: manifest.resolved_world().map(ToOwned::to_owned),
+                        integrity_manifest_path: None,
+                        components: built_components,
+                        diagnostics: diags,
+                        summary: format!("Compilation failed for component '{}'", comp.name),
+                    };
+                    return emit_result(
+                        format,
+                        &report,
+                        |r| format!("Application build FAILED: {}", r.summary),
+                        CliExitCode::DomainFailure,
+                    );
+                }
+            };
+            let dest = out_dir.join(format!("{}.wasm", comp.name));
+            if let Err(err) = std::fs::write(&dest, &bytes) {
+                return emit_error(
+                    format,
+                    &format!(
+                        "Failed to write compiled component '{}': {err}",
+                        dest.display()
+                    ),
+                    CliExitCode::UsageOrIoError,
+                );
+            }
+            (bytes, dest)
+        } else {
+            let bytes = match std::fs::read(&src_path) {
+                Ok(b) => b,
+                Err(err) => {
+                    return emit_error(
+                        format,
+                        &format!(
+                            "Failed to read WASM component '{}': {err}",
+                            src_path.display()
+                        ),
+                        CliExitCode::UsageOrIoError,
+                    );
+                }
+            };
+            (bytes, src_path)
+        };
+
+        let sha256 = wasma_compiler::sha256_hex(&wasm_bytes);
+        if let Some(expected_sha) = comp.sha256.as_deref() {
+            if !expected_sha.eq_ignore_ascii_case(&sha256) {
+                return emit_error(
+                    format,
+                    &format!(
+                        "Integrity mismatch for component '{}': expected sha256 {expected_sha}, got {sha256}",
+                        comp.name
+                    ),
+                    CliExitCode::DomainFailure,
+                );
+            }
+        }
+
+        let loaded = match engine.load_component(&wasm_bytes) {
+            Ok(c) => c,
+            Err(err) => {
+                return emit_error(
+                    format,
+                    &format!(
+                        "Component '{}' is not a valid WebAssembly artifact: {err}",
+                        comp.name
+                    ),
+                    CliExitCode::DomainFailure,
+                );
+            }
+        };
+        let inspection = loaded.inspect();
+        let exported_functions: Vec<String> = inspection
+            .functions
+            .iter()
+            .map(|f| f.full_name.clone())
+            .collect();
+
+        if comp.name == manifest.entrypoint.component {
+            if let Some(expected_fn) = manifest.entrypoint.function.as_deref() {
+                let found = inspection
+                    .functions
+                    .iter()
+                    .any(|f| f.full_name == expected_fn || f.name == expected_fn);
+                if !found {
+                    let diag = Diagnostic {
+                        code: "E_ENTRYPOINT_FUNCTION_NOT_FOUND".to_string(),
+                        function: Some(expected_fn.to_string()),
+                        path: "/entrypoint/function".to_string(),
+                        message: format!(
+                            "entrypoint function '{expected_fn}' was not exported by component '{}'",
+                            comp.name
+                        ),
+                        expected: Some(expected_fn.to_string()),
+                        found: Some(exported_functions.join(", ")),
+                    };
+                    let report = ApplicationBuildReport {
+                        success: false,
+                        app_name: manifest.name.clone(),
+                        app_version: manifest.version.clone(),
+                        kind: manifest.kind.as_str().to_string(),
+                        resolved_world: manifest.resolved_world().map(ToOwned::to_owned),
+                        integrity_manifest_path: None,
+                        components: built_components,
+                        diagnostics: vec![diag],
+                        summary: format!(
+                            "Entrypoint function '{expected_fn}' not found in '{}'",
+                            comp.name
+                        ),
+                    };
+                    return emit_result(
+                        format,
+                        &report,
+                        |r| format!("Application build FAILED: {}", r.summary),
+                        CliExitCode::DomainFailure,
+                    );
+                }
+            }
+        }
+
+        built_components.push(BuiltComponentArtifact {
+            name: comp.name.clone(),
+            source: comp.source.clone(),
+            artifact_path: artifact_path.display().to_string(),
+            size_bytes: wasm_bytes.len(),
+            sha256,
+            exported_functions,
+        });
+    }
+
+    let integrity_path = out_dir.join(format!("{}.integrity.json", manifest.name));
+    let integrity = ApplicationIntegrityManifest {
+        schema_version: "1.0".to_string(),
+        app_name: manifest.name.clone(),
+        app_version: manifest.version.clone(),
+        kind: manifest.kind.as_str().to_string(),
+        entrypoint_component: manifest.entrypoint.component.clone(),
+        resolved_world: manifest.resolved_world().map(ToOwned::to_owned),
+        entrypoint_function: manifest.entrypoint.function.clone(),
+        components: built_components,
+    };
+
+    let integrity_json = match serde_json::to_string_pretty(&integrity) {
+        Ok(s) => s,
+        Err(err) => {
+            return emit_error(
+                format,
+                &format!("Failed to serialize integrity manifest: {err}"),
+                CliExitCode::DomainFailure,
+            );
+        }
+    };
+    if let Err(err) = std::fs::write(&integrity_path, integrity_json) {
+        return emit_error(
+            format,
+            &format!(
+                "Failed to write integrity manifest '{}': {err}",
+                integrity_path.display()
+            ),
+            CliExitCode::UsageOrIoError,
+        );
+    }
+
+    let report = ApplicationBuildReport {
+        success: true,
+        app_name: integrity.app_name,
+        app_version: integrity.app_version,
+        kind: integrity.kind,
+        resolved_world: integrity.resolved_world,
+        integrity_manifest_path: Some(integrity_path.display().to_string()),
+        components: integrity.components,
+        diagnostics: Vec::new(),
+        summary: "Application built and verified successfully".to_string(),
+    };
+
+    emit_result(
+        format,
+        &report,
+        |r| {
+            let mut out = format!(
+                "Application build SUCCESSFUL: {} v{} ({})\nComponents: {}\nIntegrity:  {}",
+                r.app_name,
+                r.app_version,
+                r.kind,
+                r.components.len(),
+                r.integrity_manifest_path.as_deref().unwrap_or("")
+            );
+            for c in &r.components {
+                out.push_str(&format!(
+                    "\n  - {} ({} bytes, sha256: {})",
+                    c.name, c.size_bytes, c.sha256
+                ));
+            }
+            out
         },
         CliExitCode::Success,
     )

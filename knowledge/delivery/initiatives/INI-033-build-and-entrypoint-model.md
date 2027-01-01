@@ -2,7 +2,7 @@
 type: initiative
 id: INI-033
 title: Build and Entrypoint Model
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - compiler
@@ -15,25 +15,32 @@ priority: P0
 epic: EP-016
 candidates:
   - id: WI-CANDIDATE-001
-    title: "Application Entrypoint Design"
+    title: Application Entrypoint Design
     type: docs
     suggested_knowledge_level: K3
-    expected_value: "Especificar cómo se enlazan entrypoints WASI Command y WASI HTTP con componentes de negocio."
+    expected_value: >-
+      Especificar cómo se enlazan entrypoints WASI Command y WASI HTTP con
+      componentes de negocio.
   - id: WI-CANDIDATE-002
-    title: "WIT World Resolution and Validation"
+    title: WIT World Resolution and Validation
     type: feature
     suggested_knowledge_level: K2
-    expected_value: "Resolver y validar WIT worlds objetivo contra imports/exports de los componentes."
+    expected_value: >-
+      Resolver y validar WIT worlds objetivo contra imports/exports de los
+      componentes.
   - id: WI-CANDIDATE-003
-    title: "Application Build Pipeline"
+    title: Application Build Pipeline
     type: feature
     suggested_knowledge_level: K2
-    expected_value: "Construir artefactos de aplicación reproducibles a partir del manifiesto."
+    expected_value: Construir artefactos de aplicación reproducibles a partir del manifiesto.
+    materialized_as: WI-025
   - id: WI-CANDIDATE-004
-    title: "Application Artifact Metadata and Integrity"
+    title: Application Artifact Metadata and Integrity
     type: feature
     suggested_knowledge_level: K2
-    expected_value: "Emitir manifiestos de integridad SHA-256 y proveniencia para artefactos de aplicación."
+    expected_value: >-
+      Emitir manifiestos de integridad SHA-256 y proveniencia para artefactos de
+      aplicación.
 ---
 
 # Build and Entrypoint Model

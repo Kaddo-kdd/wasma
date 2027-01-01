@@ -89,6 +89,10 @@ export default defineConfig({
               label: "Node.js y TypeScript",
               slug: "docs/examples/node-ts",
             },
+            {
+              label: "AWS Lambda",
+              slug: "docs/examples/aws-lambda",
+            },
           ],
         },
         {

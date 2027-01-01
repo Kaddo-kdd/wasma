@@ -9,6 +9,24 @@ Esta página reúne los **videos oficiales, demostraciones y guías prácticas**
 
 ## Videos y demostraciones
 
+### Guía Rápida de Wasma en 11 Minutos: Qué Es, Cómo Instalarlo y Usarlo Paso a Paso
+
+Recorrido práctico y directo para empezar desde cero: qué resuelve Wasma, cómo instalar la CLI y cómo construir, verificar y ejecutar tu primer componente WebAssembly en 11 minutos.
+
+<div style="position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.25); margin: 1.25rem 0;">
+  <iframe
+    src="https://www.youtube-nocookie.com/embed/ojyLhdBoQzk"
+    title="Guía Rápida de Wasma en 11 Minutos: Qué Es, Cómo Instalarlo y Usarlo Paso a Paso"
+    style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;"
+    loading="lazy"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+    allowfullscreen
+  ></iframe>
+</div>
+
+- **Enlace directo:** [Ver en YouTube ↗](https://youtu.be/ojyLhdBoQzk)
+- **Ideal para:** quienes prueban Wasma por primera vez y quieren ver la instalación y el uso paso a paso.
+
 ### Lanzamiento oficial de Wasma
 
 Presentación en vivo del proyecto, su arquitectura (*Build with AI. Verify with contracts. Run without AI.*) y recorrido práctico desde una especificación funcional hasta un componente WebAssembly verificable.
@@ -39,7 +57,7 @@ Si prefieres seguir paso a paso desde tu terminal:
 | **2** | [Primer componente](/docs/first-component/) | Verificar, compilar y ejecutar tu primer `.wasm` offline en 5 minutos. |
 | **3** | [De especificación a WASM](/docs/ai-workflow/) | Recorrer el ejemplo interactivo completo e instalar la **Wasma Agent Skill** (`npx skills add Kaddo-kdd/wasma`). |
 | **4** | [Inspección, ejecución y fuel](/docs/execution-and-fuel/) | Descubrir firmas con `wasma inspect`, perfilar con `wasma profile` y ejecutar con `--args-json` y `--fuel`. |
-| **5** | [Node.js / TypeScript](/docs/examples/node-ts/) · [Host Rust embebido](/docs/examples/embedded-host/) | Consumir componentes Wasma desde aplicaciones reales. |
+| **5** | [Node.js / TypeScript](/docs/examples/node-ts/) · [Host Rust embebido](/docs/examples/embedded-host/) · [AWS Lambda](/docs/examples/aws-lambda/) | Consumir componentes Wasma desde aplicaciones reales y entornos serverless. |
 
 ---
 

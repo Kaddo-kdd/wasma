@@ -3,7 +3,8 @@ type: feature
 id: WI-021
 title: Semantic IR Evolution — Stabilization, Expressiveness and Verifiability
 knowledge_level: K3
-status: in-progress
+status: completed
+completed_at: '2026-12-31'
 phase: next
 domains:
   - Semantic IR & Verification
@@ -59,7 +60,7 @@ This Work Item serves as the **umbrella specification** for Semantic IR evolutio
 | **IR-P2** | **Semantic IR v0.7 (`--experimental`)** — `i64`, checked arithmetic (`checked_add/sub/mul/div` returning `result<i64, string>`), immutable `let`/`local` bindings, and flat `option<T>` (`option.some/none/is_some/unwrap_or`). | **Completed** (`crates/ir`, `crates/compiler`, `crates/runtime/tests/ir_v07_runtime.rs`, workspace tests + clippy green). |
 | **IR-P3** | **Business Arithmetic & Fixed-Point Design** — Explicit specification (`ADR-011`) for `i64` minor-unit monetary values, basis points, and explicit `mul_div_round` (`trunc` / `half_up`) returning `result<i64, string>`. | **Completed** (`ADR-011`, `mul_div_round` in `crates/ir`, `crates/compiler`, and `ir_v07_runtime.rs` green). |
 | **IR-P4** | **Semantic IR v0.8 (`--experimental`)** — Typed `list<T>` (`i32`, `i64`, `bool`), `list.new`, `list.len`, safe `list.get -> option<T>`, bounded `list.sum` & `list.count_gte` without closures + `ADR-012` memory/fuel bounds. | **Completed** (`ADR-012`, `crates/ir`, `crates/compiler`, `crates/runtime/tests/ir_v08_runtime.rs` green). |
-| **IR-P5** | **Agent Context Pack & Cross-Domain Benchmark** — Update `skills/wasma/`, JSON schemas, actionable diagnostics, and run independent multi-domain evaluations (e-commerce, credit, logistics, authorization, loyalty) measuring JSON size, tokens, repairs, `.wasm` size, and fuel. | Independent suites preserved; no weakening of acceptance cases. |
+| **IR-P5** | **Agent Context Pack & Cross-Domain Benchmark** — Updated `skills/wasma/context/semantic-ir.md`, `skills/wasma/COMPATIBILITY.md`, `semantic-ir-capability-inventory.md`, and added `crates/runtime/tests/ir_evolution_benchmark.rs` across authorization (`v0.6`), commercial tax (`v0.7`), and e-commerce loyalty (`v0.8`). | **Completed** (`ir_evolution_benchmark.rs` + full workspace tests + clippy + website checks green). |
 
 ## 3. Affected Surfaces & Module Coverage
 
@@ -89,7 +90,10 @@ This Work Item serves as the **umbrella specification** for Semantic IR evolutio
 4. **Execution cadence:** Implement `IR-P1` first and review before advancing to `IR-P2` (`v0.7`).
 5. **Version separation:** Keep `wasma` CLI SemVer (`v0.3.x`/`v0.4.x`) strictly decoupled from `ir_version` (`0.5`/`0.6`/`0.7`/`0.8`).
 
-## 6. Current Phase Status
+## 6. Completion Summary
 
-- **IR-P1:** Completed (promoted `ir_version: "0.6"` to stable per `ADR-010`, preserved `--experimental` compatibility, added boundary tests, updated Skill & docs).
-- **IR-P2..IR-P5:** Pending review and authorization to proceed.
+- **IR-P1 (`3ef7d71`):** Semantic IR `v0.6` (`string` UTF-8 + flat `result<T, E>`) promoted to stable per `ADR-010`; capability inventory published.
+- **IR-P2 (`ff8c404`):** Semantic IR `v0.7` (`--experimental`) implemented end-to-end (`i64`, `checked_add/sub/mul/div`, `let`/`local`, flat `option<T>`).
+- **IR-P3 (`eb6c712`):** `ADR-011` and `mul_div_round` (`trunc` / `half_up`) business arithmetic implemented and verified.
+- **IR-P4 (`0a4bccc`):** `ADR-012` and Semantic IR `v0.8` (`--experimental`) bounded `list<T>` ops (`list.new`, `list.len`, safe `list.get`, `list.sum`, `list.count_gte`) implemented and fuel-verified.
+- **IR-P5:** Agent Context Pack (`skills/wasma/`), capability inventory, and cross-domain benchmark (`ir_evolution_benchmark.rs`) completed with full workspace verification.

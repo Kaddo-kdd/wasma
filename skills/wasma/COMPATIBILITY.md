@@ -2,7 +2,7 @@
 
 | Skill / Context Pack Version | Supported `wasma` CLI | Required CLI Capabilities | Semantic IR | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **`0.1.0`** | `0.3.0+` | `verify`, `build`, `test`, `inspect`, `profile`, `run --fuel --args-json`, `publish`, `--format json` | `0.5` & `0.6` (stable per ADR-010) | Current |
+| **`0.1.0`** | `0.3.0+` | `verify`, `build`, `test`, `inspect`, `profile`, `run --fuel --args-json`, `publish`, `--format json` | `0.5` & `0.6` (stable, ADR-010); `0.7` & `0.8` (`--experimental`, ADR-011/012) | Current |
 
 ## Supported Agents (Provider-Agnostic)
 

@@ -11,6 +11,9 @@ Version: `0.1.0` · Source of truth: `crates/ir/src/model.rs` & `crates/ir/src/v
 | `<record_name>` | `0.5` (stable) | `record <kebab-name>` | Must be declared in top-level `types` array. |
 | `string` | `0.6` (stable, ADR-010) | `string` | UTF-8 string. No `--experimental` flag required. |
 | `result<T, E>` | `0.6` (stable, ADR-010) | `result<T, E>` | Flat typed result where `T` and `E` are `i32`, `bool`, `string`, or declared record (nested `result` rejected). |
+| `i64` | `0.7` (`--experimental`) | `s64` | 64-bit signed integer; supports `checked_add/sub/mul/div`, `mul_div_round` (ADR-011), and `let`/`local`. |
+| `option<T>` | `0.7` (`--experimental`) | `option<T>` | Flat optional (`i32`, `i64`, `bool`, `string`, `Record`) with `option.some`, `option.none`, `option.is_some`, `option.unwrap_or`. |
+| `list<T>` | `0.8` (`--experimental`) | `list<T>` | Bounded list (`i32`, `i64`, `bool`) with `list.new`, `list.len`, safe `list.get -> option<T>`, `list.sum`, `list.count_gte` (ADR-012). |
 
 ## 2. Top-Level Document Structure (v0.5)
 

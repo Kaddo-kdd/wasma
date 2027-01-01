@@ -697,8 +697,8 @@ jobs:
           # 7. Procesar clave en memoria aislada (evitar retención en disco o SSD)
           SECURE_KEY_DIR=$(mktemp -d)
           chmod 700 "${SECURE_KEY_DIR}"
-          # Montar tmpfs si está disponible para asegurar retención exclusivamente en RAM
-          if sudo mount -t tmpfs -o size=10M,mode=0700 tmpfs "${SECURE_KEY_DIR}" 2>/dev/null; then
+          # Montar tmpfs si está disponible para asegurar retención exclusivamente en RAM (propiedad del usuario runner)
+          if sudo mount -t tmpfs -o "size=10M,mode=0700,uid=$(id -u),gid=$(id -g)" tmpfs "${SECURE_KEY_DIR}" 2>/dev/null; then
             RAM_MOUNTED=true
           else
             RAM_MOUNTED=false
@@ -706,12 +706,12 @@ jobs:
           trap 'shred -u "${SECURE_KEY_DIR}/minisign.key" 2>/dev/null || rm -f "${SECURE_KEY_DIR}/minisign.key"; if [ "${RAM_MOUNTED}" = "true" ]; then sudo umount "${SECURE_KEY_DIR}" 2>/dev/null || true; fi; rm -rf "${SECURE_KEY_DIR}"' EXIT
 
           set +x
-          echo "${MINISIGN_SECRET_KEY}" > "${SECURE_KEY_DIR}/minisign.key"
+          printf '%s\n' "${MINISIGN_SECRET_KEY}" | tr -d '\r' > "${SECURE_KEY_DIR}/minisign.key"
           chmod 600 "${SECURE_KEY_DIR}/minisign.key"
 
           echo "Signing validated SHA256SUMS with official release key..."
           if [ -n "${MINISIGN_PASSWORD:-}" ]; then
-            echo "${MINISIGN_PASSWORD}" | minisign -S -s "${SECURE_KEY_DIR}/minisign.key" -m SHA256SUMS -t "wasma release ${{ github.ref_name }}"
+            printf '%s\n' "$(printf '%s' "${MINISIGN_PASSWORD}" | tr -d '\r\n')" | minisign -S -s "${SECURE_KEY_DIR}/minisign.key" -m SHA256SUMS -t "wasma release ${{ github.ref_name }}"
           else
             minisign -S -s "${SECURE_KEY_DIR}/minisign.key" -m SHA256SUMS -t "wasma release ${{ github.ref_name }}" -W
           fi

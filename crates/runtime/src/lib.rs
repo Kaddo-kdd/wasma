@@ -42,6 +42,7 @@
 
 pub mod app_manifest;
 pub mod capabilities;
+pub mod composition;
 pub mod engine;
 pub mod error;
 pub mod http;
@@ -69,6 +70,10 @@ pub use capabilities::{
     CapabilityBudget, CapabilityError, CapabilityExpectation, CapabilityMeter, CapabilityProvider,
     CapabilityRegistry, CapabilityRequest, CapabilityResponse, CapabilityUsageReport,
     MockCapabilityProvider, RecordedCapabilityCall,
+};
+pub use composition::{
+    ApplicationExecutionReport, ComponentExecutionTrace, ComposedApplication, CompositionError,
+    PipelineStep,
 };
 pub use engine::{Component, Engine};
 pub use error::{IoStream, PolicyError, RuntimeError};

@@ -2,7 +2,7 @@
 type: initiative
 id: INI-045
 title: Application-Level Testing
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - testing

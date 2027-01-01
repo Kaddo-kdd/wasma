@@ -2,7 +2,7 @@
 type: initiative
 id: INI-044
 title: Component Composition
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - composition

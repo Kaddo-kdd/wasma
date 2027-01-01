@@ -2,7 +2,7 @@
 type: initiative
 id: INI-046
 title: Application Observability
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - observability

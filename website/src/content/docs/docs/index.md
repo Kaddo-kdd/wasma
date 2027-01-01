@@ -16,7 +16,7 @@ La versión actual es **[v0.5.0](https://github.com/Kaddo-kdd/wasma/releases/tag
 Wasma separa claramente lo que ocurre **en tiempo de construcción con un LLM** de lo que
 ocurre **de forma determinista en la CLI y el runtime** (sin LLM):
 
-![Diagrama de arquitectura de Wasma v0.3.0: Fase 1 de construcción con LLM (Especificación Markdown, LLM o Agente con Wasma Agent Skill, artefactos JSON, WIT y YAML) y Fase 2 determinista sin LLM en Wasma CLI y Runtime (wasma verify, wasma build, wasma test, inspect y profile, y wasma run con --args-json y fuel), con ciclo de retroalimentación de diagnósticos estructurados hacia el LLM](/images/wasma-flow-diagram.jpg)
+![Diagrama de arquitectura de Wasma v0.5.1: Fase 1 de construcción con IA (Especificación Markdown, Agente IA + Wasma Skill, Semantic IR v1.0, Manifiesto wasma.app.yaml, Contratos WIT y Pruebas YAML) y Fase 2 determinista sin IA (wasma verify, wasma build, wasma test / inspect / profile, Diagnósticos JSON y ejecución sin LLM en CLI wasma exec/run, HTTP wasma serve y Host embebido Rust SDK)](/images/wasma-flow-diagram.jpg)
 
 | Etapa | Dónde ocurre | Qué sucede |
 | --- | --- | --- |

@@ -84,7 +84,6 @@ pub fn verify_ir(root: &Value) -> Vec<Diagnostic> {
 
 /// Validates a Semantic IR JSON document under explicit [`VerifyOptions`].
 pub fn verify_ir_with_options(root: &Value, options: &VerifyOptions) -> Vec<Diagnostic> {
-    let _ = options.allow_experimental;
     let mut diags = Vec::new();
 
     let Some(obj) = root.as_object() else {
@@ -106,16 +105,35 @@ pub fn verify_ir_with_options(root: &Value, options: &VerifyOptions) -> Vec<Diag
         Some("0.4") => "0.4",
         Some("0.5") => "0.5",
         Some("0.6") => "0.6",
+        Some("0.7") => {
+            if !options.allow_experimental {
+                diags.push(Diagnostic {
+                    code: "E_EXPERIMENTAL_IR_VERSION".to_string(),
+                    function: None,
+                    path: "$.ir_version".to_string(),
+                    message:
+                        "Semantic IR v0.7 is experimental and requires explicit opt-in (--experimental)."
+                            .to_string(),
+                    expected: Some(
+                        "\"0.5\" | \"0.6\" (stable) or \"0.7\" with --experimental".to_string(),
+                    ),
+                    found: Some("0.7".to_string()),
+                });
+                return diags;
+            }
+            "0.7"
+        }
         Some(other) => {
             diags.push(Diagnostic {
                 code: "E_SCHEMA_INVALID".to_string(),
                 function: None,
                 path: "$.ir_version".to_string(),
                 message:
-                    "ir_version must be \"0.1\", \"0.2\", \"0.3\", \"0.4\", \"0.5\", or \"0.6\"."
+                    "ir_version must be \"0.1\", \"0.2\", \"0.3\", \"0.4\", \"0.5\", \"0.6\", or \"0.7\"."
                         .to_string(),
                 expected: Some(
-                    "\"0.1\" | \"0.2\" | \"0.3\" | \"0.4\" | \"0.5\" | \"0.6\"".to_string(),
+                    "\"0.1\" | \"0.2\" | \"0.3\" | \"0.4\" | \"0.5\" | \"0.6\" | \"0.7\""
+                        .to_string(),
                 ),
                 found: Some(other.to_string()),
             });
@@ -145,7 +163,7 @@ pub fn verify_ir_with_options(root: &Value, options: &VerifyOptions) -> Vec<Diag
                 key.as_str(),
                 "ir_version" | "spec_version" | "capabilities" | "imports" | "types" | "functions"
             ),
-            "0.4" | "0.5" | "0.6" => matches!(
+            "0.4" | "0.5" | "0.6" | "0.7" => matches!(
                 key.as_str(),
                 "ir_version"
                     | "spec_version"
@@ -198,7 +216,7 @@ pub fn verify_ir_with_options(root: &Value, options: &VerifyOptions) -> Vec<Diag
     }
 
     let mut wit_contract_def = None;
-    if ir_version == "0.4" || ir_version == "0.5" || ir_version == "0.6" {
+    if ir_version == "0.4" || ir_version == "0.5" || ir_version == "0.6" || ir_version == "0.7" {
         if let Some(wit_val) = obj.get("wit_contract") {
             if let Some(wit_obj) = wit_val.as_object() {
                 let pkg = wit_obj
@@ -405,8 +423,11 @@ pub fn verify_ir_with_options(root: &Value, options: &VerifyOptions) -> Vec<Diag
                     let f_type_str = f_obj.get("type").and_then(|v| v.as_str());
                     let f_type = match f_type_str {
                         Some("i32") => IrType::I32,
+                        Some("i64") if ir_version == "0.7" => IrType::I64,
                         Some("bool") => IrType::Bool,
-                        Some("string") if ir_version == "0.6" => IrType::String,
+                        Some("string") if ir_version == "0.6" || ir_version == "0.7" => {
+                            IrType::String
+                        }
                         Some(other) => {
                             diags.push(Diagnostic {
                                 code: "E_UNKNOWN_TYPE".to_string(),
@@ -636,7 +657,12 @@ pub fn verify_ir_with_options(root: &Value, options: &VerifyOptions) -> Vec<Diag
             .get("wit_interface")
             .and_then(|v| v.as_str())
             .map(|s| s.to_string());
-        if (ir_version == "0.4" || ir_version == "0.5" || ir_version == "0.6") && is_export {
+        if (ir_version == "0.4"
+            || ir_version == "0.5"
+            || ir_version == "0.6"
+            || ir_version == "0.7")
+            && is_export
+        {
             if let Some(ref wit_c) = wit_contract_def {
                 match &wit_interface {
                     Some(iface) if iface == &wit_c.export_interface => {}
@@ -938,19 +964,27 @@ fn check_expr(
             let ir_ty = match type_str {
                 Some("i32") => IrType::I32,
                 Some("bool") => IrType::Bool,
-                Some("string") if ctx.ir_version == "0.6" => IrType::String,
+                Some("i64") if ctx.ir_version == "0.7" => IrType::I64,
+                Some("string") if ctx.ir_version == "0.6" || ctx.ir_version == "0.7" => {
+                    IrType::String
+                }
                 _ => {
                     diags.push(Diagnostic {
                         code: "E_CONST_TYPE".to_string(),
                         function: func_name.map(ToOwned::to_owned),
                         path: format!("{path}.type"),
-                        message: if ctx.ir_version == "0.6" {
+                        message: if ctx.ir_version == "0.7" {
+                            "Const expression 'type' must be 'i32', 'i64', 'bool', or 'string'."
+                                .to_string()
+                        } else if ctx.ir_version == "0.6" {
                             "Const expression 'type' must be 'i32', 'bool', or 'string'."
                                 .to_string()
                         } else {
                             "Const expression 'type' must be 'i32' or 'bool'.".to_string()
                         },
-                        expected: Some(if ctx.ir_version == "0.6" {
+                        expected: Some(if ctx.ir_version == "0.7" {
+                            "i32 | i64 | bool | string".to_string()
+                        } else if ctx.ir_version == "0.6" {
                             "i32 | bool | string".to_string()
                         } else {
                             "i32 | bool".to_string()
@@ -997,6 +1031,22 @@ fn check_expr(
                             message: "Const of type 'i32' requires a signed integer value."
                                 .to_string(),
                             expected: Some("integer".to_string()),
+                            found: Some(val.to_string()),
+                        });
+                        None
+                    }
+                }
+                (IrType::I64, Value::Number(n)) => {
+                    if n.as_i64().is_some() {
+                        Some(IrType::I64)
+                    } else {
+                        diags.push(Diagnostic {
+                            code: "E_CONST_TYPE".to_string(),
+                            function: func_name.map(ToOwned::to_owned),
+                            path: format!("{path}.value"),
+                            message: "Const of type 'i64' requires a signed 64-bit integer value."
+                                .to_string(),
+                            expected: Some("i64".to_string()),
                             found: Some(val.to_string()),
                         });
                         None
@@ -1140,24 +1190,32 @@ fn check_expr(
                 "add" | "sub" | "mul" | "div_s" => {
                     if lt == IrType::I32 && rt == IrType::I32 {
                         Some(IrType::I32)
+                    } else if ctx.ir_version == "0.7" && lt == IrType::I64 && rt == IrType::I64 {
+                        Some(IrType::I64)
                     } else {
                         diags.push(Diagnostic {
                             code: "E_TYPE_MISMATCH".to_string(),
                             function: func_name.map(ToOwned::to_owned),
                             path: path.to_string(),
                             message: format!(
-                                "Arithmetic operator '{op}' requires (i32, i32), found ({}, {}).",
+                                "Arithmetic operator '{op}' requires matching integer operands, found ({}, {}).",
                                 lt.as_str(),
                                 rt.as_str()
                             ),
-                            expected: Some("(i32, i32)".to_string()),
+                            expected: Some(if ctx.ir_version == "0.7" {
+                                "(i32, i32) | (i64, i64)".to_string()
+                            } else {
+                                "(i32, i32)".to_string()
+                            }),
                             found: Some(format!("({}, {})", lt.as_str(), rt.as_str())),
                         });
                         None
                     }
                 }
                 "lt_s" | "gte_s" => {
-                    if lt == IrType::I32 && rt == IrType::I32 {
+                    if (lt == IrType::I32 && rt == IrType::I32)
+                        || (ctx.ir_version == "0.7" && lt == IrType::I64 && rt == IrType::I64)
+                    {
                         Some(IrType::Bool)
                     } else {
                         diags.push(Diagnostic {
@@ -1165,11 +1223,15 @@ fn check_expr(
                             function: func_name.map(ToOwned::to_owned),
                             path: path.to_string(),
                             message: format!(
-                                "Comparison operator '{op}' requires (i32, i32), found ({}, {}).",
+                                "Comparison operator '{op}' requires matching integer operands, found ({}, {}).",
                                 lt.as_str(),
                                 rt.as_str()
                             ),
-                            expected: Some("(i32, i32)".to_string()),
+                            expected: Some(if ctx.ir_version == "0.7" {
+                                "(i32, i32) | (i64, i64)".to_string()
+                            } else {
+                                "(i32, i32)".to_string()
+                            }),
                             found: Some(format!("({}, {})", lt.as_str(), rt.as_str())),
                         });
                         None
@@ -1177,8 +1239,11 @@ fn check_expr(
                 }
                 "eq" => {
                     if (lt == IrType::I32 && rt == IrType::I32)
+                        || (ctx.ir_version == "0.7" && lt == IrType::I64 && rt == IrType::I64)
                         || (lt == IrType::Bool && rt == IrType::Bool)
-                        || (ctx.ir_version == "0.6" && lt == IrType::String && rt == IrType::String)
+                        || ((ctx.ir_version == "0.6" || ctx.ir_version == "0.7")
+                            && lt == IrType::String
+                            && rt == IrType::String)
                     {
                         Some(IrType::Bool)
                     } else {
@@ -1682,7 +1747,7 @@ fn check_expr(
                 }
             }
         }
-        "string.len" if ctx.ir_version == "0.6" => {
+        "string.len" if ctx.ir_version == "0.6" || ctx.ir_version == "0.7" => {
             let Some(inner) = obj.get("value") else {
                 diags.push(Diagnostic {
                     code: "E_SCHEMA_INVALID".to_string(),
@@ -1718,7 +1783,7 @@ fn check_expr(
             }
             Some(IrType::I32)
         }
-        "string.concat" if ctx.ir_version == "0.6" => {
+        "string.concat" if ctx.ir_version == "0.6" || ctx.ir_version == "0.7" => {
             let left_val = obj.get("left");
             let right_val = obj.get("right");
             if left_val.is_none() || right_val.is_none() {
@@ -1768,7 +1833,7 @@ fn check_expr(
             }
             Some(IrType::String)
         }
-        "result.ok" | "result.err" if ctx.ir_version == "0.6" => {
+        "result.ok" | "result.err" if ctx.ir_version == "0.6" || ctx.ir_version == "0.7" => {
             let Some(ty_str) = obj.get("type").and_then(|v| v.as_str()) else {
                 diags.push(Diagnostic {
                     code: "E_SCHEMA_INVALID".to_string(),
@@ -1783,7 +1848,8 @@ fn check_expr(
                 return None;
             };
             let known_recs: HashSet<String> = ctx.records.keys().cloned().collect();
-            let Some(res_ty) = IrType::from_str_for_version(ty_str, &known_recs, "0.6") else {
+            let Some(res_ty) = IrType::from_str_for_version(ty_str, &known_recs, &ctx.ir_version)
+            else {
                 diags.push(Diagnostic {
                     code: "E_UNKNOWN_TYPE".to_string(),
                     function: func_name.map(ToOwned::to_owned),
@@ -1850,7 +1916,7 @@ fn check_expr(
             }
             Some(res_ty)
         }
-        "result.is_ok" if ctx.ir_version == "0.6" => {
+        "result.is_ok" if ctx.ir_version == "0.6" || ctx.ir_version == "0.7" => {
             let Some(val_expr) = obj.get("value") else {
                 diags.push(Diagnostic {
                     code: "E_SCHEMA_INVALID".to_string(),
@@ -1886,7 +1952,9 @@ fn check_expr(
             }
             Some(IrType::Bool)
         }
-        "result.unwrap_ok" | "result.unwrap_err" if ctx.ir_version == "0.6" => {
+        "result.unwrap_ok" | "result.unwrap_err"
+            if ctx.ir_version == "0.6" || ctx.ir_version == "0.7" =>
+        {
             let val_expr = obj.get("value");
             let def_expr = obj.get("default");
             if val_expr.is_none() || def_expr.is_none() {
@@ -1950,6 +2018,333 @@ fn check_expr(
                 return None;
             }
             Some(target_ty)
+        }
+        "checked_add" | "checked_sub" | "checked_mul" | "checked_div"
+            if ctx.ir_version == "0.7" =>
+        {
+            let Some(left_val) = obj.get("left") else {
+                diags.push(Diagnostic {
+                    code: "E_SCHEMA_INVALID".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.left"),
+                    message: format!("'{op}' requires 'left' operand."),
+                    expected: Some("i64 expression".to_string()),
+                    found: None,
+                });
+                return None;
+            };
+            let Some(right_val) = obj.get("right") else {
+                diags.push(Diagnostic {
+                    code: "E_SCHEMA_INVALID".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.right"),
+                    message: format!("'{op}' requires 'right' operand."),
+                    expected: Some("i64 expression".to_string()),
+                    found: None,
+                });
+                return None;
+            };
+            let lt = check_expr(
+                left_val,
+                &format!("{path}.left"),
+                func_name,
+                params,
+                ctx,
+                diags,
+            )?;
+            let rt = check_expr(
+                right_val,
+                &format!("{path}.right"),
+                func_name,
+                params,
+                ctx,
+                diags,
+            )?;
+            if lt != IrType::I64 || rt != IrType::I64 {
+                diags.push(Diagnostic {
+                    code: "E_TYPE_MISMATCH".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: path.to_string(),
+                    message: format!(
+                        "Checked arithmetic operator '{op}' requires (i64, i64), found ({}, {}).",
+                        lt.as_str(),
+                        rt.as_str()
+                    ),
+                    expected: Some("(i64, i64)".to_string()),
+                    found: Some(format!("({}, {})", lt.as_str(), rt.as_str())),
+                });
+                return None;
+            }
+            Some(IrType::result(IrType::I64, IrType::String))
+        }
+        "let" if ctx.ir_version == "0.7" => {
+            let Some(name) = obj.get("name").and_then(|v| v.as_str()) else {
+                diags.push(Diagnostic {
+                    code: "E_SCHEMA_INVALID".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.name"),
+                    message: "'let' expression requires string 'name'.".to_string(),
+                    expected: Some("identifier".to_string()),
+                    found: None,
+                });
+                return None;
+            };
+            if !is_valid_identifier(name) {
+                diags.push(Diagnostic {
+                    code: "E_SCHEMA_INVALID".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.name"),
+                    message: format!("Invalid local binding identifier '{name}'."),
+                    expected: Some("[a-zA-Z_][a-zA-Z0-9_]*".to_string()),
+                    found: Some(name.to_string()),
+                });
+                return None;
+            }
+            let Some(val_expr) = obj.get("value") else {
+                diags.push(Diagnostic {
+                    code: "E_SCHEMA_INVALID".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.value"),
+                    message: "'let' expression requires 'value'.".to_string(),
+                    expected: Some("expression".to_string()),
+                    found: None,
+                });
+                return None;
+            };
+            let Some(body_expr) = obj.get("body") else {
+                diags.push(Diagnostic {
+                    code: "E_SCHEMA_INVALID".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.body"),
+                    message: "'let' expression requires 'body'.".to_string(),
+                    expected: Some("expression".to_string()),
+                    found: None,
+                });
+                return None;
+            };
+            let val_ty = check_expr(
+                val_expr,
+                &format!("{path}.value"),
+                func_name,
+                params,
+                ctx,
+                diags,
+            )?;
+            let mut scoped = params.clone();
+            scoped.insert(name.to_string(), val_ty);
+            check_expr(
+                body_expr,
+                &format!("{path}.body"),
+                func_name,
+                &scoped,
+                ctx,
+                diags,
+            )
+        }
+        "local" if ctx.ir_version == "0.7" => {
+            let Some(name) = obj.get("name").and_then(|v| v.as_str()) else {
+                diags.push(Diagnostic {
+                    code: "E_UNKNOWN_LOCAL".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.name"),
+                    message: "'local' expression requires string 'name'.".to_string(),
+                    expected: Some("local binding name".to_string()),
+                    found: None,
+                });
+                return None;
+            };
+            if let Some(ty) = params.get(name) {
+                Some(ty.clone())
+            } else {
+                diags.push(Diagnostic {
+                    code: "E_UNKNOWN_LOCAL".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.name"),
+                    message: format!("Unknown local binding '{name}'."),
+                    expected: Some("bound 'let' name".to_string()),
+                    found: Some(name.to_string()),
+                });
+                None
+            }
+        }
+        "option.some" | "option.none" if ctx.ir_version == "0.7" => {
+            let Some(ty_str) = obj.get("type").and_then(|v| v.as_str()) else {
+                diags.push(Diagnostic {
+                    code: "E_SCHEMA_INVALID".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.type"),
+                    message: format!("'{op}' requires a 'type' property (e.g. 'option<i64>')."),
+                    expected: Some("option<T>".to_string()),
+                    found: None,
+                });
+                return None;
+            };
+            let known_recs: HashSet<String> = ctx.records.keys().cloned().collect();
+            let Some(opt_ty) = IrType::from_str_for_version(ty_str, &known_recs, "0.7") else {
+                diags.push(Diagnostic {
+                    code: "E_UNKNOWN_TYPE".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.type"),
+                    message: format!("Unknown or invalid option type '{ty_str}' in '{op}'."),
+                    expected: Some("option<T>".to_string()),
+                    found: Some(ty_str.to_string()),
+                });
+                return None;
+            };
+            let IrType::Option { ref inner, .. } = opt_ty else {
+                diags.push(Diagnostic {
+                    code: "E_TYPE_MISMATCH".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.type"),
+                    message: format!("'{op}' requires an 'option<T>' type, found '{ty_str}'."),
+                    expected: Some("option<T>".to_string()),
+                    found: Some(ty_str.to_string()),
+                });
+                return None;
+            };
+            if op == "option.some" {
+                let Some(val_expr) = obj.get("value") else {
+                    diags.push(Diagnostic {
+                        code: "E_SCHEMA_INVALID".to_string(),
+                        function: func_name.map(ToOwned::to_owned),
+                        path: format!("{path}.value"),
+                        message: "'option.some' requires 'value'.".to_string(),
+                        expected: Some(inner.as_str().to_string()),
+                        found: None,
+                    });
+                    return None;
+                };
+                let vt = check_expr(
+                    val_expr,
+                    &format!("{path}.value"),
+                    func_name,
+                    params,
+                    ctx,
+                    diags,
+                )?;
+                if vt != **inner {
+                    diags.push(Diagnostic {
+                        code: "E_TYPE_MISMATCH".to_string(),
+                        function: func_name.map(ToOwned::to_owned),
+                        path: format!("{path}.value"),
+                        message: format!(
+                            "'option.some' value must have type '{}', found '{}'.",
+                            inner.as_str(),
+                            vt.as_str()
+                        ),
+                        expected: Some(inner.as_str().to_string()),
+                        found: Some(vt.as_str().to_string()),
+                    });
+                    return None;
+                }
+            }
+            Some(opt_ty)
+        }
+        "option.is_some" if ctx.ir_version == "0.7" => {
+            let Some(val_expr) = obj.get("value") else {
+                diags.push(Diagnostic {
+                    code: "E_SCHEMA_INVALID".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.value"),
+                    message: "'option.is_some' requires 'value'.".to_string(),
+                    expected: Some("option<T>".to_string()),
+                    found: None,
+                });
+                return None;
+            };
+            let vt = check_expr(
+                val_expr,
+                &format!("{path}.value"),
+                func_name,
+                params,
+                ctx,
+                diags,
+            )?;
+            if !matches!(vt, IrType::Option { .. }) {
+                diags.push(Diagnostic {
+                    code: "E_TYPE_MISMATCH".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.value"),
+                    message: format!(
+                        "'option.is_some' requires 'option<T>', found '{}'.",
+                        vt.as_str()
+                    ),
+                    expected: Some("option<T>".to_string()),
+                    found: Some(vt.as_str().to_string()),
+                });
+                return None;
+            }
+            Some(IrType::Bool)
+        }
+        "option.unwrap_or" if ctx.ir_version == "0.7" => {
+            let Some(val_expr) = obj.get("value") else {
+                diags.push(Diagnostic {
+                    code: "E_SCHEMA_INVALID".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.value"),
+                    message: "'option.unwrap_or' requires 'value'.".to_string(),
+                    expected: Some("option<T>".to_string()),
+                    found: None,
+                });
+                return None;
+            };
+            let Some(def_expr) = obj.get("default") else {
+                diags.push(Diagnostic {
+                    code: "E_SCHEMA_INVALID".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.default"),
+                    message: "'option.unwrap_or' requires 'default'.".to_string(),
+                    expected: Some("default expression".to_string()),
+                    found: None,
+                });
+                return None;
+            };
+            let vt = check_expr(
+                val_expr,
+                &format!("{path}.value"),
+                func_name,
+                params,
+                ctx,
+                diags,
+            )?;
+            let dt = check_expr(
+                def_expr,
+                &format!("{path}.default"),
+                func_name,
+                params,
+                ctx,
+                diags,
+            )?;
+            let IrType::Option { inner, .. } = vt else {
+                diags.push(Diagnostic {
+                    code: "E_TYPE_MISMATCH".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.value"),
+                    message: format!(
+                        "'option.unwrap_or' requires 'option<T>', found '{}'.",
+                        vt.as_str()
+                    ),
+                    expected: Some("option<T>".to_string()),
+                    found: Some(vt.as_str().to_string()),
+                });
+                return None;
+            };
+            if dt != *inner {
+                diags.push(Diagnostic {
+                    code: "E_TYPE_MISMATCH".to_string(),
+                    function: func_name.map(ToOwned::to_owned),
+                    path: format!("{path}.default"),
+                    message: format!(
+                        "'option.unwrap_or' default must have type '{}', found '{}'.",
+                        inner.as_str(),
+                        dt.as_str()
+                    ),
+                    expected: Some(inner.as_str().to_string()),
+                    found: Some(dt.as_str().to_string()),
+                });
+                return None;
+            }
+            Some(*inner)
         }
         other => {
             diags.push(Diagnostic {

@@ -7,21 +7,25 @@
 
 use std::collections::HashSet;
 
-/// Primitive and user-defined types supported by Semantic IR (v0.5 and v0.6 stable per ADR-010).
+/// Primitive and user-defined types supported by Semantic IR (v0.5/v0.6 stable, v0.7 experimental).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IrType {
     /// 32-bit signed integer.
     I32,
+    /// 64-bit signed integer (Semantic IR v0.7, experimental).
+    I64,
     /// Boolean.
     Bool,
-    /// UTF-8 string (Semantic IR v0.6, stable per ADR-010).
+    /// UTF-8 string (Semantic IR v0.6+, stable per ADR-010).
     String,
-    /// Typed flat result `result<ok, err>` (Semantic IR v0.6, stable per ADR-010).
+    /// Typed flat result `result<ok, err>` (Semantic IR v0.6+, stable per ADR-010).
     Result {
         ok: Box<IrType>,
         err: Box<IrType>,
         repr: String,
     },
+    /// Typed flat option `option<T>` (Semantic IR v0.7, experimental).
+    Option { inner: Box<IrType>, repr: String },
     /// A record type defined in the current IR document, identified by name.
     Record(String),
 }
@@ -38,14 +42,25 @@ impl IrType {
         }
     }
 
+    /// Constructs a canonical `option<inner>` IR type.
+    #[must_use]
+    pub fn option(inner: IrType) -> Self {
+        let repr = format!("option<{}>", inner.as_str());
+        Self::Option {
+            inner: Box::new(inner),
+            repr,
+        }
+    }
+
     /// Returns the canonical textual representation of the type.
     #[must_use]
     pub fn as_str(&self) -> &str {
         match self {
             IrType::I32 => "i32",
+            IrType::I64 => "i64",
             IrType::Bool => "bool",
             IrType::String => "string",
-            IrType::Result { repr, .. } => repr.as_str(),
+            IrType::Result { repr, .. } | IrType::Option { repr, .. } => repr.as_str(),
             IrType::Record(name) => name.as_str(),
         }
     }
@@ -61,6 +76,7 @@ impl IrType {
     ///
     /// - In `v0.1..=v0.5`, only `i32`, `bool`, and declared record names are accepted.
     /// - In `v0.6` (stable per ADR-010), `string` and flat `result<ok, err>` are also accepted.
+    /// - In `v0.7` (`--experimental`), `i64` and flat `option<T>` are also accepted (and `i64` is allowed inside `result`/`option`).
     #[must_use]
     pub fn from_str_for_version(
         s: &str,
@@ -68,27 +84,38 @@ impl IrType {
         ir_version: &str,
     ) -> Option<Self> {
         let trimmed = s.trim();
+        let is_v06_plus = ir_version == "0.6" || ir_version == "0.7";
+        let is_v07 = ir_version == "0.7";
         match trimmed {
             "i32" => Some(IrType::I32),
+            "i64" if is_v07 => Some(IrType::I64),
             "bool" => Some(IrType::Bool),
-            "string" if ir_version == "0.6" => Some(IrType::String),
-            other
-                if ir_version == "0.6" && other.starts_with("result<") && other.ends_with('>') =>
-            {
+            "string" if is_v06_plus => Some(IrType::String),
+            other if is_v06_plus && other.starts_with("result<") && other.ends_with('>') => {
                 let inner = &other["result<".len()..other.len() - 1];
                 let (ok_raw, err_raw) = inner.split_once(',')?;
-                let ok_ty = Self::parse_v06_payload_type(ok_raw.trim(), known_records)?;
-                let err_ty = Self::parse_v06_payload_type(err_raw.trim(), known_records)?;
+                let ok_ty = Self::parse_payload_type(ok_raw.trim(), known_records, is_v07)?;
+                let err_ty = Self::parse_payload_type(err_raw.trim(), known_records, is_v07)?;
                 Some(IrType::result(ok_ty, err_ty))
+            }
+            other if is_v07 && other.starts_with("option<") && other.ends_with('>') => {
+                let inner = &other["option<".len()..other.len() - 1];
+                let inner_ty = Self::parse_payload_type(inner.trim(), known_records, true)?;
+                Some(IrType::option(inner_ty))
             }
             other if known_records.contains(other) => Some(IrType::Record(other.to_string())),
             _ => None,
         }
     }
 
-    fn parse_v06_payload_type(s: &str, known_records: &HashSet<String>) -> Option<Self> {
+    fn parse_payload_type(
+        s: &str,
+        known_records: &HashSet<String>,
+        allow_i64: bool,
+    ) -> Option<Self> {
         match s {
             "i32" => Some(IrType::I32),
+            "i64" if allow_i64 => Some(IrType::I64),
             "bool" => Some(IrType::Bool),
             "string" => Some(IrType::String),
             other if known_records.contains(other) => Some(IrType::Record(other.to_string())),

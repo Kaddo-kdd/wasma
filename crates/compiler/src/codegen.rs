@@ -231,7 +231,9 @@ pub fn compile_ir_to_wasm_with_context(
         );
     }
 
-    let is_cm_version = ir_version == "0.4" || ir_version == "0.5" || ir_version == "0.6";
+    let is_v06_plus = ir_version == "0.6" || ir_version == "0.7";
+    let is_cm_version =
+        ir_version == "0.4" || ir_version == "0.5" || ir_version == "0.6" || ir_version == "0.7";
 
     let wit_contract_def = if is_cm_version {
         root.get("wit_contract")
@@ -281,10 +283,8 @@ pub fn compile_ir_to_wasm_with_context(
         num_imports,
     };
 
-    let needs_memory = ir_version == "0.2"
-        || ir_version == "0.3"
-        || ir_version == "0.6"
-        || !ctx.records.is_empty();
+    let needs_memory =
+        ir_version == "0.2" || ir_version == "0.3" || is_v06_plus || !ctx.records.is_empty();
 
     let mut module = Module::new();
     let mut types = TypeSection::new();
@@ -301,17 +301,20 @@ pub fn compile_ir_to_wasm_with_context(
                 wasm_params.push(ValType::I32);
                 wasm_params.push(ValType::I32);
             } else {
-                wasm_params.push(ValType::I32);
+                wasm_params.push(wasm_val_type(p_ty));
             }
         }
-        let returns_via_retptr = ir_version == "0.6"
+        let returns_via_retptr = is_v06_plus
             && matches!(
                 imp_sig.returns,
-                IrType::String | IrType::Result { .. } | IrType::Record(_)
+                IrType::String | IrType::Result { .. } | IrType::Option { .. } | IrType::Record(_)
             );
+        let imp_ret_ty = wasm_val_type(&imp_sig.returns);
         let results: &[ValType] = if returns_via_retptr {
             wasm_params.push(ValType::I32);
             &[]
+        } else if imp_ret_ty == ValType::I64 {
+            &[ValType::I64]
         } else {
             &[ValType::I32]
         };
@@ -356,7 +359,7 @@ pub fn compile_ir_to_wasm_with_context(
 
         for (p_name, p_ty) in &sig.params {
             param_type_map.insert(p_name.clone(), p_ty.clone());
-            if ir_version == "0.6" && matches!(p_ty, IrType::String) {
+            if is_v06_plus && matches!(p_ty, IrType::String) {
                 let ptr_idx = wasm_params.len() as u32;
                 wasm_params.push(ValType::I32);
                 let len_idx = wasm_params.len() as u32;
@@ -365,18 +368,18 @@ pub fn compile_ir_to_wasm_with_context(
             } else {
                 let idx = wasm_params.len() as u32;
                 param_map.insert(p_name.clone(), idx);
-                wasm_params.push(ValType::I32);
+                wasm_params.push(wasm_val_type(p_ty));
             }
         }
 
-        let results = [ValType::I32];
+        let results = [wasm_val_type(&sig.returns)];
         let func_type_idx = num_imports + func_idx as u32;
         types.ty().function(wasm_params.clone(), results);
         func_section.function(func_type_idx);
 
         if is_export {
             exports.export(name, ExportKind::Func, num_imports + func_idx as u32);
-            if ir_version == "0.6" && name.contains('_') {
+            if is_v06_plus && name.contains('_') {
                 exports.export(
                     &name.replace('_', "-"),
                     ExportKind::Func,
@@ -403,11 +406,38 @@ pub fn compile_ir_to_wasm_with_context(
         }
 
         let base_local = wasm_params.len() as u32;
-        if ir_version == "0.6" {
+        if is_v06_plus {
             let num_str_descs = string_param_pairs.len() as u32;
             let rec_ptr_local = base_local + num_str_descs;
-            let total_extra_locals = num_str_descs + 4;
-            let mut wasm_func = Function::new([(total_extra_locals, ValType::I32)]);
+            let total_i32_scratch = num_str_descs + 4;
+            let (let_i32_count, let_i64_count) = if ir_version == "0.7" {
+                count_let_locals(body, &param_type_map, &ctx)
+            } else {
+                (0, 0)
+            };
+            let mut local_groups: Vec<(u32, ValType)> = vec![(total_i32_scratch, ValType::I32)];
+            let mut let_alloc = if ir_version == "0.7" {
+                // Scratch I64 locals live at `rec_ptr_local + 4 .. rec_ptr_local + 8`
+                local_groups.push((4, ValType::I64));
+                let i32_start = rec_ptr_local + 8;
+                if let_i32_count > 0 {
+                    local_groups.push((let_i32_count, ValType::I32));
+                }
+                let i64_start = i32_start + let_i32_count;
+                if let_i64_count > 0 {
+                    local_groups.push((let_i64_count, ValType::I64));
+                }
+                LetAlloc {
+                    i32_next: i32_start,
+                    i64_next: i64_start,
+                }
+            } else {
+                LetAlloc {
+                    i32_next: 0,
+                    i64_next: 0,
+                }
+            };
+            let mut wasm_func = Function::new(local_groups);
 
             for (offset, (p_name, ptr_idx, len_idx)) in string_param_pairs.iter().enumerate() {
                 let desc_local = base_local + offset as u32;
@@ -440,6 +470,7 @@ pub fn compile_ir_to_wasm_with_context(
                 &param_map,
                 &param_type_map,
                 rec_ptr_local,
+                &mut let_alloc,
                 &ctx,
                 &mut wasm_func,
             );
@@ -448,12 +479,17 @@ pub fn compile_ir_to_wasm_with_context(
         } else {
             // Preserve 100% byte-identical v0.1..v0.5 local layout
             let rec_ptr_local = base_local;
+            let mut let_alloc = LetAlloc {
+                i32_next: 0,
+                i64_next: 0,
+            };
             let mut wasm_func = Function::new([(1, ValType::I32)]);
             emit_expr(
                 body,
                 &param_map,
                 &param_type_map,
                 rec_ptr_local,
+                &mut let_alloc,
                 &ctx,
                 &mut wasm_func,
             );
@@ -462,7 +498,7 @@ pub fn compile_ir_to_wasm_with_context(
         }
     }
 
-    if ir_version == "0.6" {
+    if is_v06_plus {
         let realloc_func_idx = num_imports + functions.len() as u32;
         types.ty().function(
             [ValType::I32, ValType::I32, ValType::I32, ValType::I32],
@@ -668,7 +704,7 @@ pub fn compile_ir_to_wasm_with_context(
                 data: encoded_metadata.into(),
             };
             module.section(&custom);
-        } else if ir_version == "0.6" {
+        } else if is_v06_plus {
             let wit_content = synthesize_v06_wit(&ctx, functions);
             let mut resolve = wit_parser::Resolve::new();
             let pkg = resolve
@@ -784,17 +820,92 @@ fn to_wit_kebab(s: &str) -> String {
 fn wit_type_name(ty: &IrType) -> String {
     match ty {
         IrType::I32 => "s32".to_string(),
+        IrType::I64 => "s64".to_string(),
         IrType::Bool => "bool".to_string(),
         IrType::String => "string".to_string(),
         IrType::Record(name) => to_wit_kebab(name),
         IrType::Result { ok, err, .. } => {
             format!("result<{}, {}>", wit_type_name(ok), wit_type_name(err))
         }
+        IrType::Option { inner, .. } => format!("option<{}>", wit_type_name(inner)),
     }
 }
 
+fn wasm_val_type(ty: &IrType) -> ValType {
+    if matches!(ty, IrType::I64) {
+        ValType::I64
+    } else {
+        ValType::I32
+    }
+}
+
+struct LetAlloc {
+    i32_next: u32,
+    i64_next: u32,
+}
+
+fn count_let_locals(
+    expr: &Value,
+    param_types: &HashMap<String, IrType>,
+    ctx: &Context,
+) -> (u32, u32) {
+    let Some(obj) = expr.as_object() else {
+        return (0, 0);
+    };
+    let Some(op) = obj.get("op").and_then(|v| v.as_str()) else {
+        return (0, 0);
+    };
+    let mut i32_c = 0u32;
+    let mut i64_c = 0u32;
+    if op == "let" {
+        if let (Some(name), Some(val_e), Some(body_e)) = (
+            obj.get("name").and_then(|v| v.as_str()),
+            obj.get("value"),
+            obj.get("body"),
+        ) {
+            let (a, b) = count_let_locals(val_e, param_types, ctx);
+            i32_c += a;
+            i64_c += b;
+            let val_ty = infer_expr_type(val_e, param_types, ctx).unwrap_or(IrType::I32);
+            if matches!(val_ty, IrType::I64) {
+                i64_c += 1;
+            } else {
+                i32_c += 1;
+            }
+            let mut scoped = param_types.clone();
+            scoped.insert(name.to_string(), val_ty);
+            let (c, d) = count_let_locals(body_e, &scoped, ctx);
+            i32_c += c;
+            i64_c += d;
+        }
+        return (i32_c, i64_c);
+    }
+    for (k, v) in obj {
+        if k == "op" {
+            continue;
+        }
+        if v.is_object() {
+            let (a, b) = count_let_locals(v, param_types, ctx);
+            i32_c += a;
+            i64_c += b;
+        } else if let Some(arr) = v.as_array() {
+            for item in arr {
+                let (a, b) = count_let_locals(item, param_types, ctx);
+                i32_c += a;
+                i64_c += b;
+            }
+        }
+    }
+    (i32_c, i64_c)
+}
+
 fn synthesize_v06_wit(ctx: &Context, functions: &[Value]) -> String {
-    let mut out = String::from("package kaddo:agent-native@0.6.0;\n\nworld component-world {\n");
+    let pkg_hdr = if ctx.ir_version == "0.7" {
+        "package kaddo:wasma@0.7.0;\n\nworld component-world {\n"
+    } else {
+        "package kaddo:agent-native@0.6.0;\n\nworld component-world {\n"
+    };
+    let mut out = String::from(pkg_hdr);
     let mut rec_names: Vec<&String> = ctx.records.keys().collect();
     rec_names.sort();
     for r_name in rec_names {
@@ -841,17 +952,96 @@ fn record_field_offsets(rec_def: &RecordDef) -> (Vec<u64>, i32) {
     let mut offsets = Vec::with_capacity(rec_def.fields.len());
     let mut cur: u64 = 0;
     for (_, f_ty) in &rec_def.fields {
+        if matches!(f_ty, IrType::I64) {
+            cur = (cur + 7) & !7;
+        }
         offsets.push(cur);
-        cur += if matches!(f_ty, IrType::String) { 8 } else { 4 };
+        cur += match f_ty {
+            IrType::String | IrType::I64 => 8,
+            _ => 4,
+        };
     }
     (offsets, cur as i32)
 }
 
 fn result_payload_offset(ok: &IrType, err: &IrType) -> u64 {
-    if matches!(ok, IrType::Bool) && matches!(err, IrType::Bool) {
+    if matches!(ok, IrType::I64) || matches!(err, IrType::I64) {
+        8
+    } else if matches!(ok, IrType::Bool) && matches!(err, IrType::Bool) {
         1
     } else {
         4
+    }
+}
+
+fn result_alloc_size(ok: &IrType, err: &IrType) -> i32 {
+    if matches!(ok, IrType::I64) || matches!(err, IrType::I64) {
+        16
+    } else {
+        12
+    }
+}
+
+fn option_payload_offset(inner: &IrType) -> u64 {
+    match inner {
+        IrType::I64 => 8,
+        IrType::Bool => 1,
+        _ => 4,
+    }
+}
+
+fn option_alloc_size(inner: &IrType) -> i32 {
+    match inner {
+        IrType::I64 | IrType::String => 16,
+        _ => 8,
+    }
+}
+
+fn emit_align_bump_8(func: &mut Function) {
+    func.instruction(&Instruction::GlobalGet(0));
+    func.instruction(&Instruction::I32Const(7));
+    func.instruction(&Instruction::I32Add);
+    func.instruction(&Instruction::I32Const(-8));
+    func.instruction(&Instruction::I32And);
+    func.instruction(&Instruction::GlobalSet(0));
+}
+
+fn emit_static_string_desc(s: &str, s0: u32, func: &mut Function) {
+    let bytes = s.as_bytes();
+    let len = bytes.len() as i32;
+    let aligned_total = (8 + len + 7) & !7;
+    func.instruction(&Instruction::GlobalGet(0));
+    func.instruction(&Instruction::LocalTee(s0));
+    func.instruction(&Instruction::I32Const(aligned_total));
+    func.instruction(&Instruction::I32Add);
+    func.instruction(&Instruction::GlobalSet(0));
+
+    func.instruction(&Instruction::LocalGet(s0));
+    func.instruction(&Instruction::LocalGet(s0));
+    func.instruction(&Instruction::I32Const(8));
+    func.instruction(&Instruction::I32Add);
+    func.instruction(&Instruction::I32Store(MemArg {
+        offset: 0,
+        align: 2,
+        memory_index: 0,
+    }));
+
+    func.instruction(&Instruction::LocalGet(s0));
+    func.instruction(&Instruction::I32Const(len));
+    func.instruction(&Instruction::I32Store(MemArg {
+        offset: 4,
+        align: 2,
+        memory_index: 0,
+    }));
+
+    for (idx, &b) in bytes.iter().enumerate() {
+        func.instruction(&Instruction::LocalGet(s0));
+        func.instruction(&Instruction::I32Const(i32::from(b)));
+        func.instruction(&Instruction::I32Store8(MemArg {
+            offset: 8 + idx as u64,
+            align: 0,
+            memory_index: 0,
+        }));
     }
 }
 
@@ -860,6 +1050,7 @@ fn emit_expr(
     params: &HashMap<String, u32>,
     param_types: &HashMap<String, IrType>,
     rec_ptr_local: u32,
+    let_alloc: &mut LetAlloc,
     ctx: &Context,
     func: &mut Function,
 ) {
@@ -867,6 +1058,10 @@ fn emit_expr(
     let s1 = rec_ptr_local + 1;
     let s2 = rec_ptr_local + 2;
     let s3 = rec_ptr_local + 3;
+    let i64_s0 = rec_ptr_local + 4;
+    let i64_s1 = rec_ptr_local + 5;
+    let i64_s2 = rec_ptr_local + 6;
+    let is_v06_plus = ctx.ir_version == "0.6" || ctx.ir_version == "0.7";
 
     let obj = expr.as_object().unwrap();
     let op = obj["op"].as_str().unwrap();
@@ -877,6 +1072,10 @@ fn emit_expr(
                 "i32" => {
                     let val_i32 = obj["value"].as_i64().unwrap() as i32;
                     func.instruction(&Instruction::I32Const(val_i32));
+                }
+                "i64" => {
+                    let val_i64 = obj["value"].as_i64().unwrap();
+                    func.instruction(&Instruction::I64Const(val_i64));
                 }
                 "bool" => {
                     let val_i32 = if obj["value"].as_bool().unwrap() {
@@ -934,26 +1133,87 @@ fn emit_expr(
                 _ => unreachable!(),
             }
         }
-        "param" => {
+        "param" | "local" => {
             let name = obj["name"].as_str().unwrap();
             let local_idx = params[name];
             func.instruction(&Instruction::LocalGet(local_idx));
         }
+        "let" => {
+            let name = obj["name"].as_str().unwrap();
+            let val_expr = &obj["value"];
+            let val_ty = infer_expr_type(val_expr, param_types, ctx).unwrap_or(IrType::I32);
+            emit_expr(
+                val_expr,
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            let local_idx = if matches!(val_ty, IrType::I64) {
+                let idx = let_alloc.i64_next;
+                let_alloc.i64_next += 1;
+                idx
+            } else {
+                let idx = let_alloc.i32_next;
+                let_alloc.i32_next += 1;
+                idx
+            };
+            func.instruction(&Instruction::LocalSet(local_idx));
+            let mut scoped_params = params.clone();
+            scoped_params.insert(name.to_string(), local_idx);
+            let mut scoped_types = param_types.clone();
+            scoped_types.insert(name.to_string(), val_ty);
+            emit_expr(
+                &obj["body"],
+                &scoped_params,
+                &scoped_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+        }
         "not" => {
-            emit_expr(&obj["value"], params, param_types, rec_ptr_local, ctx, func);
+            emit_expr(
+                &obj["value"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
             func.instruction(&Instruction::I32Eqz);
         }
         "add" | "sub" | "mul" | "div_s" | "eq" | "lt_s" | "gte_s" | "and" | "or" => {
             if op == "eq"
-                && ctx.ir_version == "0.6"
+                && is_v06_plus
                 && matches!(
                     infer_expr_type(&obj["left"], param_types, ctx),
                     Some(IrType::String)
                 )
             {
                 // String equality: evaluate left & right onto stack, then compare length & bytes.
-                emit_expr(&obj["left"], params, param_types, rec_ptr_local, ctx, func);
-                emit_expr(&obj["right"], params, param_types, rec_ptr_local, ctx, func);
+                emit_expr(
+                    &obj["left"],
+                    params,
+                    param_types,
+                    rec_ptr_local,
+                    let_alloc,
+                    ctx,
+                    func,
+                );
+                emit_expr(
+                    &obj["right"],
+                    params,
+                    param_types,
+                    rec_ptr_local,
+                    let_alloc,
+                    ctx,
+                    func,
+                );
                 func.instruction(&Instruction::LocalSet(s1));
                 func.instruction(&Instruction::LocalSet(s0));
 
@@ -1035,34 +1295,85 @@ fn emit_expr(
                 return;
             }
 
-            emit_expr(&obj["left"], params, param_types, rec_ptr_local, ctx, func);
-            emit_expr(&obj["right"], params, param_types, rec_ptr_local, ctx, func);
-            match op {
-                "add" => func.instruction(&Instruction::I32Add),
-                "sub" => func.instruction(&Instruction::I32Sub),
-                "mul" => func.instruction(&Instruction::I32Mul),
-                "div_s" => func.instruction(&Instruction::I32DivS),
-                "eq" => func.instruction(&Instruction::I32Eq),
-                "lt_s" => func.instruction(&Instruction::I32LtS),
-                "gte_s" => func.instruction(&Instruction::I32GeS),
-                "and" => func.instruction(&Instruction::I32And),
-                "or" => func.instruction(&Instruction::I32Or),
-                _ => unreachable!(),
-            };
+            let is_i64_op = matches!(
+                infer_expr_type(&obj["left"], param_types, ctx),
+                Some(IrType::I64)
+            );
+            emit_expr(
+                &obj["left"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            emit_expr(
+                &obj["right"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            if is_i64_op {
+                match op {
+                    "add" => func.instruction(&Instruction::I64Add),
+                    "sub" => func.instruction(&Instruction::I64Sub),
+                    "mul" => func.instruction(&Instruction::I64Mul),
+                    "div_s" => func.instruction(&Instruction::I64DivS),
+                    "eq" => func.instruction(&Instruction::I64Eq),
+                    "lt_s" => func.instruction(&Instruction::I64LtS),
+                    "gte_s" => func.instruction(&Instruction::I64GeS),
+                    _ => unreachable!(),
+                };
+            } else {
+                match op {
+                    "add" => func.instruction(&Instruction::I32Add),
+                    "sub" => func.instruction(&Instruction::I32Sub),
+                    "mul" => func.instruction(&Instruction::I32Mul),
+                    "div_s" => func.instruction(&Instruction::I32DivS),
+                    "eq" => func.instruction(&Instruction::I32Eq),
+                    "lt_s" => func.instruction(&Instruction::I32LtS),
+                    "gte_s" => func.instruction(&Instruction::I32GeS),
+                    "and" => func.instruction(&Instruction::I32And),
+                    "or" => func.instruction(&Instruction::I32Or),
+                    _ => unreachable!(),
+                };
+            }
         }
         "if" => {
+            let then_ty = infer_expr_type(&obj["then"], param_types, ctx).unwrap_or(IrType::I32);
             emit_expr(
                 &obj["condition"],
                 params,
                 param_types,
                 rec_ptr_local,
+                let_alloc,
                 ctx,
                 func,
             );
-            func.instruction(&Instruction::If(BlockType::Result(ValType::I32)));
-            emit_expr(&obj["then"], params, param_types, rec_ptr_local, ctx, func);
+            func.instruction(&Instruction::If(BlockType::Result(wasm_val_type(&then_ty))));
+            emit_expr(
+                &obj["then"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
             func.instruction(&Instruction::Else);
-            emit_expr(&obj["else"], params, param_types, rec_ptr_local, ctx, func);
+            emit_expr(
+                &obj["else"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
             func.instruction(&Instruction::End);
         }
         "call" => {
@@ -1070,9 +1381,16 @@ fn emit_expr(
             let callee_sig = &ctx.functions[callee_name];
             let args_arr = obj["args"].as_array().unwrap();
             for (arg_idx, arg_val) in args_arr.iter().enumerate() {
-                emit_expr(arg_val, params, param_types, rec_ptr_local, ctx, func);
-                if ctx.ir_version == "0.6" && matches!(callee_sig.params[arg_idx].1, IrType::String)
-                {
+                emit_expr(
+                    arg_val,
+                    params,
+                    param_types,
+                    rec_ptr_local,
+                    let_alloc,
+                    ctx,
+                    func,
+                );
+                if is_v06_plus && matches!(callee_sig.params[arg_idx].1, IrType::String) {
                     func.instruction(&Instruction::LocalSet(s0));
                     func.instruction(&Instruction::LocalGet(s0));
                     func.instruction(&Instruction::I32Load(MemArg {
@@ -1095,8 +1413,16 @@ fn emit_expr(
             let imp_sig = &ctx.imports[import_name];
             let args_arr = obj["args"].as_array().unwrap();
             for (arg_idx, arg_val) in args_arr.iter().enumerate() {
-                emit_expr(arg_val, params, param_types, rec_ptr_local, ctx, func);
-                if ctx.ir_version == "0.6" && matches!(imp_sig.params[arg_idx].1, IrType::String) {
+                emit_expr(
+                    arg_val,
+                    params,
+                    param_types,
+                    rec_ptr_local,
+                    let_alloc,
+                    ctx,
+                    func,
+                );
+                if is_v06_plus && matches!(imp_sig.params[arg_idx].1, IrType::String) {
                     func.instruction(&Instruction::LocalSet(s0));
                     func.instruction(&Instruction::LocalGet(s0));
                     func.instruction(&Instruction::I32Load(MemArg {
@@ -1112,10 +1438,13 @@ fn emit_expr(
                     }));
                 }
             }
-            let returns_via_retptr = ctx.ir_version == "0.6"
+            let returns_via_retptr = is_v06_plus
                 && matches!(
                     imp_sig.returns,
-                    IrType::String | IrType::Result { .. } | IrType::Record(_)
+                    IrType::String
+                        | IrType::Result { .. }
+                        | IrType::Option { .. }
+                        | IrType::Record(_)
                 );
             if returns_via_retptr {
                 func.instruction(&Instruction::GlobalGet(0));
@@ -1136,7 +1465,7 @@ fn emit_expr(
             let fields_map = obj["fields"].as_object().unwrap();
             let (offsets, total_size_bytes) = record_field_offsets(rec_def);
 
-            if ctx.ir_version == "0.6"
+            if is_v06_plus
                 && rec_def
                     .fields
                     .iter()
@@ -1145,7 +1474,15 @@ fn emit_expr(
                 // Evaluate all fields onto the stack first, then allocate record & store in reverse
                 for (f_name, _) in &rec_def.fields {
                     let f_expr = &fields_map[f_name];
-                    emit_expr(f_expr, params, param_types, rec_ptr_local, ctx, func);
+                    emit_expr(
+                        f_expr,
+                        params,
+                        param_types,
+                        rec_ptr_local,
+                        let_alloc,
+                        ctx,
+                        func,
+                    );
                 }
                 func.instruction(&Instruction::GlobalGet(0));
                 func.instruction(&Instruction::LocalSet(s0));
@@ -1209,7 +1546,15 @@ fn emit_expr(
                     let byte_offset = (f_idx * 4) as u64;
 
                     func.instruction(&Instruction::LocalGet(rec_ptr_local));
-                    emit_expr(f_expr, params, param_types, rec_ptr_local, ctx, func);
+                    emit_expr(
+                        f_expr,
+                        params,
+                        param_types,
+                        rec_ptr_local,
+                        let_alloc,
+                        ctx,
+                        func,
+                    );
                     func.instruction(&Instruction::I32Store(MemArg {
                         offset: byte_offset,
                         align: 2,
@@ -1238,7 +1583,15 @@ fn emit_expr(
                 .expect("field in record definition");
             let byte_offset = offsets[f_idx];
 
-            emit_expr(target_expr, params, param_types, rec_ptr_local, ctx, func);
+            emit_expr(
+                target_expr,
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
             if matches!(f_ty, IrType::String) {
                 if byte_offset > 0 {
                     func.instruction(&Instruction::I32Const(byte_offset as i32));
@@ -1253,7 +1606,15 @@ fn emit_expr(
             }
         }
         "string.len" => {
-            emit_expr(&obj["value"], params, param_types, rec_ptr_local, ctx, func);
+            emit_expr(
+                &obj["value"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
             func.instruction(&Instruction::I32Load(MemArg {
                 offset: 4,
                 align: 2,
@@ -1261,8 +1622,24 @@ fn emit_expr(
             }));
         }
         "string.concat" => {
-            emit_expr(&obj["left"], params, param_types, rec_ptr_local, ctx, func);
-            emit_expr(&obj["right"], params, param_types, rec_ptr_local, ctx, func);
+            emit_expr(
+                &obj["left"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            emit_expr(
+                &obj["right"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
             func.instruction(&Instruction::LocalSet(s1)); // right_desc
             func.instruction(&Instruction::LocalSet(s0)); // left_desc
 
@@ -1366,23 +1743,42 @@ fn emit_expr(
         }
         "result.ok" | "result.err" => {
             let known_recs: HashSet<String> = ctx.records.keys().cloned().collect();
-            let res_ty =
-                IrType::from_str_for_version(obj["type"].as_str().unwrap(), &known_recs, "0.6")
-                    .expect("verified result type");
+            let res_ty = IrType::from_str_for_version(
+                obj["type"].as_str().unwrap(),
+                &known_recs,
+                &ctx.ir_version,
+            )
+            .expect("verified result type");
             let IrType::Result { ok, err, .. } = res_ty else {
                 unreachable!();
             };
             let pay_offset = result_payload_offset(&ok, &err);
+            let alloc_size = result_alloc_size(&ok, &err);
             let branch_ty = if op == "result.ok" { *ok } else { *err };
             let discr = if op == "result.ok" { 0 } else { 1 };
 
-            emit_expr(&obj["value"], params, param_types, rec_ptr_local, ctx, func);
-            func.instruction(&Instruction::LocalSet(s0));
+            emit_expr(
+                &obj["value"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            if matches!(branch_ty, IrType::I64) {
+                func.instruction(&Instruction::LocalSet(i64_s0));
+            } else {
+                func.instruction(&Instruction::LocalSet(s0));
+            }
 
-            // Allocate 12 bytes at s1 (`res_ptr`)
+            if pay_offset == 8 {
+                emit_align_bump_8(func);
+            }
+            // Allocate `alloc_size` bytes at s1 (`res_ptr`)
             func.instruction(&Instruction::GlobalGet(0));
             func.instruction(&Instruction::LocalTee(s1));
-            func.instruction(&Instruction::I32Const(12));
+            func.instruction(&Instruction::I32Const(alloc_size));
             func.instruction(&Instruction::I32Add);
             func.instruction(&Instruction::GlobalSet(0));
 
@@ -1403,7 +1799,15 @@ fn emit_expr(
                 }));
             }
 
-            if matches!(branch_ty, IrType::String) {
+            if matches!(branch_ty, IrType::I64) {
+                func.instruction(&Instruction::LocalGet(s1));
+                func.instruction(&Instruction::LocalGet(i64_s0));
+                func.instruction(&Instruction::I64Store(MemArg {
+                    offset: pay_offset,
+                    align: 3,
+                    memory_index: 0,
+                }));
+            } else if matches!(branch_ty, IrType::String) {
                 func.instruction(&Instruction::LocalGet(s1));
                 func.instruction(&Instruction::LocalGet(s0));
                 func.instruction(&Instruction::I32Load(MemArg {
@@ -1450,7 +1854,15 @@ fn emit_expr(
             func.instruction(&Instruction::LocalGet(s1));
         }
         "result.is_ok" => {
-            emit_expr(&obj["value"], params, param_types, rec_ptr_local, ctx, func);
+            emit_expr(
+                &obj["value"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
             func.instruction(&Instruction::I32Load8U(MemArg {
                 offset: 0,
                 align: 0,
@@ -1467,7 +1879,15 @@ fn emit_expr(
             let pay_offset = result_payload_offset(&ok, &err);
             let branch_ty = if op == "result.unwrap_ok" { *ok } else { *err };
 
-            emit_expr(&obj["value"], params, param_types, rec_ptr_local, ctx, func);
+            emit_expr(
+                &obj["value"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
             func.instruction(&Instruction::LocalTee(s0));
             func.instruction(&Instruction::I32Load8U(MemArg {
                 offset: 0,
@@ -1477,8 +1897,17 @@ fn emit_expr(
             if op == "result.unwrap_ok" {
                 func.instruction(&Instruction::I32Eqz);
             }
-            func.instruction(&Instruction::If(BlockType::Result(ValType::I32)));
-            if matches!(branch_ty, IrType::String) {
+            func.instruction(&Instruction::If(BlockType::Result(wasm_val_type(
+                &branch_ty,
+            ))));
+            if matches!(branch_ty, IrType::I64) {
+                func.instruction(&Instruction::LocalGet(s0));
+                func.instruction(&Instruction::I64Load(MemArg {
+                    offset: pay_offset,
+                    align: 3,
+                    memory_index: 0,
+                }));
+            } else if matches!(branch_ty, IrType::String) {
                 func.instruction(&Instruction::LocalGet(s0));
                 func.instruction(&Instruction::I32Const(pay_offset as i32));
                 func.instruction(&Instruction::I32Add);
@@ -1503,6 +1932,407 @@ fn emit_expr(
                 params,
                 param_types,
                 rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            func.instruction(&Instruction::End);
+        }
+        "checked_add" | "checked_sub" | "checked_mul" | "checked_div" => {
+            emit_expr(
+                &obj["left"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            func.instruction(&Instruction::LocalSet(i64_s0));
+            emit_expr(
+                &obj["right"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            func.instruction(&Instruction::LocalSet(i64_s1));
+
+            emit_align_bump_8(func);
+            func.instruction(&Instruction::GlobalGet(0));
+            func.instruction(&Instruction::LocalTee(s1));
+            func.instruction(&Instruction::I32Const(16));
+            func.instruction(&Instruction::I32Add);
+            func.instruction(&Instruction::GlobalSet(0));
+
+            let emit_err = |msg: &str, f: &mut Function| {
+                emit_static_string_desc(msg, s0, f);
+                f.instruction(&Instruction::LocalGet(s1));
+                f.instruction(&Instruction::I32Const(1));
+                f.instruction(&Instruction::I32Store(MemArg {
+                    offset: 0,
+                    align: 2,
+                    memory_index: 0,
+                }));
+                f.instruction(&Instruction::LocalGet(s1));
+                f.instruction(&Instruction::LocalGet(s0));
+                f.instruction(&Instruction::I32Load(MemArg {
+                    offset: 0,
+                    align: 2,
+                    memory_index: 0,
+                }));
+                f.instruction(&Instruction::I32Store(MemArg {
+                    offset: 8,
+                    align: 2,
+                    memory_index: 0,
+                }));
+                f.instruction(&Instruction::LocalGet(s1));
+                f.instruction(&Instruction::LocalGet(s0));
+                f.instruction(&Instruction::I32Load(MemArg {
+                    offset: 4,
+                    align: 2,
+                    memory_index: 0,
+                }));
+                f.instruction(&Instruction::I32Store(MemArg {
+                    offset: 12,
+                    align: 2,
+                    memory_index: 0,
+                }));
+            };
+
+            let emit_ok = |val_local: u32, f: &mut Function| {
+                f.instruction(&Instruction::LocalGet(s1));
+                f.instruction(&Instruction::I32Const(0));
+                f.instruction(&Instruction::I32Store(MemArg {
+                    offset: 0,
+                    align: 2,
+                    memory_index: 0,
+                }));
+                f.instruction(&Instruction::LocalGet(s1));
+                f.instruction(&Instruction::LocalGet(val_local));
+                f.instruction(&Instruction::I64Store(MemArg {
+                    offset: 8,
+                    align: 3,
+                    memory_index: 0,
+                }));
+            };
+
+            match op {
+                "checked_add" => {
+                    func.instruction(&Instruction::LocalGet(i64_s0));
+                    func.instruction(&Instruction::I64Const(0));
+                    func.instruction(&Instruction::I64GtS);
+                    func.instruction(&Instruction::LocalGet(i64_s1));
+                    func.instruction(&Instruction::I64Const(i64::MAX));
+                    func.instruction(&Instruction::LocalGet(i64_s0));
+                    func.instruction(&Instruction::I64Sub);
+                    func.instruction(&Instruction::I64GtS);
+                    func.instruction(&Instruction::I32And);
+
+                    func.instruction(&Instruction::LocalGet(i64_s0));
+                    func.instruction(&Instruction::I64Const(0));
+                    func.instruction(&Instruction::I64LtS);
+                    func.instruction(&Instruction::LocalGet(i64_s1));
+                    func.instruction(&Instruction::I64Const(i64::MIN));
+                    func.instruction(&Instruction::LocalGet(i64_s0));
+                    func.instruction(&Instruction::I64Sub);
+                    func.instruction(&Instruction::I64LtS);
+                    func.instruction(&Instruction::I32And);
+                    func.instruction(&Instruction::I32Or);
+
+                    func.instruction(&Instruction::If(BlockType::Empty));
+                    emit_err("overflow", func);
+                    func.instruction(&Instruction::Else);
+                    func.instruction(&Instruction::LocalGet(i64_s0));
+                    func.instruction(&Instruction::LocalGet(i64_s1));
+                    func.instruction(&Instruction::I64Add);
+                    func.instruction(&Instruction::LocalSet(i64_s2));
+                    emit_ok(i64_s2, func);
+                    func.instruction(&Instruction::End);
+                }
+                "checked_sub" => {
+                    func.instruction(&Instruction::LocalGet(i64_s1));
+                    func.instruction(&Instruction::I64Const(0));
+                    func.instruction(&Instruction::I64LtS);
+                    func.instruction(&Instruction::LocalGet(i64_s0));
+                    func.instruction(&Instruction::I64Const(i64::MAX));
+                    func.instruction(&Instruction::LocalGet(i64_s1));
+                    func.instruction(&Instruction::I64Add);
+                    func.instruction(&Instruction::I64GtS);
+                    func.instruction(&Instruction::I32And);
+
+                    func.instruction(&Instruction::LocalGet(i64_s1));
+                    func.instruction(&Instruction::I64Const(0));
+                    func.instruction(&Instruction::I64GtS);
+                    func.instruction(&Instruction::LocalGet(i64_s0));
+                    func.instruction(&Instruction::I64Const(i64::MIN));
+                    func.instruction(&Instruction::LocalGet(i64_s1));
+                    func.instruction(&Instruction::I64Add);
+                    func.instruction(&Instruction::I64LtS);
+                    func.instruction(&Instruction::I32And);
+                    func.instruction(&Instruction::I32Or);
+
+                    func.instruction(&Instruction::If(BlockType::Empty));
+                    emit_err("overflow", func);
+                    func.instruction(&Instruction::Else);
+                    func.instruction(&Instruction::LocalGet(i64_s0));
+                    func.instruction(&Instruction::LocalGet(i64_s1));
+                    func.instruction(&Instruction::I64Sub);
+                    func.instruction(&Instruction::LocalSet(i64_s2));
+                    emit_ok(i64_s2, func);
+                    func.instruction(&Instruction::End);
+                }
+                "checked_mul" => {
+                    func.instruction(&Instruction::LocalGet(i64_s0));
+                    func.instruction(&Instruction::I64Eqz);
+                    func.instruction(&Instruction::LocalGet(i64_s1));
+                    func.instruction(&Instruction::I64Eqz);
+                    func.instruction(&Instruction::I32Or);
+                    func.instruction(&Instruction::If(BlockType::Empty));
+                    func.instruction(&Instruction::I64Const(0));
+                    func.instruction(&Instruction::LocalSet(i64_s2));
+                    emit_ok(i64_s2, func);
+                    func.instruction(&Instruction::Else);
+                    func.instruction(&Instruction::LocalGet(i64_s0));
+                    func.instruction(&Instruction::I64Const(i64::MIN));
+                    func.instruction(&Instruction::I64Eq);
+                    func.instruction(&Instruction::LocalGet(i64_s1));
+                    func.instruction(&Instruction::I64Const(-1));
+                    func.instruction(&Instruction::I64Eq);
+                    func.instruction(&Instruction::I32And);
+                    func.instruction(&Instruction::LocalGet(i64_s1));
+                    func.instruction(&Instruction::I64Const(i64::MIN));
+                    func.instruction(&Instruction::I64Eq);
+                    func.instruction(&Instruction::LocalGet(i64_s0));
+                    func.instruction(&Instruction::I64Const(-1));
+                    func.instruction(&Instruction::I64Eq);
+                    func.instruction(&Instruction::I32And);
+                    func.instruction(&Instruction::I32Or);
+                    func.instruction(&Instruction::If(BlockType::Empty));
+                    emit_err("overflow", func);
+                    func.instruction(&Instruction::Else);
+                    func.instruction(&Instruction::LocalGet(i64_s0));
+                    func.instruction(&Instruction::LocalGet(i64_s1));
+                    func.instruction(&Instruction::I64Mul);
+                    func.instruction(&Instruction::LocalTee(i64_s2));
+                    func.instruction(&Instruction::LocalGet(i64_s1));
+                    func.instruction(&Instruction::I64DivS);
+                    func.instruction(&Instruction::LocalGet(i64_s0));
+                    func.instruction(&Instruction::I64Ne);
+                    func.instruction(&Instruction::If(BlockType::Empty));
+                    emit_err("overflow", func);
+                    func.instruction(&Instruction::Else);
+                    emit_ok(i64_s2, func);
+                    func.instruction(&Instruction::End);
+                    func.instruction(&Instruction::End);
+                    func.instruction(&Instruction::End);
+                }
+                "checked_div" => {
+                    func.instruction(&Instruction::LocalGet(i64_s1));
+                    func.instruction(&Instruction::I64Eqz);
+                    func.instruction(&Instruction::If(BlockType::Empty));
+                    emit_err("division_by_zero", func);
+                    func.instruction(&Instruction::Else);
+                    func.instruction(&Instruction::LocalGet(i64_s0));
+                    func.instruction(&Instruction::I64Const(i64::MIN));
+                    func.instruction(&Instruction::I64Eq);
+                    func.instruction(&Instruction::LocalGet(i64_s1));
+                    func.instruction(&Instruction::I64Const(-1));
+                    func.instruction(&Instruction::I64Eq);
+                    func.instruction(&Instruction::I32And);
+                    func.instruction(&Instruction::If(BlockType::Empty));
+                    emit_err("overflow", func);
+                    func.instruction(&Instruction::Else);
+                    func.instruction(&Instruction::LocalGet(i64_s0));
+                    func.instruction(&Instruction::LocalGet(i64_s1));
+                    func.instruction(&Instruction::I64DivS);
+                    func.instruction(&Instruction::LocalSet(i64_s2));
+                    emit_ok(i64_s2, func);
+                    func.instruction(&Instruction::End);
+                    func.instruction(&Instruction::End);
+                }
+                _ => unreachable!(),
+            }
+            func.instruction(&Instruction::LocalGet(s1));
+        }
+        "option.some" | "option.none" => {
+            let known_recs: HashSet<String> = ctx.records.keys().cloned().collect();
+            let opt_ty = IrType::from_str_for_version(
+                obj["type"].as_str().unwrap(),
+                &known_recs,
+                &ctx.ir_version,
+            )
+            .expect("verified option type");
+            let IrType::Option { inner, .. } = opt_ty else {
+                unreachable!();
+            };
+            let pay_offset = option_payload_offset(&inner);
+            let alloc_size = option_alloc_size(&inner);
+            let discr = if op == "option.some" { 1 } else { 0 };
+
+            if op == "option.some" {
+                emit_expr(
+                    &obj["value"],
+                    params,
+                    param_types,
+                    rec_ptr_local,
+                    let_alloc,
+                    ctx,
+                    func,
+                );
+                if matches!(*inner, IrType::I64) {
+                    func.instruction(&Instruction::LocalSet(i64_s0));
+                } else {
+                    func.instruction(&Instruction::LocalSet(s0));
+                }
+            }
+
+            if pay_offset == 8 {
+                emit_align_bump_8(func);
+            }
+            func.instruction(&Instruction::GlobalGet(0));
+            func.instruction(&Instruction::LocalTee(s1));
+            func.instruction(&Instruction::I32Const(alloc_size));
+            func.instruction(&Instruction::I32Add);
+            func.instruction(&Instruction::GlobalSet(0));
+
+            func.instruction(&Instruction::LocalGet(s1));
+            func.instruction(&Instruction::I32Const(discr));
+            func.instruction(&Instruction::I32Store8(MemArg {
+                offset: 0,
+                align: 0,
+                memory_index: 0,
+            }));
+
+            if op == "option.some" {
+                if matches!(*inner, IrType::I64) {
+                    func.instruction(&Instruction::LocalGet(s1));
+                    func.instruction(&Instruction::LocalGet(i64_s0));
+                    func.instruction(&Instruction::I64Store(MemArg {
+                        offset: pay_offset,
+                        align: 3,
+                        memory_index: 0,
+                    }));
+                } else if matches!(*inner, IrType::String) {
+                    func.instruction(&Instruction::LocalGet(s1));
+                    func.instruction(&Instruction::LocalGet(s0));
+                    func.instruction(&Instruction::I32Load(MemArg {
+                        offset: 0,
+                        align: 2,
+                        memory_index: 0,
+                    }));
+                    func.instruction(&Instruction::I32Store(MemArg {
+                        offset: pay_offset,
+                        align: 2,
+                        memory_index: 0,
+                    }));
+                    func.instruction(&Instruction::LocalGet(s1));
+                    func.instruction(&Instruction::LocalGet(s0));
+                    func.instruction(&Instruction::I32Load(MemArg {
+                        offset: 4,
+                        align: 2,
+                        memory_index: 0,
+                    }));
+                    func.instruction(&Instruction::I32Store(MemArg {
+                        offset: pay_offset + 4,
+                        align: 2,
+                        memory_index: 0,
+                    }));
+                } else if pay_offset == 1 {
+                    func.instruction(&Instruction::LocalGet(s1));
+                    func.instruction(&Instruction::LocalGet(s0));
+                    func.instruction(&Instruction::I32Store8(MemArg {
+                        offset: 1,
+                        align: 0,
+                        memory_index: 0,
+                    }));
+                } else {
+                    func.instruction(&Instruction::LocalGet(s1));
+                    func.instruction(&Instruction::LocalGet(s0));
+                    func.instruction(&Instruction::I32Store(MemArg {
+                        offset: pay_offset,
+                        align: 2,
+                        memory_index: 0,
+                    }));
+                }
+            }
+
+            func.instruction(&Instruction::LocalGet(s1));
+        }
+        "option.is_some" => {
+            emit_expr(
+                &obj["value"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            func.instruction(&Instruction::I32Load8U(MemArg {
+                offset: 0,
+                align: 0,
+                memory_index: 0,
+            }));
+        }
+        "option.unwrap_or" => {
+            let Some(IrType::Option { inner, .. }) =
+                infer_expr_type(&obj["value"], param_types, ctx)
+            else {
+                panic!("Expected option target in option.unwrap_or");
+            };
+            let pay_offset = option_payload_offset(&inner);
+            emit_expr(
+                &obj["value"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
+                ctx,
+                func,
+            );
+            func.instruction(&Instruction::LocalTee(s0));
+            func.instruction(&Instruction::I32Load8U(MemArg {
+                offset: 0,
+                align: 0,
+                memory_index: 0,
+            }));
+            func.instruction(&Instruction::If(BlockType::Result(wasm_val_type(&inner))));
+            if matches!(*inner, IrType::I64) {
+                func.instruction(&Instruction::LocalGet(s0));
+                func.instruction(&Instruction::I64Load(MemArg {
+                    offset: pay_offset,
+                    align: 3,
+                    memory_index: 0,
+                }));
+            } else if matches!(*inner, IrType::String) {
+                func.instruction(&Instruction::LocalGet(s0));
+                func.instruction(&Instruction::I32Const(pay_offset as i32));
+                func.instruction(&Instruction::I32Add);
+            } else if pay_offset == 1 {
+                func.instruction(&Instruction::LocalGet(s0));
+                func.instruction(&Instruction::I32Load8U(MemArg {
+                    offset: 1,
+                    align: 0,
+                    memory_index: 0,
+                }));
+            } else {
+                func.instruction(&Instruction::LocalGet(s0));
+                func.instruction(&Instruction::I32Load(MemArg {
+                    offset: pay_offset,
+                    align: 2,
+                    memory_index: 0,
+                }));
+            }
+            func.instruction(&Instruction::Else);
+            emit_expr(
+                &obj["default"],
+                params,
+                param_types,
+                rec_ptr_local,
+                let_alloc,
                 ctx,
                 func,
             );
@@ -1522,6 +2352,7 @@ fn infer_expr_type(
     match op {
         "const" => match obj.get("type")?.as_str()? {
             "i32" => Some(IrType::I32),
+            "i64" => Some(IrType::I64),
             "bool" => Some(IrType::Bool),
             "string" => Some(IrType::String),
             _ => None,
@@ -1543,10 +2374,31 @@ fn infer_expr_type(
                 .find(|(n, _)| n == field_name)
                 .map(|(_, ty)| ty.clone())
         }
-        "param" => {
+        "param" | "local" => {
             let name = obj.get("name")?.as_str()?;
             param_types.get(name).cloned()
         }
+        "let" => {
+            let name = obj.get("name")?.as_str()?;
+            let val_ty = infer_expr_type(obj.get("value")?, param_types, ctx)?;
+            let mut scoped = param_types.clone();
+            scoped.insert(name.to_string(), val_ty);
+            infer_expr_type(obj.get("body")?, &scoped, ctx)
+        }
+        "add" | "sub" | "mul" | "div_s" => infer_expr_type(obj.get("left")?, param_types, ctx),
+        "eq" | "lt_s" | "gte_s" | "and" | "or" | "not" => Some(IrType::Bool),
+        "checked_add" | "checked_sub" | "checked_mul" | "checked_div" => {
+            Some(IrType::result(IrType::I64, IrType::String))
+        }
+        "option.some" | "option.none" => {
+            let known_recs: HashSet<String> = ctx.records.keys().cloned().collect();
+            IrType::from_str_for_version(obj.get("type")?.as_str()?, &known_recs, &ctx.ir_version)
+        }
+        "option.is_some" => Some(IrType::Bool),
+        "option.unwrap_or" => match infer_expr_type(obj.get("value")?, param_types, ctx)? {
+            IrType::Option { inner, .. } => Some(*inner),
+            _ => None,
+        },
         "call" => {
             let func_name = obj.get("function")?.as_str()?;
             let sig = ctx.functions.get(func_name)?;
@@ -1562,7 +2414,7 @@ fn infer_expr_type(
         "string.concat" => Some(IrType::String),
         "result.ok" | "result.err" => {
             let known_recs: HashSet<String> = ctx.records.keys().cloned().collect();
-            IrType::from_str_for_version(obj.get("type")?.as_str()?, &known_recs, "0.6")
+            IrType::from_str_for_version(obj.get("type")?.as_str()?, &known_recs, &ctx.ir_version)
         }
         "result.is_ok" => Some(IrType::Bool),
         "result.unwrap_ok" => match infer_expr_type(obj.get("value")?, param_types, ctx)? {

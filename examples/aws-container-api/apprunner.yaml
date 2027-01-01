@@ -1,0 +1,9 @@
+# AWS App Runner reference configuration (when deploying from ECR image built via Dockerfile).
+# See README.md for the exact `aws apprunner create-service` command.
+version: 1.0
+runtime: custom
+run:
+  command: wasma serve wasma.app.yaml --route POST:/discount=compute_discount
+  network:
+    port: 8080
+    env: PORT

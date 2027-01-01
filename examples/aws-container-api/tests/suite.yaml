@@ -1,0 +1,13 @@
+suite: aws-discount-api-acceptance
+spec_version: 1
+cases:
+  - id: standard-discount
+    requirement: REQ-01
+    function: compute_discount
+    args: [2000, 5]
+    expected: 1995
+  - id: clamped-at-zero
+    requirement: REQ-01
+    function: compute_discount
+    args: [100, 250]
+    expected: 0

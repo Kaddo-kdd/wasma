@@ -115,6 +115,7 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8080/discount -ContentType 
 
 ## Referencias
 
+- [Desplegar esta API en AWS App Runner / ECS Fargate](/docs/examples/aws-container/)
 - [Aplicaciones CLI y HTTP (arquitectura)](/docs/applications/)
 - [Manifiesto de aplicación (`wasma.app.yaml`)](/docs/app-manifest/)
 - [Ejemplo: Aplicación CLI con `wasma exec`](/docs/examples/cli-app/)

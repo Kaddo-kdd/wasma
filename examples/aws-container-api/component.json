@@ -1,0 +1,30 @@
+{
+  "ir_version": "0.1",
+  "spec_version": 1,
+  "functions": [
+    {
+      "name": "compute_discount",
+      "export": true,
+      "params": [
+        { "name": "subtotal_cents", "type": "i32" },
+        { "name": "discount_cents", "type": "i32" }
+      ],
+      "returns": "i32",
+      "requirements": ["REQ-01"],
+      "body": {
+        "op": "if",
+        "condition": {
+          "op": "lt_s",
+          "left": { "op": "param", "name": "subtotal_cents" },
+          "right": { "op": "param", "name": "discount_cents" }
+        },
+        "then": { "op": "const", "type": "i32", "value": 0 },
+        "else": {
+          "op": "sub",
+          "left": { "op": "param", "name": "subtotal_cents" },
+          "right": { "op": "param", "name": "discount_cents" }
+        }
+      }
+    }
+  ]
+}

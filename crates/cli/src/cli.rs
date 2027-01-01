@@ -163,20 +163,19 @@ pub struct ExecArgs {
     pub args: Vec<String>,
 }
 
-/// Arguments for `serve` subcommand (`PLAN-003` / `INI-041`).
+/// Arguments for `serve` subcommand (`PLAN-003` / `INI-041` / `WI-030`).
 #[derive(Debug, Args)]
 pub struct ServeArgs {
     /// Path to a compiled .wasm component or `ApplicationManifest` (.yaml).
     #[arg(help = "Path to a compiled .wasm component or ApplicationManifest (.yaml)")]
     pub target: PathBuf,
 
-    /// Address to bind the HTTP/1.1 listener (default 127.0.0.1:8080).
+    /// Address to bind the HTTP/1.1 listener (defaults to `0.0.0.0:$PORT` if `PORT` is set, else `127.0.0.1:8080`).
     #[arg(
         long,
-        default_value = "127.0.0.1:8080",
-        help = "Bind address for HTTP/1.1 server"
+        help = "Bind address for HTTP/1.1 server (default: 0.0.0.0:$PORT when PORT is set, else 127.0.0.1:8080)"
     )]
-    pub bind: String,
+    pub bind: Option<String>,
 
     /// Explicit route mapping (`METHOD:/path=function`). Repeatable.
     #[arg(
@@ -201,6 +200,21 @@ pub struct ServeArgs {
         help = "Maximum incoming HTTP request body size in bytes"
     )]
     pub max_request_bytes: usize,
+
+    /// Maximum concurrent in-flight HTTP requests before returning 503 Service Unavailable.
+    #[arg(
+        long,
+        help = "Maximum concurrent in-flight requests (defaults to manifest limits.max_concurrency or 4)"
+    )]
+    pub max_concurrency: Option<usize>,
+
+    /// Socket read/write timeout in milliseconds per connection (mitigates slowloris).
+    #[arg(
+        long,
+        default_value_t = 5_000,
+        help = "Socket read/write timeout in milliseconds per connection"
+    )]
+    pub socket_timeout_ms: u64,
 
     /// Optional maximum number of requests to serve before exiting cleanly.
     #[arg(
@@ -484,6 +498,8 @@ pub fn dispatch(cli: Cli) -> CliExitCode {
                 fuel: args.fuel,
                 max_memory_bytes: args.max_memory_bytes,
                 max_request_bytes: args.max_request_bytes,
+                max_concurrency: args.max_concurrency,
+                socket_timeout_ms: args.socket_timeout_ms,
                 max_requests: args.max_requests,
             },
             cli.format,

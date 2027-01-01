@@ -98,6 +98,10 @@ export default defineConfig({
               label: "AWS Lambda",
               slug: "docs/examples/aws-lambda",
             },
+            {
+              label: "AWS Contenedor (App Runner / ECS)",
+              slug: "docs/examples/aws-container",
+            },
           ],
         },
         {

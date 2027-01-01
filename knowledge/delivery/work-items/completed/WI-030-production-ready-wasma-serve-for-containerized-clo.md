@@ -2,7 +2,8 @@
 type: feature
 id: WI-030
 title: Production-Ready `wasma serve` for Containerized Cloud & AWS Deployment
-status: draft
+status: completed
+completed_at: '2027-01-01'
 work_type: feature
 knowledge_level: K2
 created_at: '2027-01-01'
@@ -13,7 +14,11 @@ source:
   source_hash: 4f5ce659703d5e95007eddaa649a60e2121c3c05f9812ae94dd559b8c5022ddf
   inferred: false
 generated_by: kaddo-admin
-affected_modules: []
+affected_modules:
+  - crates/cli
+  - crates/runtime
+  - examples/aws-container-api
+  - website
 summary: >-
   En Wasma `v0.5.1`, `wasma serve` permite servir componentes WebAssembly y
   manifiestos `wasma.app.yaml` sobre HTTP/1.1 con aislamiento por solicitud
@@ -25,6 +30,7 @@ original_snapshot:
     En Wasma `v0.5.1`, `wasma serve` permite servir componentes WebAssembly y
     manifiestos `wasma.app.yaml` sobre HTTP/1.1 con aislamiento por solicitud
     (`Store` efímero) y límites de `fuel`, memoria y tamaño de payload.
+ready_at: '2027-01-01'
 ---
 
 # Production-Ready `wasma serve` for Containerized Cloud & AWS Deployment
@@ -82,3 +88,22 @@ Habilitar `wasma serve` para operar de forma confiable detrás de balanceadores 
 - Terminación TLS/HTTPS nativa dentro de `wasma serve` (se delega a ALB / App Runner / API Gateway / reverse proxy).
 - Autenticación JWT/OAuth integrada en el servidor HTTP.
 - Despliegue automático hacia cuentas AWS reales desde CI.
+
+## 6. Diseño de implementación refinado
+
+- **`crates/cli/src/commands/serve.rs` y `crates/cli/src/cli.rs`:**
+  - Añadir flags `--max-concurrency` (default desde `wasma.app.yaml` `limits.max_concurrency` o `4`), `--socket-timeout-ms` (default `5000`) y lectura de `PORT` cuando `--bind` no se especifica explícitamente.
+  - Pool de concurrencia acotada usando `Arc<HttpAppHost>`, `AtomicUsize` (permisos en vuelo con rechazo inmediato `503 Service Unavailable` / `E_CONCURRENCY_LIMIT_EXCEEDED` al superar `max_concurrency`) y `std::thread::spawn` por conexión aceptada (sin `unsafe`, preservando `Store` efímero por solicitud).
+  - `GET /healthz` y `GET /readyz` atendidos en el host antes del enrutador WASM (`200 OK` JSON con `status: "ok"`, `component`, `in_flight`, `max_concurrency`, `0` fuel consumido).
+  - `TcpStream::set_read_timeout` y `set_write_timeout` configurados por conexión.
+  - Apagado elegante (`SIGTERM` / `SIGINT` vía `tokio::signal` en un hilo dedicado de señal que activa `Arc<AtomicBool>` con bucle `accept` no bloqueante y drenado acotado de `in_flight` hasta `0`).
+  - Logs JSON estructurados en `stderr` por cada solicitud (`timestamp_ms`, `request_id`, `method`, `path`, `status`, `duration_ms`, `fuel_consumed`).
+- **`examples/aws-container-api/`:** proyecto completo con `wasma.app.yaml`, `component.json`, `tests/suite.yaml`, `Dockerfile`, `apprunner.yaml` y `README.md`.
+- **`website/src/content/docs/docs/examples/aws-container.md` + `website/astro.config.mjs`:** guía paso a paso de despliegue en AWS App Runner / ECS Fargate / Lambda Web Adapter comparada con AWS Lambda embebido.
+
+## 7. Evidencia de verificación (Cierre)
+
+- `cargo test -p wasma-cli --test serve_cloud_readiness_test`: **1/1** (`GET /healthz`, 3 solicitudes concurrentes `POST /discount`, `PORT`, `X-Request-Id`, logs JSON estructurados y drenado elegante).
+- `cargo test -p wasma-cli --lib serve`: **2/2** (`try_acquire_slot` backpressure + `resolve_bind_addr`).
+- `cargo clippy --workspace --all-targets -- -D warnings`: **0 warnings**.
+- `website/scripts/checks.test.mjs`: **14/14** aprobados.

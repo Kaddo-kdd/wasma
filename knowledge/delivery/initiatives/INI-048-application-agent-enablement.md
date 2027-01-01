@@ -2,7 +2,7 @@
 type: initiative
 id: INI-048
 title: Application Agent Enablement
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - agent-enablement

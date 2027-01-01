@@ -2,7 +2,7 @@
 type: epic
 id: EP-021
 title: Application Toolchain and Agent Experience
-status: planned
+status: completed
 outcome: >-
   Flujo CLI unificado para aplicaciones (init/exec/serve), Agent Skill y
   plantillas extendidas para aplicaciones CLI/HTTP y empaquetado portable con

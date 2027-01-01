@@ -9,10 +9,10 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use crate::commands::{
-    DEFAULT_FUEL_CEILING, DEFAULT_SAFETY_MARGIN, ExecOptions, ProfileOptions, RunExecutionLimits,
-    RunVerificationOptions, ServeOptions, execute_build_with_options, execute_exec,
-    execute_inspect, execute_profile, execute_publish, execute_run_with_options, execute_serve,
-    execute_test, execute_verify_with_options,
+    DEFAULT_FUEL_CEILING, DEFAULT_SAFETY_MARGIN, ExecOptions, InitTemplate, ProfileOptions,
+    RunExecutionLimits, RunVerificationOptions, ServeOptions, execute_build_with_options,
+    execute_exec, execute_init, execute_inspect, execute_profile, execute_publish,
+    execute_run_with_options, execute_serve, execute_test, execute_verify_with_options,
 };
 use crate::output::{CliExitCode, OutputFormat};
 
@@ -45,6 +45,9 @@ pub enum Commands {
     /// Compiles a specification (.md) or Semantic IR (.json) to a WASM component.
     Build(BuildArgs),
 
+    /// Initializes a new Wasma CLI or HTTP application project from a template.
+    Init(InitArgs),
+
     /// Verifies static correctness of Semantic IR (.json) or a specification (.md).
     Verify(VerifyArgs),
 
@@ -68,6 +71,27 @@ pub enum Commands {
 
     /// Packages and publishes components to an atomic versioned store with manifest.
     Publish(PublishArgs),
+}
+
+/// Arguments for `init` subcommand (`PLAN-003` / `INI-047`).
+#[derive(Debug, Args)]
+pub struct InitArgs {
+    /// Target directory for the new Wasma application project.
+    #[arg(help = "Target directory for the new Wasma application project")]
+    pub dir: PathBuf,
+
+    /// Application template (`cli` or `http`).
+    #[arg(
+        long,
+        value_enum,
+        default_value_t = InitTemplate::Cli,
+        help = "Application template: 'cli' or 'http'"
+    )]
+    pub template: InitTemplate,
+
+    /// Optional application name (defaults to directory name in kebab-case).
+    #[arg(long, help = "Optional application name (kebab-case)")]
+    pub name: Option<String>,
 }
 
 /// Arguments for `exec` subcommand (`PLAN-003` / `INI-037`, `INI-038`).
@@ -430,6 +454,9 @@ pub fn dispatch(cli: Cli) -> CliExitCode {
                 &limits_opts,
                 cli.format,
             )
+        }
+        Commands::Init(args) => {
+            execute_init(&args.dir, args.template, args.name.as_deref(), cli.format)
         }
         Commands::Exec(args) => execute_exec(
             &args.component,

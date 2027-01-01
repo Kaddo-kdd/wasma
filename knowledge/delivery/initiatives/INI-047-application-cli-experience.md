@@ -2,7 +2,7 @@
 type: initiative
 id: INI-047
 title: Application CLI Experience
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - cli

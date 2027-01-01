@@ -2,7 +2,7 @@
 type: initiative
 id: INI-049
 title: Application Packaging
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - packaging

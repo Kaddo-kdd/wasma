@@ -1,6 +1,7 @@
 //! Subcommand modules and dispatcher for Agent-Native CLI.
 
 pub mod build;
+pub mod exec;
 pub mod inspect;
 pub mod profile;
 pub mod publish;
@@ -9,6 +10,7 @@ pub mod test;
 pub mod verify;
 
 pub use build::{execute_build, execute_build_with_options};
+pub use exec::{ExecOptions, execute_exec};
 pub use inspect::execute_inspect;
 pub use profile::{DEFAULT_FUEL_CEILING, DEFAULT_SAFETY_MARGIN, ProfileOptions, execute_profile};
 pub use publish::execute_publish;

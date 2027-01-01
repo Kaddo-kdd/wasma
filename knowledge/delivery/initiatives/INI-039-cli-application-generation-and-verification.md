@@ -2,7 +2,7 @@
 type: initiative
 id: INI-039
 title: CLI Application Generation and Verification
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - cli

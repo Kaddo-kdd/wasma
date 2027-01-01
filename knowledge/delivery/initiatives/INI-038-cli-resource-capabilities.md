@@ -2,7 +2,7 @@
 type: initiative
 id: INI-038
 title: CLI Resource Capabilities
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - runtime

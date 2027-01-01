@@ -83,7 +83,7 @@ pub fn verify_ir(root: &Value) -> Vec<Diagnostic> {
 }
 
 /// Validates a Semantic IR JSON document under explicit [`VerifyOptions`].
-pub fn verify_ir_with_options(root: &Value, options: &VerifyOptions) -> Vec<Diagnostic> {
+pub fn verify_ir_with_options(root: &Value, _options: &VerifyOptions) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
 
     let Some(obj) = root.as_object() else {
@@ -105,26 +105,8 @@ pub fn verify_ir_with_options(root: &Value, options: &VerifyOptions) -> Vec<Diag
         Some("0.4") => "0.4",
         Some("0.5") => "0.5",
         Some("0.6") => "0.6",
-        Some("0.7" | "0.8") => {
-            let v = obj["ir_version"].as_str().unwrap();
-            if !options.allow_experimental {
-                diags.push(Diagnostic {
-                    code: "E_EXPERIMENTAL_IR_VERSION".to_string(),
-                    function: None,
-                    path: "$.ir_version".to_string(),
-                    message: format!(
-                        "Semantic IR v{v} is experimental and requires explicit opt-in (--experimental)."
-                    ),
-                    expected: Some(
-                        "\"0.5\" | \"0.6\" (stable) or \"0.7\" | \"0.8\" with --experimental"
-                            .to_string(),
-                    ),
-                    found: Some(v.to_string()),
-                });
-                return diags;
-            }
-            if v == "0.8" { "0.8" } else { "0.7" }
-        }
+        Some("0.7") => "0.7",
+        Some("0.8") => "0.8",
         Some(other) => {
             diags.push(Diagnostic {
                 code: "E_SCHEMA_INVALID".to_string(),

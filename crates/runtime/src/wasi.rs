@@ -24,6 +24,7 @@
 //! [`WasiIoConfig::max_stdout_bytes`] / [`WasiIoConfig::max_stderr_bytes`].
 
 use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -32,8 +33,8 @@ use wasmtime::Store;
 use wasmtime::component::{Linker, ResourceTable, Val};
 use wasmtime_wasi::pipe::{ClosedInputStream, MemoryInputPipe};
 use wasmtime_wasi::{
-    HostOutputStream, HostWallClock, StdoutStream, StreamError, StreamResult, Subscribe, WasiCtx,
-    WasiCtxBuilder, WasiImpl, WasiView, async_trait,
+    DirPerms, FilePerms, HostOutputStream, HostWallClock, StdoutStream, StreamError, StreamResult,
+    Subscribe, WasiCtx, WasiCtxBuilder, WasiImpl, WasiView, async_trait,
 };
 
 use crate::engine::{Component, Payload};
@@ -54,7 +55,63 @@ pub const DEFAULT_MAX_OUTPUT_BYTES: usize = 1024 * 1024;
 /// accumulated limit is enforced in `write` and produces [`RuntimeError::IoLimitExceeded`].
 const WRITE_PERMIT: usize = 4096;
 
-/// I/O configuration for a single WASI invocation.
+/// Explicit host directory mapped into a WASI guest under deny-by-default filesystem policy
+/// (`PLAN-003` / `INI-038`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WasiPreopenedDir {
+    /// Host directory path (must exist and be a directory).
+    pub host_path: PathBuf,
+    /// Guest mount path (must be non-empty and contain no `..` traversal segments).
+    pub guest_path: String,
+    /// When `false` (default), mounted strictly read-only (`DirPerms::READ`, `FilePerms::READ`).
+    pub writable: bool,
+}
+
+impl WasiPreopenedDir {
+    /// Creates a read-only preopened directory mapping.
+    #[must_use]
+    pub fn read_only(host_path: impl Into<PathBuf>, guest_path: impl Into<String>) -> Self {
+        Self {
+            host_path: host_path.into(),
+            guest_path: guest_path.into(),
+            writable: false,
+        }
+    }
+
+    /// Creates a read-write preopened directory mapping.
+    #[must_use]
+    pub fn read_write(host_path: impl Into<PathBuf>, guest_path: impl Into<String>) -> Self {
+        Self {
+            host_path: host_path.into(),
+            guest_path: guest_path.into(),
+            writable: true,
+        }
+    }
+
+    /// Validates that `guest_path` has no path-traversal segments and `host_path` is a directory.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RuntimeError::ExecutionFailed`] if the mapping violates path policy.
+    pub fn validate(&self) -> Result<(), RuntimeError> {
+        let gp = self.guest_path.trim();
+        if gp.is_empty() || gp.contains('\\') || gp.split('/').any(|seg| seg == "..") {
+            return Err(RuntimeError::ExecutionFailed(format!(
+                "invalid guest preopened path '{}': traversal segments ('..') and backslashes are forbidden",
+                self.guest_path
+            )));
+        }
+        if !self.host_path.is_dir() {
+            return Err(RuntimeError::ExecutionFailed(format!(
+                "preopened host path '{}' does not exist or is not a directory",
+                self.host_path.display()
+            )));
+        }
+        Ok(())
+    }
+}
+
+/// I/O, argument, environment and filesystem configuration for a single WASI invocation.
 #[derive(Debug, Clone)]
 pub struct WasiIoConfig {
     /// Bytes served as standard input. `None` means immediate end-of-file.
@@ -67,6 +124,12 @@ pub struct WasiIoConfig {
     pub max_stdout_bytes: usize,
     /// Maximum bytes retained for `stderr` (only meaningful with `capture_stderr`).
     pub max_stderr_bytes: usize,
+    /// Explicitly injected CLI arguments (`argv`, never inherited from host).
+    pub args: Vec<String>,
+    /// Explicitly injected environment variables (never inherited from host).
+    pub env: Vec<(String, String)>,
+    /// Explicitly authorized preopened directories (empty = filesystem denied by default).
+    pub preopened_dirs: Vec<WasiPreopenedDir>,
 }
 
 impl Default for WasiIoConfig {
@@ -77,6 +140,9 @@ impl Default for WasiIoConfig {
             capture_stderr: false,
             max_stdout_bytes: DEFAULT_MAX_OUTPUT_BYTES,
             max_stderr_bytes: DEFAULT_MAX_OUTPUT_BYTES,
+            args: Vec::new(),
+            env: Vec::new(),
+            preopened_dirs: Vec::new(),
         }
     }
 }
@@ -104,6 +170,31 @@ impl WasiIoConfig {
     pub fn with_max_output_bytes(mut self, max_stdout: usize, max_stderr: usize) -> Self {
         self.max_stdout_bytes = max_stdout;
         self.max_stderr_bytes = max_stderr;
+        self
+    }
+
+    /// Sets explicitly injected CLI arguments (`argv`).
+    #[must_use]
+    pub fn with_args<I, S>(mut self, args: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.args = args.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Appends an explicitly injected environment variable (`KEY`, `VALUE`).
+    #[must_use]
+    pub fn with_env(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.env.push((key.into(), value.into()));
+        self
+    }
+
+    /// Adds an explicitly authorized preopened directory mapping.
+    #[must_use]
+    pub fn with_preopened_dir(mut self, dir: WasiPreopenedDir) -> Self {
+        self.preopened_dirs.push(dir);
         self
     }
 }
@@ -403,6 +494,55 @@ impl Component {
         };
         invoke_component_wasi(&self.engine, component, policy, limits, func_name, args, io)
     }
+
+    /// Executes a standard WASI Command component (`wasi:cli/run@0.2.0#run` or `wasi:cli/run#run`)
+    /// under an explicit policy, execution limits and I/O/args/env/filesystem configuration
+    /// (`PLAN-003` / `INI-037`, `INI-038`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RuntimeError`] on unauthorized imports, missing `wasi:cli/run` export,
+    /// invalid preopened directory paths, I/O overflow, fuel exhaustion, or runtime traps.
+    pub fn exec_wasi_command(
+        &self,
+        policy: &HostPolicy,
+        limits: &ExecutionLimits,
+        io: WasiIoConfig,
+    ) -> Result<WasiCommandReport, RuntimeError> {
+        let inspection = self.inspect();
+        let run_export = inspection
+            .functions
+            .iter()
+            .find(|f| {
+                f.full_name == "wasi:cli/run@0.2.0#run"
+                    || f.full_name.starts_with("wasi:cli/run@0.2.") && f.name == "run"
+                    || f.full_name == "wasi:cli/run#run"
+            })
+            .map(|f| f.full_name.clone())
+            .ok_or_else(|| RuntimeError::FunctionNotFound("wasi:cli/run@0.2.0#run".to_string()))?;
+
+        let inv = self.invoke_with_wasi(policy, limits, &run_export, &[], io)?;
+        let exit_code = match inv.report.values.first() {
+            Some(Val::Result(Err(_))) => 1,
+            _ => 0,
+        };
+        Ok(WasiCommandReport {
+            exit_code,
+            fuel_consumed: inv.report.fuel_consumed,
+            io: inv.io,
+        })
+    }
+}
+
+/// Structured result of executing a WASI Command component (`wasi:cli/run`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WasiCommandReport {
+    /// Exit code (`0` on `Ok(())`, `1` on `Err(())`).
+    pub exit_code: i32,
+    /// Guest fuel consumed, when a fuel budget was configured.
+    pub fuel_consumed: Option<u64>,
+    /// Captured `stdout` and `stderr` bytes.
+    pub io: WasiIoOutput,
 }
 
 #[allow(clippy::too_many_lines)]
@@ -447,6 +587,12 @@ fn invoke_component_wasi(
     let has_stderr = imported
         .iter()
         .any(|name| interface_base(name) == "wasi:cli/stderr");
+    let has_env = imported
+        .iter()
+        .any(|name| interface_base(name) == "wasi:cli/environment");
+    let has_preopens = imported
+        .iter()
+        .any(|name| interface_base(name) == "wasi:filesystem/preopens");
 
     let overflow: OverflowSlot = Arc::default();
     let stdout = BoundedOutput::new(
@@ -472,6 +618,33 @@ fn invoke_component_wasi(
     }
     if has_stderr {
         builder.stderr(stderr.clone());
+    }
+    if has_env {
+        if !io.args.is_empty() {
+            builder.args(&io.args);
+        }
+        if !io.env.is_empty() {
+            builder.envs(&io.env);
+        }
+    }
+    if has_preopens {
+        for dir in &io.preopened_dirs {
+            dir.validate()?;
+            let (dir_perms, file_perms) = if dir.writable {
+                (DirPerms::all(), FilePerms::all())
+            } else {
+                (DirPerms::READ, FilePerms::READ)
+            };
+            builder
+                .preopened_dir(&dir.host_path, &dir.guest_path, dir_perms, file_perms)
+                .map_err(|e| {
+                    RuntimeError::InstantiationFailed(format!(
+                        "failed to preopen '{}' as '{}': {e}",
+                        dir.host_path.display(),
+                        dir.guest_path
+                    ))
+                })?;
+        }
     }
 
     let data = WasiStoreData {

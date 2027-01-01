@@ -2,7 +2,7 @@
 type: initiative
 id: INI-037
 title: WASI Command Execution
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - cli
@@ -15,30 +15,37 @@ priority: P1
 epic: EP-018
 candidates:
   - id: WI-CANDIDATE-001
-    title: "Public WASI Command Runner"
+    title: Public WASI Command Runner
     type: feature
     suggested_knowledge_level: K2
-    expected_value: "Exponer ejecución pública de componentes WASI Command (evaluar subcomando wasma exec)."
+    expected_value: >-
+      Exponer ejecución pública de componentes WASI Command (evaluar subcomando
+      wasma exec).
+    materialized_as: WI-027
   - id: WI-CANDIDATE-002
-    title: "CLI Application Entrypoint Generation"
+    title: CLI Application Entrypoint Generation
     type: feature
     suggested_knowledge_level: K2
-    expected_value: "Generar componentes con entrypoint WASI Command compatible desde Wasma."
+    expected_value: Generar componentes con entrypoint WASI Command compatible desde Wasma.
   - id: WI-CANDIDATE-003
-    title: "Explicit Argument and Environment Injection"
+    title: Explicit Argument and Environment Injection
     type: feature
     suggested_knowledge_level: K2
-    expected_value: "Inyectar únicamente argumentos y variables de entorno explícitamente autorizados."
+    expected_value: >-
+      Inyectar únicamente argumentos y variables de entorno explícitamente
+      autorizados.
   - id: WI-CANDIDATE-004
-    title: "Standard Input/Output and Error Reporting"
+    title: Standard Input/Output and Error Reporting
     type: feature
     suggested_knowledge_level: K2
-    expected_value: "Gestionar stdin/stdout/stderr y códigos de salida estructurados bajo límites de I/O."
+    expected_value: >-
+      Gestionar stdin/stdout/stderr y códigos de salida estructurados bajo
+      límites de I/O.
   - id: WI-CANDIDATE-005
-    title: "WASI Command Execution Regression Suite"
+    title: WASI Command Execution Regression Suite
     type: chore
     suggested_knowledge_level: K2
-    expected_value: "Suite regresiva multiplataforma para ejecución WASI Command."
+    expected_value: Suite regresiva multiplataforma para ejecución WASI Command.
 ---
 
 # WASI Command Execution

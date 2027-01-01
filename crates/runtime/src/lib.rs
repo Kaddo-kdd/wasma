@@ -87,5 +87,8 @@ pub use policy::{
 };
 pub use resolver::Resolver;
 pub use tenant::{Tenant, TenantConfig, TenantId};
-pub use wasi::{DEFAULT_MAX_OUTPUT_BYTES, WasiInvocationReport, WasiIoConfig, WasiIoOutput};
+pub use wasi::{
+    DEFAULT_MAX_OUTPUT_BYTES, WasiCommandReport, WasiInvocationReport, WasiIoConfig, WasiIoOutput,
+    WasiPreopenedDir,
+};
 pub use wasmtime::component::Val;

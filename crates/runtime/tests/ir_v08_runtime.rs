@@ -77,12 +77,15 @@ fn sample_v08_ir() -> serde_json::Value {
 }
 
 #[test]
-fn ir_v08_requires_experimental_flag() {
+fn ir_v08_is_stable_by_default() {
     let ir = sample_v08_ir();
     let diags = verify_ir(&ir);
-    assert!(diags.iter().any(|d| d.code == "E_EXPERIMENTAL_IR_VERSION"));
-    let err = compile_ir_to_wasm(&ir).expect_err("v0.8 without --experimental must fail");
-    assert!(err.iter().any(|d| d.code == "E_EXPERIMENTAL_IR_VERSION"));
+    assert!(
+        diags.is_empty(),
+        "expected v0.8 to verify without --experimental (ADR-016), got: {diags:?}"
+    );
+    let wasm = compile_ir_to_wasm(&ir).expect("v0.8 must compile by default (ADR-016)");
+    assert!(!wasm.is_empty());
 }
 
 #[test]

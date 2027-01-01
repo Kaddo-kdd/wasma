@@ -11,16 +11,16 @@ Inventario verificable del estado actual de Semantic IR en Wasma, derivado direc
 | `Record` | `0.4`–`0.6` | **Estable** | `record { ... }` | Campos de tipos soportados por la versión del documento. |
 | `string` | `0.6` | **Estable (ADR-010)** | `string` | UTF-8 en memoria lineal guest; `string.len` devuelve longitud en bytes UTF-8. |
 | `result<T, E>` | `0.6` | **Estable (ADR-010)** | `result<T, E>` | Payload **plano** (`i32`, `bool`, `string`, `Record`); anidamiento rechazado (`E_UNKNOWN_TYPE`). |
-| `i64` | `0.7`–`0.8` | **Experimental (`--experimental`)** | `s64` | Aritmética comprobada (`checked_*`), `let`/`local`, y `mul_div_round` (ADR-011). |
-| `option<T>` | `0.7`–`0.8` | **Experimental (`--experimental`)** | `option<T>` | Payload plano (`i32`, `i64`, `bool`, `string`, `Record`); `option.some/none/is_some/unwrap_or`. |
-| `list<T>` | `0.8` | **Experimental (`--experimental`, ADR-012)** | `list<T>` | `T` en `i32`, `i64`, `bool`; `list.new`, `list.len`, `list.get -> option<T>`, `list.sum`, `list.count_gte`. |
+| `i64` | `0.7`–`0.8` | **Estable (ADR-016)** | `s64` | Aritmética comprobada (`checked_*`), `let`/`local`, y `mul_div_round` (ADR-011). |
+| `option<T>` | `0.7`–`0.8` | **Estable (ADR-016)** | `option<T>` | Payload plano (`i32`, `i64`, `bool`, `string`, `Record`); `option.some/none/is_some/unwrap_or`. |
+| `list<T>` | `0.8` | **Estable (ADR-016)** | `list<T>` | `T` en `i32`, `i64`, `bool`; `list.new`, `list.len`, `list.get -> option<T>`, `list.sum`, `list.count_gte` (ADR-012). |
 
 ## 2. Operadores soportados actualmente
 
 - **v0.5 (estable):** `const`, `param`, `add`, `sub`, `mul`, `div`, `rem`, `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `and`, `or`, `not`, `if`, `record`, `field`, `call`, `import_call`.
 - **v0.6 (estable por ADR-010):** todo v0.5 + `string.len`, `string.concat`, comparación `eq`/`ne` sobre `string`, `result.ok`, `result.err`, `result.is_ok`, `result.unwrap_ok`, `result.unwrap_err`.
-- **v0.7 (`--experimental`, ADR-011):** todo v0.6 + `i64`, `checked_add`, `checked_sub`, `checked_mul`, `checked_div`, `mul_div_round` (`trunc`/`half_up`), `let`, `local`, `option.some`, `option.none`, `option.is_some`, `option.unwrap_or`.
-- **v0.8 (`--experimental`, ADR-012):** todo v0.7 + `list.new`, `list.len`, `list.get`, `list.sum`, `list.count_gte`.
+- **v0.7 (estable por ADR-016, ADR-011):** todo v0.6 + `i64`, `checked_add`, `checked_sub`, `checked_mul`, `checked_div`, `mul_div_round` (`trunc`/`half_up`), `let`, `local`, `option.some`, `option.none`, `option.is_some`, `option.unwrap_or`.
+- **v0.8 (estable por ADR-016, ADR-012):** todo v0.7 + `list.new`, `list.len`, `list.get`, `list.sum`, `list.count_gte`.
 
 ## 3. Limitaciones actuales documentadas
 

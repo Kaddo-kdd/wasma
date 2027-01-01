@@ -9,9 +9,10 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use crate::commands::{
-    DEFAULT_FUEL_CEILING, DEFAULT_SAFETY_MARGIN, ProfileOptions, RunExecutionLimits,
-    RunVerificationOptions, execute_build_with_options, execute_inspect, execute_profile,
-    execute_publish, execute_run_with_options, execute_test, execute_verify_with_options,
+    DEFAULT_FUEL_CEILING, DEFAULT_SAFETY_MARGIN, ExecOptions, ProfileOptions, RunExecutionLimits,
+    RunVerificationOptions, execute_build_with_options, execute_exec, execute_inspect,
+    execute_profile, execute_publish, execute_run_with_options, execute_test,
+    execute_verify_with_options,
 };
 use crate::output::{CliExitCode, OutputFormat};
 
@@ -53,6 +54,9 @@ pub enum Commands {
     /// Runs an exported function on a compiled WASM component.
     Run(RunArgs),
 
+    /// Executes a WASI Command CLI application (`wasi:cli/run`) under deny-by-default policies.
+    Exec(ExecArgs),
+
     /// Inspects imports, exports, interfaces and function signatures of a WASM artifact.
     Inspect(InspectArgs),
 
@@ -61,6 +65,75 @@ pub enum Commands {
 
     /// Packages and publishes components to an atomic versioned store with manifest.
     Publish(PublishArgs),
+}
+
+/// Arguments for `exec` subcommand (`PLAN-003` / `INI-037`, `INI-038`).
+#[allow(clippy::struct_excessive_bools)]
+#[derive(Debug, Args)]
+pub struct ExecArgs {
+    /// Path to the compiled WASI Command .wasm component.
+    #[arg(help = "Path to the compiled WASI Command .wasm component")]
+    pub component: PathBuf,
+
+    /// Authorize stdin, stdout and stderr streams.
+    #[arg(long, help = "Authorize stdin, stdout and stderr WASI streams")]
+    pub allow_stdio: bool,
+
+    /// Authorize stdin stream.
+    #[arg(long, help = "Authorize stdin WASI stream")]
+    pub allow_stdin: bool,
+
+    /// Authorize stdout stream.
+    #[arg(long, help = "Authorize stdout WASI stream")]
+    pub allow_stdout: bool,
+
+    /// Authorize stderr stream.
+    #[arg(long, help = "Authorize stderr WASI stream")]
+    pub allow_stderr: bool,
+
+    /// Authorize reading explicitly injected args/env (host environment is never inherited).
+    #[arg(long, help = "Authorize WASI CLI environment interface")]
+    pub allow_env: bool,
+
+    /// Explicitly inject an environment variable (`KEY=VALUE`). Repeatable.
+    #[arg(
+        long = "env",
+        value_name = "KEY=VALUE",
+        help = "Inject explicit environment variable"
+    )]
+    pub env_vars: Vec<String>,
+
+    /// Explicitly preopen a host directory (`<host>:<guest>[:ro|rw]`). Denied by default.
+    #[arg(
+        long = "dir",
+        value_name = "HOST:GUEST[:ro|rw]",
+        help = "Preopen host directory into guest (default read-only)"
+    )]
+    pub dirs: Vec<String>,
+
+    /// UTF-8 input string fed to guest stdin in memory.
+    #[arg(long, help = "Input text passed to guest stdin")]
+    pub stdin: Option<String>,
+
+    /// Maximum guest instruction fuel budget.
+    #[arg(long, help = "Maximum guest instruction fuel budget")]
+    pub fuel: Option<u64>,
+
+    /// Maximum guest linear memory in bytes.
+    #[arg(long, help = "Maximum guest linear memory in bytes")]
+    pub max_memory_bytes: Option<usize>,
+
+    /// Maximum captured bytes per output stream (stdout/stderr).
+    #[arg(
+        long,
+        default_value_t = wasma_runtime::DEFAULT_MAX_OUTPUT_BYTES,
+        help = "Maximum captured bytes per output stream"
+    )]
+    pub max_output_bytes: usize,
+
+    /// Positional arguments passed to the guest command after `--`.
+    #[arg(last = true, help = "Arguments passed to the guest command")]
+    pub args: Vec<String>,
 }
 
 /// Arguments for `inspect` subcommand.
@@ -308,6 +381,24 @@ pub fn dispatch(cli: Cli) -> CliExitCode {
                 cli.format,
             )
         }
+        Commands::Exec(args) => execute_exec(
+            &args.component,
+            &ExecOptions {
+                allow_stdio: args.allow_stdio,
+                allow_stdin: args.allow_stdin,
+                allow_stdout: args.allow_stdout,
+                allow_stderr: args.allow_stderr,
+                allow_env: args.allow_env,
+                env_vars: args.env_vars,
+                dirs: args.dirs,
+                stdin: args.stdin,
+                fuel: args.fuel,
+                max_memory_bytes: args.max_memory_bytes,
+                max_output_bytes: args.max_output_bytes,
+                guest_args: args.args,
+            },
+            cli.format,
+        ),
         Commands::Inspect(args) => execute_inspect(&args.component, cli.format),
         Commands::Profile(args) => execute_profile(
             &args.component,

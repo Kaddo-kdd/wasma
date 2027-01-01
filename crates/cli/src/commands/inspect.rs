@@ -8,7 +8,10 @@ use std::path::Path;
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use wasma_runtime::{ArtifactType, Engine, ExportDescriptor, FunctionSignature, ImportDescriptor};
+use wasma_runtime::{
+    ApplicationInspection, ApplicationManifest, ArtifactType, Engine, ExportDescriptor,
+    FunctionSignature, ImportDescriptor,
+};
 
 use crate::output::{
     CliDiagnostic, CliExitCode, ErrorCategory, OutputFormat, emit_diagnostic, emit_result,
@@ -28,7 +31,19 @@ pub struct InspectResult {
     pub functions: Vec<FunctionSignature>,
 }
 
-/// Executes `wasma inspect <component.wasm>`.
+/// Structured output payload for `wasma inspect <wasma.app.yaml>`.
+#[derive(Debug, Serialize)]
+pub struct AppInspectResult {
+    pub success: bool,
+    pub schema_version: String,
+    pub artifact_type: String,
+    pub manifest_path: String,
+    pub size_bytes: usize,
+    pub sha256: String,
+    pub application: ApplicationInspection,
+}
+
+/// Executes `wasma inspect <component.wasm | wasma.app.yaml>`.
 #[must_use]
 pub fn execute_inspect(component_path: &Path, format: OutputFormat) -> CliExitCode {
     if !component_path.exists() {
@@ -66,6 +81,15 @@ pub fn execute_inspect(component_path: &Path, format: OutputFormat) -> CliExitCo
 
     let sha256 = compute_sha256_hex(&bytes);
     let size_bytes = bytes.len();
+
+    let is_yaml = component_path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("yaml") || ext.eq_ignore_ascii_case("yml"));
+
+    if is_yaml {
+        return inspect_application_manifest(component_path, &bytes, size_bytes, sha256, format);
+    }
 
     let engine = match Engine::new() {
         Ok(e) => e,
@@ -181,4 +205,87 @@ fn format_signature(func: &FunctionSignature) -> String {
         _ => format!(" -> ({})", func.results.join(", ")),
     };
     format!("{}({}){}", func.full_name, params.join(", "), ret)
+}
+
+fn inspect_application_manifest(
+    manifest_path: &Path,
+    bytes: &[u8],
+    size_bytes: usize,
+    sha256: String,
+    format: OutputFormat,
+) -> CliExitCode {
+    let Ok(content) = std::str::from_utf8(bytes) else {
+        let diag = CliDiagnostic::new(
+            "inspect",
+            "E_INVALID_APP_MANIFEST_UTF8",
+            ErrorCategory::Validation,
+            format!(
+                "Application manifest '{}' is not valid UTF-8",
+                manifest_path.display()
+            ),
+            CliExitCode::DomainFailure,
+        )
+        .with_artifact(manifest_path.display().to_string());
+        return emit_diagnostic(format, &diag, CliExitCode::DomainFailure);
+    };
+
+    let manifest = match ApplicationManifest::from_yaml_str(content) {
+        Ok(m) => m,
+        Err(err) => {
+            let diag = CliDiagnostic::new(
+                "inspect",
+                "E_INVALID_APP_MANIFEST",
+                ErrorCategory::Validation,
+                format!(
+                    "Failed to inspect application manifest '{}': {err}",
+                    manifest_path.display()
+                ),
+                CliExitCode::DomainFailure,
+            )
+            .with_artifact(manifest_path.display().to_string());
+            return emit_diagnostic(format, &diag, CliExitCode::DomainFailure);
+        }
+    };
+
+    let app_inspection = manifest.inspect();
+    let result = AppInspectResult {
+        success: true,
+        schema_version: app_inspection.schema_version.clone(),
+        artifact_type: "application_manifest".to_string(),
+        manifest_path: manifest_path.display().to_string(),
+        size_bytes,
+        sha256,
+        application: app_inspection,
+    };
+
+    emit_result(format, &result, render_app_human, CliExitCode::Success)
+}
+
+fn render_app_human(res: &AppInspectResult) -> String {
+    let app = &res.application;
+    let mut out = String::new();
+    let _ = writeln!(out, "Manifest:      {}", res.manifest_path);
+    let _ = writeln!(out, "Artifact Type: {}", res.artifact_type);
+    let _ = writeln!(
+        out,
+        "Application:   {} v{} ({})",
+        app.name,
+        app.version,
+        app.kind.as_str()
+    );
+    let _ = writeln!(
+        out,
+        "Entrypoint:    {} (world: {})",
+        app.entrypoint_component,
+        app.resolved_world.as_deref().unwrap_or("(none)")
+    );
+    let _ = writeln!(out, "SHA-256:       {}", res.sha256);
+    let _ = writeln!(out, "Components:    {}", app.components.join(", "));
+    let _ = writeln!(
+        out,
+        "Requested WIT: {} interface(s), {} operation(s)",
+        app.requested_wit_interfaces.len(),
+        app.requested_wit_operations
+    );
+    out.trim_end().to_string()
 }

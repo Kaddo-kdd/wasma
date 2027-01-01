@@ -40,6 +40,7 @@
 //! }
 //! ```
 
+pub mod app_manifest;
 pub mod engine;
 pub mod error;
 pub mod inspect;
@@ -57,6 +58,11 @@ pub mod wasi;
 #[cfg(feature = "experimental-workers")]
 pub mod workers;
 
+pub use app_manifest::{
+    APP_INSPECTION_SCHEMA_VERSION, AppManifestDiagnostic, AppManifestError, ApplicationComponent,
+    ApplicationEntrypoint, ApplicationInspection, ApplicationKind, ApplicationLimits,
+    ApplicationManifest, CURRENT_APP_MANIFEST_VERSION, DEFAULT_CLI_WORLD, DEFAULT_HTTP_WORLD,
+};
 pub use engine::{Component, Engine};
 pub use error::{IoStream, PolicyError, RuntimeError};
 pub use inspect::{

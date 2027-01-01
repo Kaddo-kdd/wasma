@@ -2,7 +2,7 @@
 type: initiative
 id: INI-032
 title: Application Manifest
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - application-model
@@ -15,25 +15,32 @@ priority: P0
 epic: EP-016
 candidates:
   - id: WI-CANDIDATE-001
-    title: "Application Manifest Specification and ADR"
+    title: Application Manifest Specification and ADR
     type: docs
     suggested_knowledge_level: K3
-    expected_value: "Definir contrato declarativo versionado de manifiesto de aplicación y su ADR."
+    expected_value: >-
+      Definir contrato declarativo versionado de manifiesto de aplicación y su
+      ADR.
   - id: WI-CANDIDATE-002
-    title: "Versioned Manifest Schema and Parser"
+    title: Versioned Manifest Schema and Parser
     type: feature
     suggested_knowledge_level: K2
-    expected_value: "Implementar esquema versionado y parser estricto con errores accionables."
+    expected_value: Implementar esquema versionado y parser estricto con errores accionables.
+    materialized_as: WI-024
   - id: WI-CANDIDATE-003
-    title: "Application Manifest Semantic Verification"
+    title: Application Manifest Semantic Verification
     type: feature
     suggested_knowledge_level: K2
-    expected_value: "Validar coherencia entre componentes, contratos WIT, entrypoint, capacidades y presupuestos."
+    expected_value: >-
+      Validar coherencia entre componentes, contratos WIT, entrypoint,
+      capacidades y presupuestos.
   - id: WI-CANDIDATE-004
-    title: "Application Inspection and Diagnostics"
+    title: Application Inspection and Diagnostics
     type: feature
     suggested_knowledge_level: K2
-    expected_value: "Extender wasma inspect y diagnósticos JSON para aplicaciones basadas en manifiesto."
+    expected_value: >-
+      Extender wasma inspect y diagnósticos JSON para aplicaciones basadas en
+      manifiesto.
 ---
 
 # Application Manifest

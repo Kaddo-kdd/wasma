@@ -7,6 +7,7 @@ use serde::Serialize;
 use std::path::Path;
 
 use wasma_ir::{Diagnostic, VerifyOptions, verify_ir_with_options};
+use wasma_runtime::{AppManifestError, ApplicationManifest};
 
 use crate::output::{CliExitCode, OutputFormat, emit_error, emit_result};
 use crate::spec::{MarkdownRequirementsInterpreter, RequirementsInterpreter};
@@ -55,6 +56,15 @@ pub fn execute_verify_with_options(
             );
         }
     };
+
+    let is_yaml = input
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("yaml") || ext.eq_ignore_ascii_case("yml"));
+
+    if is_yaml {
+        return verify_application_manifest(input, &content, format);
+    }
 
     let is_json = input
         .extension()
@@ -211,6 +221,107 @@ pub fn execute_verify_with_options(
                     CliExitCode::DomainFailure,
                 )
             }
+        }
+    }
+}
+
+fn verify_application_manifest(input: &Path, content: &str, format: OutputFormat) -> CliExitCode {
+    match ApplicationManifest::from_yaml_str(content) {
+        Ok(manifest) => {
+            let report = VerifyReport {
+                valid: true,
+                input_file: input.display().to_string(),
+                format_type: "application_manifest".to_string(),
+                error_count: 0,
+                diagnostics: Vec::new(),
+                summary: Some(format!(
+                    "Application manifest '{}' ({}, v{}) is valid ({} component(s))",
+                    manifest.name,
+                    manifest.kind.as_str(),
+                    manifest.version,
+                    manifest.components.len()
+                )),
+            };
+            emit_result(
+                format,
+                &report,
+                |r| {
+                    format!(
+                        "Verification PASSED: {}\n{}",
+                        r.input_file,
+                        r.summary.as_deref().unwrap_or("")
+                    )
+                },
+                CliExitCode::Success,
+            )
+        }
+        Err(AppManifestError::ParseError(msg)) => {
+            let diag = Diagnostic {
+                code: "E_APP_MANIFEST_PARSE".to_string(),
+                function: None,
+                path: "/".to_string(),
+                message: msg,
+                expected: None,
+                found: None,
+            };
+            let report = VerifyReport {
+                valid: false,
+                input_file: input.display().to_string(),
+                format_type: "application_manifest".to_string(),
+                error_count: 1,
+                diagnostics: vec![diag],
+                summary: Some("Application manifest YAML syntax/schema error".to_string()),
+            };
+            emit_result(
+                format,
+                &report,
+                |r| {
+                    format!(
+                        "Verification FAILED: {}\n  [{}] {}",
+                        r.input_file, r.diagnostics[0].code, r.diagnostics[0].message
+                    )
+                },
+                CliExitCode::DomainFailure,
+            )
+        }
+        Err(AppManifestError::ValidationFailed(app_diags)) => {
+            let diagnostics: Vec<Diagnostic> = app_diags
+                .into_iter()
+                .map(|d| Diagnostic {
+                    code: d.code,
+                    function: None,
+                    path: d.path,
+                    message: d.message,
+                    expected: None,
+                    found: None,
+                })
+                .collect();
+            let error_count = diagnostics.len();
+            let report = VerifyReport {
+                valid: false,
+                input_file: input.display().to_string(),
+                format_type: "application_manifest".to_string(),
+                error_count,
+                diagnostics,
+                summary: Some(format!(
+                    "{error_count} error(s) found during application manifest verification"
+                )),
+            };
+            emit_result(
+                format,
+                &report,
+                |r| {
+                    let mut out = format!(
+                        "Verification FAILED: {} ({} error(s))",
+                        r.input_file, r.error_count
+                    );
+                    for d in &r.diagnostics {
+                        out.push_str(&format!("\n  [{}] {} — {}", d.code, d.path, d.message));
+                    }
+                    out
+                },
+                CliExitCode::DomainFailure,
+            )
         }
     }
 }

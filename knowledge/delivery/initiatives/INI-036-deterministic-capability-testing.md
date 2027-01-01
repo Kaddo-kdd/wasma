@@ -2,7 +2,7 @@
 type: initiative
 id: INI-036
 title: Deterministic Capability Testing
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - testing

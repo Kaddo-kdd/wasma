@@ -2,7 +2,7 @@
 type: initiative
 id: INI-035
 title: Capability Resource Governance
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - runtime

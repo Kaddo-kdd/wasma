@@ -41,6 +41,7 @@
 //! ```
 
 pub mod app_manifest;
+pub mod capabilities;
 pub mod engine;
 pub mod error;
 pub mod inspect;
@@ -62,6 +63,11 @@ pub use app_manifest::{
     APP_INSPECTION_SCHEMA_VERSION, AppManifestDiagnostic, AppManifestError, ApplicationComponent,
     ApplicationEntrypoint, ApplicationInspection, ApplicationKind, ApplicationLimits,
     ApplicationManifest, CURRENT_APP_MANIFEST_VERSION, DEFAULT_CLI_WORLD, DEFAULT_HTTP_WORLD,
+};
+pub use capabilities::{
+    CapabilityBudget, CapabilityError, CapabilityExpectation, CapabilityMeter, CapabilityProvider,
+    CapabilityRegistry, CapabilityRequest, CapabilityResponse, CapabilityUsageReport,
+    MockCapabilityProvider, RecordedCapabilityCall,
 };
 pub use engine::{Component, Engine};
 pub use error::{IoStream, PolicyError, RuntimeError};

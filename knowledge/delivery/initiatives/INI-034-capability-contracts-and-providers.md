@@ -2,7 +2,7 @@
 type: initiative
 id: INI-034
 title: Capability Contracts and Providers
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - runtime
@@ -15,30 +15,39 @@ priority: P0
 epic: EP-017
 candidates:
   - id: WI-CANDIDATE-001
-    title: "Capability Provider Architecture ADR"
+    title: Capability Provider Architecture ADR
     type: docs
     suggested_knowledge_level: K3
-    expected_value: "Formalizar arquitectura extensible de proveedores de capacidades desacoplada del Semantic IR."
+    expected_value: >-
+      Formalizar arquitectura extensible de proveedores de capacidades
+      desacoplada del Semantic IR.
   - id: WI-CANDIDATE-002
-    title: "WIT Resource and Handle Lifecycle Assessment"
+    title: WIT Resource and Handle Lifecycle Assessment
     type: spike
     suggested_knowledge_level: K3
-    expected_value: "Evaluar tablas de handles, ciclo de vida y liberación determinista al finalizar cada invocación."
+    expected_value: >-
+      Evaluar tablas de handles, ciclo de vida y liberación determinista al
+      finalizar cada invocación.
   - id: WI-CANDIDATE-003
-    title: "Capability Registry and Provider Interface"
+    title: Capability Registry and Provider Interface
     type: feature
     suggested_knowledge_level: K2
-    expected_value: "Definir trait/registro de proveedores de capacidades en wasma-runtime."
+    expected_value: Definir trait/registro de proveedores de capacidades en wasma-runtime.
+    materialized_as: WI-026
   - id: WI-CANDIDATE-004
-    title: "Requested versus Granted Application Policies"
+    title: Requested versus Granted Application Policies
     type: feature
     suggested_knowledge_level: K2
-    expected_value: "Garantizar que declarar una capacidad en el manifiesto nunca la autorice automáticamente."
+    expected_value: >-
+      Garantizar que declarar una capacidad en el manifiesto nunca la autorice
+      automáticamente.
   - id: WI-CANDIDATE-005
-    title: "Runtime Capability Resolution"
+    title: Runtime Capability Resolution
     type: feature
     suggested_knowledge_level: K2
-    expected_value: "Enlazar proveedores autorizados en el Linker rechazando explícitamente capacidades no concedidas."
+    expected_value: >-
+      Enlazar proveedores autorizados en el Linker rechazando explícitamente
+      capacidades no concedidas.
 ---
 
 # Capability Contracts and Providers

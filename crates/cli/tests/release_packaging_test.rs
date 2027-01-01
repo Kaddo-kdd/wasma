@@ -438,11 +438,21 @@ fn test_release_workflow_security_invariants() {
         "Must define sign-official job"
     );
     assert!(
-        content.contains("name: Publish GitHub Release (Guarded by D3)"),
+        content.contains("name: Publish GitHub Release"),
         "Must define publish job"
     );
+    assert!(
+        content.contains("name: Sync Package Channels (Scoop & Homebrew)"),
+        "Must define sync-channels job"
+    );
 
-    // Fail-Closed Control Invariant 2b: Official mode blocked at pre-flight while sign-official is disabled
+    // Trigger Invariant: supports automatic tag push ('v*') and manual workflow_dispatch
+    assert!(
+        content.contains("push:\n    tags:\n      - 'v*'"),
+        "Workflow must trigger automatically on canonical 'v*' tag pushes"
+    );
+
+    // Fail-Closed Control Invariant 2b: Official mode enforces canonical tag + confirmation
     assert!(
         content.contains("if [ \"${MODE}\" = \"official\" ]; then"),
         "Pre-flight gate must check for mode == official"
@@ -454,7 +464,7 @@ fn test_release_workflow_security_invariants() {
         "Pre-flight gate must emit explicit fail-closed error message for official mode"
     );
 
-    // Security Invariant 3: Both sign-official and publish are strictly disabled per Decisión D3
+    // Security Invariant 3: Both sign-official and publish are strictly gated on v* tags + release Environment
     let sign_job_pos = content
         .find("  sign-official:")
         .or_else(|| content.find("sign-official:"))
@@ -468,19 +478,26 @@ publish:",
             )
         })
         .expect("publish job");
+    let pkg_job_pos = content
+        .find("  package-installers:")
+        .expect("package-installers job");
 
     let sign_job_block = &content[sign_job_pos..publish_job_pos];
     assert!(
-        sign_job_block.contains("github.event.inputs.mode == 'official'")
+        sign_job_block.contains("github.event_name == 'push'")
+            && sign_job_block.contains("github.event.inputs.mode == 'official'")
             && sign_job_block.contains("github.event.inputs.confirm_publish == 'true'")
             && sign_job_block.contains("startsWith(github.ref, 'refs/tags/v')"),
-        "sign-official job MUST be strictly gated on official mode + confirm_publish + v* tag"
+        "sign-official job MUST be strictly gated on v* tag push or official mode + confirm_publish + v* tag"
     );
 
-    let publish_job_block = &content[publish_job_pos..];
+    let publish_job_block = &content[publish_job_pos..pkg_job_pos];
     assert!(
-        publish_job_block.contains("if: false"),
-        "publish job MUST be disabled with 'if: false' per Decisión D3"
+        publish_job_block.contains("environment: release")
+            && publish_job_block.contains("startsWith(github.ref, 'refs/tags/v')")
+            && publish_job_block.contains("official-release-bundle")
+            && publish_job_block.contains("installer-bundle"),
+        "publish job MUST run in Environment 'release', be gated on v* tags, and publish both signed portables and native installers"
     );
     assert!(
         content.contains("DECISIÓN D3") || content.contains("Decisión D3"),
@@ -1094,10 +1111,12 @@ fn test_release_workflow_smoke_test_job_invariants() {
         "smoke-test must include negative test for missing wasma binary"
     );
 
-    // Invariant 5: publish job depends on smoke-test in addition to validate and sign-official
+    // Invariant 5: publish job depends on smoke-test and installer-smoke-test in addition to validate and sign-official
     assert!(
-        content.contains("needs: [validate, smoke-test, sign-official]"),
-        "publish job must require smoke-test to pass before releasing"
+        content.contains(
+            "needs: [validate, smoke-test, validate-installers, installer-smoke-test, sign-official]"
+        ),
+        "publish job must require validate, smoke-test, validate-installers, installer-smoke-test, and sign-official to pass before releasing"
     );
 
     // Invariant 6: smoke-test job MUST NOT have access to signing secrets
@@ -1368,13 +1387,13 @@ fn an080_release_workflow_preserves_safety_gates_and_reuses_validated_binaries()
     assert!(workflow.contains("validate-installers:"));
     assert!(workflow.contains("installer-smoke-test:"));
 
-    // Official signing is strictly gated on official+confirm+v* tag; publish remains guarded by D3
+    // Official signing and publish are strictly gated on v* tags and Environment 'release'
     assert!(workflow.contains("sign-official:"));
     assert!(workflow.contains("publish:"));
-    let if_false_count = workflow.matches("if: false").count();
+    assert!(workflow.contains("sync-channels:"));
     assert!(
-        if_false_count >= 1,
-        "publish must retain `if: false` per Decisión D3 (found {if_false_count})"
+        workflow.contains("needs.publish.result == 'success'"),
+        "sync-channels must only run after publish succeeds"
     );
 
     // Installer packaging must not recompile wasma via cargo build

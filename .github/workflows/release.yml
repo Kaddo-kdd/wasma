@@ -1,6 +1,9 @@
 name: Release Multi-Platform
 
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
       mode:
@@ -34,18 +37,23 @@ jobs:
       - name: Enforce fail-closed policy for official mode
         run: |
           set -euo pipefail
-          MODE="${{ github.event.inputs.mode || 'validation' }}"
-          CONFIRM="${{ github.event.inputs.confirm_publish || 'false' }}"
-          echo "Selected release workflow mode: ${MODE}"
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            MODE="official"
+            CONFIRM="true"
+          else
+            MODE="${{ github.event.inputs.mode || 'validation' }}"
+            CONFIRM="${{ github.event.inputs.confirm_publish || 'false' }}"
+          fi
+          echo "Selected release workflow mode: ${MODE} (event: ${GITHUB_EVENT_NAME}, ref: ${GITHUB_REF})"
 
           # CONTROL FAIL-CLOSED (AN-076): El modo 'official' solo se permite sobre un tag
-          # canónico `refs/tags/v*` con confirmación humana explícita `confirm_publish: true`.
+          # canónico `refs/tags/v*` (automático en push de tag o con confirmación explícita en workflow_dispatch).
           if [ "${MODE}" = "official" ]; then
             if [ "${CONFIRM}" != "true" ] || [[ "${GITHUB_REF}" != refs/tags/v* ]]; then
               echo "================================================================================" >&2
               echo "ERROR: Official release mode ('mode: official') is BLOCKED and FAIL-CLOSED." >&2
               echo "Required preconditions for official signing:" >&2
-              echo "  1. Explicit workflow_dispatch input confirm_publish: true (got: ${CONFIRM})." >&2
+              echo "  1. Tag push matching refs/tags/v* OR workflow_dispatch input confirm_publish: true (got: ${CONFIRM})." >&2
               echo "  2. Canonical release tag matching refs/tags/v* (got: ${GITHUB_REF})." >&2
               echo "  3. GitHub Environment 'release' secrets RELEASE_MINISIGN_SECRET_KEY / PASSWORD." >&2
               echo "To validate build and packaging integrity safely, execute with mode: validation." >&2
@@ -607,9 +615,10 @@ jobs:
     # 6. Autorización humana independiente mediante revisión formal en GitHub Actions.
     # 7. Provisión de secretos oficiales RELEASE_MINISIGN_SECRET_KEY y RELEASE_MINISIGN_PASSWORD en el Environment.
     #
-    # PROTECCIÓN ACTIVA (AN-076): Habilitado exclusivamente en modo 'official'
-    # con confirmación humana explícita sobre tags 'v*' bajo el Environment 'release'.
-    if: ${{ github.event.inputs.mode == 'official' && github.event.inputs.confirm_publish == 'true' && startsWith(github.ref, 'refs/tags/v') }}
+    # PROTECCIÓN ACTIVA (AN-076): Habilitado automáticamente en push de tags 'v*'
+    # o en workflow_dispatch con modo 'official' + confirm_publish='true' sobre tags 'v*'
+    # bajo el Environment protegido 'release'.
+    if: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event.inputs.mode == 'official' && github.event.inputs.confirm_publish == 'true' && startsWith(github.ref, 'refs/tags/v')) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -634,10 +643,10 @@ jobs:
           cd dist
           echo "=== EXECUTING OFFICIAL SIGNING MODE ==="
 
-          # 1. Verificar confirm_publish explícito (no meramente declarativo)
-          if [ "${INPUT_CONFIRM_PUBLISH}" != "true" ]; then
+          # 1. Verificar autorización (tag push o confirm_publish explícito en workflow_dispatch)
+          if [ "${GITHUB_EVENT_NAME}" != "push" ] && [ "${INPUT_CONFIRM_PUBLISH}" != "true" ]; then
             echo "ERROR: Official release signing is BLOCKED because confirm_publish is not set to 'true'." >&2
-            echo "Official signing requires explicit human intent through workflow_dispatch input confirm_publish: true." >&2
+            echo "Official signing requires either a canonical tag push (refs/tags/v*) or workflow_dispatch input confirm_publish: true." >&2
             exit 1
           fi
 
@@ -722,26 +731,30 @@ jobs:
           retention-days: 30
 
   # ============================================================================
-  # 4. PUBLICACIÓN FORMAL EN GITHUB RELEASES (Segregada y reservada para AN-076)
+  # 4. PUBLICACIÓN FORMAL EN GITHUB RELEASES (Automática en tags v* tras gates)
   # ============================================================================
-  # DISEÑO DE GATE DE PUBLICACIÓN:
-  # 1. AN-076 requerirá un gate de publicación independiente del gate de firma,
-  #    asegurando que la firma criptográfica y la liberación al público general
-  #    constituyan decisiones humanas separadas.
-  # 2. La publicación formal permanece congelada hasta decisión humana explícita en AN-076.
+  # Decisión D3 / AN-076: La publicación formal se ejecuta únicamente tras superar
+  # `validate`, `smoke-test`, `validate-installers`, `installer-smoke-test` y
+  # `sign-official` sobre un tag canónico `refs/tags/v*` dentro del Environment `release`.
   publish:
-    name: Publish GitHub Release (Guarded by D3)
-    needs: [validate, smoke-test, sign-official]
+    name: Publish GitHub Release
+    needs: [validate, smoke-test, validate-installers, installer-smoke-test, sign-official]
     runs-on: ubuntu-latest
+    environment: release
     permissions:
       contents: write
-    # PROTECCIÓN D3: La publicación formal permanece congelada hasta decisión humana explícita.
-    if: false
+    if: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event.inputs.mode == 'official' && github.event.inputs.confirm_publish == 'true' && startsWith(github.ref, 'refs/tags/v')) }}
     steps:
-      - name: Download official bundle
+      - name: Download official signed portable bundle
         uses: actions/download-artifact@v4
         with:
           name: official-release-bundle
+          path: dist
+
+      - name: Download validated native installer bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: installer-bundle
           path: dist
 
       - name: Create GitHub Release
@@ -749,7 +762,7 @@ jobs:
         with:
           files: dist/*
           generate_release_notes: true
-          draft: true
+          draft: false
           prerelease: false
 
   # ============================================================================
@@ -976,3 +989,39 @@ jobs:
           wasma --help
           $uninstallProc = Start-Process -FilePath msiexec.exe -ArgumentList "/x `"$($msi.FullName)`" /qn /norestart" -Wait -PassThru
           if ($uninstallProc.ExitCode -ne 0) { throw "MSI uninstall failed with exit code $($uninstallProc.ExitCode)" }
+
+  # ============================================================================
+  # 6. SINCRONIZACIÓN AUTOMÁTICA DE CANALES (Scoop & Homebrew — HTTP 200 verified)
+  # ============================================================================
+  # Solo se ejecuta tras una publicación exitosa en GitHub Releases. Si el secreto
+  # opcional `RELEASE_CHANNELS_TOKEN` no está configurado en el Environment `release`,
+  # finaliza limpiamente sin fallar el pipeline.
+  sync-channels:
+    name: Sync Package Channels (Scoop & Homebrew)
+    needs: [publish]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+    if: ${{ needs.publish.result == 'success' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Sync Scoop Bucket and Homebrew Tap (fail-closed HTTP 200)
+        env:
+          RELEASE_CHANNELS_TOKEN: ${{ secrets.RELEASE_CHANNELS_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${RELEASE_CHANNELS_TOKEN:-}" ]; then
+            echo "Skipping automatic Scoop/Homebrew sync: RELEASE_CHANNELS_TOKEN secret is not configured in Environment 'release'."
+            exit 0
+          fi
+          VERSION="${GITHUB_REF#refs/tags/v}"
+          echo "Syncing Scoop bucket and Homebrew tap for Wasma v${VERSION}..."
+          GH_TOKEN="${RELEASE_CHANNELS_TOKEN}" python3 scripts/publish_release_channels.py "${VERSION}"

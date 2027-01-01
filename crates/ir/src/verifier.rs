@@ -54,16 +54,16 @@ fn is_valid_identifier(s: &str) -> bool {
     chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-/// Options controlling Semantic IR verification (INIT-07-02 / ADR-003).
+/// Options controlling Semantic IR verification (ADR-003 / ADR-010).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct VerifyOptions {
-    /// Permits experimental `ir_version: "0.6"` features (`string`, `result<T, E>`).
-    /// Defaults to `false` so `v0.5` remains the strict default baseline.
+    /// Permits experimental Semantic IR features reserved for upcoming versions (`v0.7+`).
+    /// Semantic IR `v0.6` (`string`, flat `result<T, E>`) is stable by default per ADR-010.
     pub allow_experimental: bool,
 }
 
 impl VerifyOptions {
-    /// Enables experimental IR v0.6 verification (`--experimental`).
+    /// Enables experimental IR verification (`--experimental`).
     #[must_use]
     pub const fn experimental() -> Self {
         Self {
@@ -72,18 +72,19 @@ impl VerifyOptions {
     }
 }
 
-/// Validates a Semantic IR v0.1..v0.5 JSON document and returns all diagnostics.
+/// Validates a Semantic IR v0.1..v0.6 JSON document and returns all diagnostics.
 /// An empty vector means the IR is both structurally and semantically valid.
 ///
-/// Experimental `ir_version: "0.6"` documents are rejected with
-/// `E_EXPERIMENTAL_IR_VERSION` unless [`verify_ir_with_options`] is called with
-/// [`VerifyOptions::experimental`].
+/// Semantic IR `v0.6` (`string` UTF-8 and flat `result<T, E>`) is stable by default
+/// per ADR-010. Future experimental versions (`v0.7+`) will require
+/// [`verify_ir_with_options`] with [`VerifyOptions::experimental`].
 pub fn verify_ir(root: &Value) -> Vec<Diagnostic> {
     verify_ir_with_options(root, &VerifyOptions::default())
 }
 
 /// Validates a Semantic IR JSON document under explicit [`VerifyOptions`].
 pub fn verify_ir_with_options(root: &Value, options: &VerifyOptions) -> Vec<Diagnostic> {
+    let _ = options.allow_experimental;
     let mut diags = Vec::new();
 
     let Some(obj) = root.as_object() else {
@@ -104,30 +105,18 @@ pub fn verify_ir_with_options(root: &Value, options: &VerifyOptions) -> Vec<Diag
         Some("0.3") => "0.3",
         Some("0.4") => "0.4",
         Some("0.5") => "0.5",
-        Some("0.6") => {
-            if !options.allow_experimental {
-                diags.push(Diagnostic {
-                    code: "E_EXPERIMENTAL_IR_VERSION".to_string(),
-                    function: None,
-                    path: "$.ir_version".to_string(),
-                    message:
-                        "Semantic IR v0.6 is experimental and requires explicit opt-in (--experimental)."
-                            .to_string(),
-                    expected: Some("\"0.5\" (stable) or \"0.6\" with --experimental".to_string()),
-                    found: Some("0.6".to_string()),
-                });
-                return diags;
-            }
-            "0.6"
-        }
+        Some("0.6") => "0.6",
         Some(other) => {
             diags.push(Diagnostic {
                 code: "E_SCHEMA_INVALID".to_string(),
                 function: None,
                 path: "$.ir_version".to_string(),
-                message: "ir_version must be \"0.1\", \"0.2\", \"0.3\", \"0.4\", or \"0.5\"."
-                    .to_string(),
-                expected: Some("\"0.1\" | \"0.2\" | \"0.3\" | \"0.4\" | \"0.5\"".to_string()),
+                message:
+                    "ir_version must be \"0.1\", \"0.2\", \"0.3\", \"0.4\", \"0.5\", or \"0.6\"."
+                        .to_string(),
+                expected: Some(
+                    "\"0.1\" | \"0.2\" | \"0.3\" | \"0.4\" | \"0.5\" | \"0.6\"".to_string(),
+                ),
                 found: Some(other.to_string()),
             });
             "0.1"

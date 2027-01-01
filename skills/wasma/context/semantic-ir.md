@@ -1,4 +1,4 @@
-# Canonical Semantic IR Agent Reference (v0.5 Stable · v0.6 Experimental)
+# Canonical Semantic IR Agent Reference (v0.5 & v0.6 Stable per ADR-010)
 
 Version: `0.1.0` · Source of truth: `crates/ir/src/model.rs` & `crates/ir/src/verifier.rs`.
 
@@ -9,8 +9,8 @@ Version: `0.1.0` · Source of truth: `crates/ir/src/model.rs` & `crates/ir/src/v
 | `i32` | `0.5` (stable) | `s32` | 32-bit signed integer (`-2147483648..=2147483647`). |
 | `bool` | `0.5` (stable) | `bool` | Boolean (`true` / `false`). |
 | `<record_name>` | `0.5` (stable) | `record <kebab-name>` | Must be declared in top-level `types` array. |
-| `string` | `0.6` (`--experimental`) | `string` | UTF-8 string. Requires `--experimental` flag. |
-| `result<T, E>` | `0.6` (`--experimental`) | `result<T, E>` | Typed result where `T` and `E` are `i32`, `bool`, `string`, or declared record. |
+| `string` | `0.6` (stable, ADR-010) | `string` | UTF-8 string. No `--experimental` flag required. |
+| `result<T, E>` | `0.6` (stable, ADR-010) | `result<T, E>` | Flat typed result where `T` and `E` are `i32`, `bool`, `string`, or declared record (nested `result` rejected). |
 
 ## 2. Top-Level Document Structure (v0.5)
 

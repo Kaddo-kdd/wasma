@@ -134,10 +134,10 @@ pub struct BuildArgs {
     )]
     pub mode: String,
 
-    /// Enable experimental Semantic IR v0.6 features (`string`, `result<T, E>`).
+    /// Enable experimental Semantic IR features (reserved for v0.7+; IR v0.6 is stable).
     #[arg(
         long,
-        help = "Enable experimental Semantic IR v0.6 features (string, result<T, E>)"
+        help = "Enable experimental Semantic IR features (reserved for v0.7+; IR v0.6 is stable)"
     )]
     pub experimental: bool,
 }
@@ -149,10 +149,10 @@ pub struct VerifyArgs {
     #[arg(help = "Path to Semantic IR (.json) or specification (.md) to verify")]
     pub input: PathBuf,
 
-    /// Enable experimental Semantic IR v0.6 features (`string`, `result<T, E>`).
+    /// Enable experimental Semantic IR features (reserved for v0.7+; IR v0.6 is stable).
     #[arg(
         long,
-        help = "Enable experimental Semantic IR v0.6 features (string, result<T, E>)"
+        help = "Enable experimental Semantic IR features (reserved for v0.7+; IR v0.6 is stable)"
     )]
     pub experimental: bool,
 }

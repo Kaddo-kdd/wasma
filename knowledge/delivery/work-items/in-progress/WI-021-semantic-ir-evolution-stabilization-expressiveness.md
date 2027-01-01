@@ -3,7 +3,7 @@ type: feature
 id: WI-021
 title: Semantic IR Evolution — Stabilization, Expressiveness and Verifiability
 knowledge_level: K3
-status: draft
+status: in-progress
 phase: next
 domains:
   - Semantic IR & Verification
@@ -55,7 +55,7 @@ This Work Item serves as the **umbrella specification** for Semantic IR evolutio
 
 | Sub-WI | Scope | Gate / Precondition |
 | :--- | :--- | :--- |
-| **IR-P1** | **IR Capability Audit & v0.6 Stabilization ADR** — Formal inventory of v0.5/v0.6, edge/negative/boundary tests for UTF-8 `string` & `result<T, E>`, WIT parity, v0.5 regression, and formal Promotion ADR. | Evidence-backed ADR before removing `--experimental` for v0.6. |
+| **IR-P1** | **IR Capability Audit & v0.6 Stabilization ADR** — Formal inventory of v0.5/v0.6, edge/negative/boundary tests for UTF-8 `string` & `result<T, E>`, WIT parity, v0.5 regression, and formal Promotion ADR. | **Completed** (`ADR-010`, `knowledge/tech/semantic-ir-capability-inventory.md`, `crates/ir/src/verifier.rs`, workspace tests green). |
 | **IR-P2** | **Semantic IR v0.7 (`--experimental`)** — `i64`, checked arithmetic (`checked_add/sub/mul/div` with explicit overflow/underflow/div-by-zero semantics), immutable `let` bindings, `option<T>`, `enum`, `variant`, and basic string equality/length. | Separate schema `v0.7`, explicit semantic spec per op, full verifier + codegen + runtime + CLI + YAML runner support. |
 | **IR-P3** | **Business Arithmetic & Fixed-Point Design** — Explicit specification (ADR) for monetary/percentage/rate/rounding semantics, precision, overflow behavior, and WIT representation (integer minor units vs fixed-point record). | ADR approved before any decimal/rounding opcodes are added. |
 | **IR-P4** | **Semantic IR v0.8 (`--experimental`)** — Typed `list<T>`, bounded construction/indexing/length/filter/map/fold without closures or first-class functions, with explicit memory & fuel resource policy. | Explicit memory/fuel bounds spec and ADR before implementation. |
@@ -81,14 +81,15 @@ This Work Item serves as the **umbrella specification** for Semantic IR evolutio
 - **AC-12–AC-14:** Unit, integration, negative, regression, and independent cross-domain comparative evaluations.
 - **AC-15–AC-18:** Updated Agent Context Pack & Skill, clear stable/experimental docs, green multi-OS CI, and Kaddo ADRs/roadmap synchronized.
 
-## 5. Open Decisions & Risks (Require Human Approval Before Implementation)
+## 5. Approved Architectural Decisions (Human-Approved 2026-12-31)
 
-1. **v0.6 promotion criteria:** Should `result<T, E>` in v0.6 stable remain flat-payload only or allow nested `result`/`option` before promotion?
-2. **Checked arithmetic representation in v0.7:** Return `result<i64, arithmetic-error>` vs explicit trapping opcodes? (Returning `result` aligns best with ADR-004 fail-explicit and avoids guest traps.)
-3. **Monetary/fixed-point representation (IR-P3):** Standardize on scaled `i64` minor units + explicit rounding helpers, or introduce a dedicated `decimal` record type in WIT?
-4. **Collection iteration without closures (IR-P4):** Declarative bounded combinators (e.g. `sum_by`, `count_where`, `any`, `all` with inline predicate expressions) vs bounded `for` accumulator expression with static/runtime max length.
+1. **v0.6 stable (`IR-P1`):** Flat payload only (`i32`, `bool`, `string`, `Record`) in `result<T, E>`; nested `result`/`option` deferred to v0.7+.
+2. **Checked arithmetic in v0.7 (`IR-P2`):** Return explicit `result<i64, string>` (ADR-004 fail-explicit, no silent traps).
+3. **Business arithmetic (`IR-P3`):** Standardize on `i64` minor units (cents/basis points) + explicit scale/rounding operators.
+4. **Execution cadence:** Implement `IR-P1` first and review before advancing to `IR-P2` (`v0.7`).
 5. **Version separation:** Keep `wasma` CLI SemVer (`v0.3.x`/`v0.4.x`) strictly decoupled from `ir_version` (`0.5`/`0.6`/`0.7`/`0.8`).
 
-## 6. Scope Confidence
+## 6. Current Phase Status
 
-- **Status:** Refined (`draft`), ready for human review of the 5 open decisions and decomposition into incremental Work Items (`IR-P1`..`IR-P5`). **Not implemented.**
+- **IR-P1:** Completed (promoted `ir_version: "0.6"` to stable per `ADR-010`, preserved `--experimental` compatibility, added boundary tests, updated Skill & docs).
+- **IR-P2..IR-P5:** Pending review and authorization to proceed.

@@ -162,23 +162,87 @@ fn sample_v06_ir() -> Value {
 }
 
 #[test]
-fn ir_v06_requires_experimental_flag_in_verifier_and_compiler() {
+fn ir_v06_is_stable_by_default_and_compatible_with_experimental_flag() {
     let ir = sample_v06_ir();
 
+    // Per ADR-010, Semantic IR v0.6 is stable by default (no --experimental needed).
     let diags = verify_ir(&ir);
     assert!(
-        diags.iter().any(|d| d.code == "E_EXPERIMENTAL_IR_VERSION"),
-        "expected E_EXPERIMENTAL_IR_VERSION without allow_experimental, got: {diags:?}"
+        diags.is_empty(),
+        "expected v0.6 to verify without --experimental, got: {diags:?}"
     );
 
-    let compile_err =
-        compile_ir_to_wasm(&ir).expect_err("compile_ir_to_wasm without experimental must fail");
-    assert!(
-        compile_err
-            .iter()
-            .any(|d| d.code == "E_EXPERIMENTAL_IR_VERSION"),
-        "expected E_EXPERIMENTAL_IR_VERSION in compiler error, got: {compile_err:?}"
+    let wasm_default =
+        compile_ir_to_wasm(&ir).expect("compile_ir_to_wasm must succeed for stable v0.6");
+    let ctx_exp = CompileContext::default().with_experimental(true);
+    let wasm_exp = compile_ir_to_wasm_with_context(&ir, &ctx_exp)
+        .expect("legacy --experimental flag must remain backward compatible");
+
+    assert_eq!(
+        wasm_default, wasm_exp,
+        "stable default and --experimental must emit bit-identical WASM for v0.6"
     );
+}
+
+#[test]
+fn ir_v06_rejects_nested_result_payload_per_adr_010() {
+    let nested = json!({
+      "ir_version": "0.6",
+      "spec_version": 1,
+      "functions": [
+        {
+          "name": "nested_res",
+          "export": true,
+          "params": [],
+          "returns": "result<result<i32, string>, string>",
+          "requirements": ["REQ-NESTED"],
+          "body": { "op": "const", "type": "i32", "value": 1 }
+        }
+      ]
+    });
+    let diags = verify_ir(&nested);
+    assert!(
+        diags.iter().any(|d| d.code == "E_UNKNOWN_TYPE"),
+        "nested result<T, E> must be rejected in v0.6 stable (flat payload only), got: {diags:?}"
+    );
+}
+
+#[test]
+fn ir_v06_utf8_empty_and_multibyte_strings_compile_deterministically() {
+    let utf8_ir = json!({
+      "ir_version": "0.6",
+      "spec_version": 1,
+      "functions": [
+        {
+          "name": "empty_len",
+          "export": true,
+          "params": [],
+          "returns": "i32",
+          "requirements": ["UTF8-EMPTY"],
+          "body": {
+            "op": "string.len",
+            "value": { "op": "const", "type": "string", "value": "" }
+          }
+        },
+        {
+          "name": "accent_concat",
+          "export": true,
+          "params": [{ "name": "who", "type": "string" }],
+          "returns": "string",
+          "requirements": ["UTF8-MULTI"],
+          "body": {
+            "op": "string.concat",
+            "left": { "op": "const", "type": "string", "value": "¡Hola, " },
+            "right": { "op": "param", "name": "who" }
+          }
+        }
+      ]
+    });
+    let diags = verify_ir(&utf8_ir);
+    assert!(diags.is_empty(), "UTF-8 v0.6 IR must verify: {diags:?}");
+    let a = compile_ir_to_wasm(&utf8_ir).expect("first UTF-8 compile");
+    let b = compile_ir_to_wasm(&utf8_ir).expect("second UTF-8 compile");
+    assert_eq!(a, b, "UTF-8 v0.6 compilation must be bit-identical");
 }
 
 #[test]

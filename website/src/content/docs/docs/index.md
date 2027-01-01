@@ -54,7 +54,7 @@ recursos seleccionadas, e invoca una exportación. No necesita llamar a un model
 - Invocación tipada consciente del contrato WIT (incluyendo `--args-json` y valores negativos) y diagnósticos estructurados en JSON.
 - **Wasma Agent Skill** (`skills/wasma/`) y Agent Context Pack versionados e independientes del proveedor de LLM.
 - Políticas de permisos *deny-by-default*, aislamiento por invocación y límites configurables de fuel y memoria.
-- Semantic IR v0.6 experimental con `--experimental`, baseline WASI con I/O acotada en memoria y guía de integración [Node.js / TypeScript](/docs/examples/node-ts/) (POC).
+- Semantic IR v0.5 y v0.6 estables (`string` UTF-8 y `result<T, E>` plano por ADR-010), baseline WASI con I/O acotada en memoria y guía de integración [Node.js / TypeScript](/docs/examples/node-ts/) (POC).
 
 Consulta el [roadmap](/roadmap/) para distinguir hitos y ampliaciones pendientes.
 

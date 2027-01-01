@@ -7,16 +7,16 @@
 
 use std::collections::HashSet;
 
-/// Primitive and user-defined types supported by Semantic IR (v0.5 baseline + v0.6 experimental).
+/// Primitive and user-defined types supported by Semantic IR (v0.5 and v0.6 stable per ADR-010).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IrType {
     /// 32-bit signed integer.
     I32,
     /// Boolean.
     Bool,
-    /// UTF-8 string (Semantic IR v0.6, experimental).
+    /// UTF-8 string (Semantic IR v0.6, stable per ADR-010).
     String,
-    /// Typed result `result<ok, err>` (Semantic IR v0.6, experimental).
+    /// Typed flat result `result<ok, err>` (Semantic IR v0.6, stable per ADR-010).
     Result {
         ok: Box<IrType>,
         err: Box<IrType>,
@@ -60,7 +60,7 @@ impl IrType {
     /// Parses a type name for a specific `ir_version`.
     ///
     /// - In `v0.1..=v0.5`, only `i32`, `bool`, and declared record names are accepted.
-    /// - In `v0.6` (`--experimental`), `string` and `result<ok, err>` are also accepted.
+    /// - In `v0.6` (stable per ADR-010), `string` and flat `result<ok, err>` are also accepted.
     #[must_use]
     pub fn from_str_for_version(
         s: &str,

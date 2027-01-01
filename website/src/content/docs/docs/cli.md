@@ -18,7 +18,7 @@ Usa `wasma --help` y `wasma <comando> --help` para tu instalación concreta.
 | `profile`            | Perfila fuel empírico por función contra una suite YAML                   | `--component`, `--suite`, `--fuel-ceiling`, `--safety-margin`, `--max-budget` |
 | `run`                | Invoca una exportación con tipos del contrato y cuotas                    | `--component`, `--function`, `--args-json`, `--fuel`, argumentos posicionales |
 | `exec <component>`   | Ejecuta una aplicación WASI Command (`wasi:cli/run`) deny-by-default      | `--allow-stdio`, `--env KEY=VAL`, `--dir HOST:GUEST[:ro\|rw]`, `--stdin`, `--fuel`, `-- <args>` |
-| `serve <target>`     | Sirve un `.wasm` o `wasma.app.yaml` vía HTTP/1.1 con Store efímero        | `--bind`, `--route METHOD:/path=fn`, `--fuel`, `--max-request-bytes`, `--max-requests` |
+| `serve <target>`     | Sirve un `.wasm` o `wasma.app.yaml` vía HTTP/1.1 con Store efímero, `/healthz` y `SIGTERM` | `--bind` (o `PORT`), `--route METHOD:/path=fn`, `--fuel`, `--max-concurrency`, `--socket-timeout-ms`, `--max-request-bytes`, `--max-requests` |
 | `test`               | Ejecuta suites de aceptación YAML                                         | `--suite`, `--component`                                                      |
 | `publish`            | Publica en almacén local versionado                                       | `--spec`, `--dist-dir`, `--source-wi`, `--git-commit`, `--mode`               |
 

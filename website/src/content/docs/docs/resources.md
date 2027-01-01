@@ -47,6 +47,30 @@ Presentación en vivo del proyecto, su arquitectura (*Build with AI. Verify with
 
 ---
 
+## Recursos por perfil
+
+### Primera vez con Wasma
+- **Video rápido (11 min):** [Guía Rápida de Wasma en YouTube ↗](https://youtu.be/ojyLhdBoQzk)
+- **Instalar la CLI:** [Descargas](/download/) · [Guía de instalación](/docs/installation/)
+- **Tutorial de 5 minutos:** [Construye tu primer componente](/docs/first-component/)
+
+### Desarrollador que utiliza agentes de IA
+- **Flujo completo e interactivo:** [De especificación a WASM](/docs/ai-workflow/)
+- **Skill oficial (1 comando):** `npx skills add Kaddo-kdd/wasma` ([`skills/wasma/` ↗](https://github.com/Kaddo-kdd/wasma/tree/main/skills/wasma))
+- **Evidencia multi-agente (`3/3`):** [Reporte de compatibilidad (`INI-020`) ↗](https://github.com/Kaddo-kdd/wasma/blob/main/docs/agent-evaluation/compatibility-report.md)
+
+### Desarrollador Backend
+- **Inspección, invocación y fuel:** [Inspección, ejecución y control de fuel](/docs/execution-and-fuel/)
+- **Motor de reglas de negocio:** [Ejemplo `business-rules`](/docs/examples/business-rules/)
+- **Integración Node.js / TypeScript:** [Guía Node.js y TypeScript](/docs/examples/node-ts/)
+
+### Arquitecto de software y plataformas / Hosts
+- **Arquitectura y fronteras:** [Conceptos](/docs/concepts/) · [Runtime](/docs/runtime/) · [Seguridad](/docs/security/) · [Rendimiento](/docs/performance/)
+- **Host Rust embebido:** [Integración `wasma-runtime`](/docs/examples/embedded-host/)
+- **Serverless:** [Wasma en AWS Lambda (`provided.al2023`)](/docs/examples/aws-lambda/)
+
+---
+
 ## Ruta recomendada para empezar
 
 Si prefieres seguir paso a paso desde tu terminal:

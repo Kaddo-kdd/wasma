@@ -198,7 +198,33 @@ Cada caso corre en un `Store` aislado. Si algún caso agota `--fuel-ceiling` o e
 > deshabilitar `--fuel` ni elevarlo indefinidamente. Una estimación empírica no es
 > una garantía formal del máximo consumo posible.
 
-## 4. Referencia rápida de ejecución y consumo
+### Qué controla y qué NO controla el fuel
+
+| Dimensión | Mecanismo en Wasma | Relación con `--fuel` |
+| --- | --- | --- |
+| **Trabajo de CPU guest** | `--fuel <N>` / `ExecutionLimits::with_fuel(N)` | **Controlado directamente** de forma determinista por instrucción guest. |
+| **Tiempo real (wall-clock)** | Timeout del proceso/host externo | **No controlado por fuel:** el mismo fuel puede tardar distinta latencia según CPU. |
+| **Memoria lineal guest** | `--max-memory-bytes` / `InstanceLimits` | **Separado del fuel:** limita páginas de memoria WebAssembly (`MemoryLimitExceeded`). |
+| **Permisos e I/O** | `HostPolicy` (*deny-by-default*) | **Separado del fuel:** los imports no autorizados se rechazan antes de instanciar. |
+
+### Manejo en aplicaciones host y recálculo de presupuesto
+
+- **En Rust embebido (`wasma-runtime`):** captura `Err(RuntimeError::FuelExhausted { limit })` sin reintentar con un presupuesto infinito; el `Store` efímero se descarta automáticamente (ADR-005).
+- **En integraciones CLI / Node.js:** valida `result.success === false` y el diagnóstico estructurado (`category: "runtime"` / exit code `1`).
+- **Cuándo recalcular el presupuesto:** vuelve a ejecutar `wasma profile` cada vez que cambie el Semantic IR, cambie la versión del compilador o de Wasmtime, o se incorporen nuevos casos de frontera representativos. El margen de seguridad (`--safety-margin`, por ejemplo `3.0`) es una política configurable, no una garantía formal universal.
+
+## 4. Referencia rápida: 10 pasos ante un componente desconocido
+
+1. **Inspecciona el `.wasm`:** `wasma --format json inspect ./componente.wasm` (sin ejecutar código guest).
+2. **Identifica interfaces exportadas:** revisa `exports[]` en la salida.
+3. **Lista funciones disponibles:** consulta `functions[].full_name`.
+4. **Revisa contratos WIT:** verifica tipos e imports requeridos (`imports[]`).
+5. **Interpreta parámetros y tipos:** revisa `params[]` (`name` y `type`).
+6. **Verifica el orden de argumentos:** usa `--args-json '{...}'` para evitar errores posicionales.
+7. **Mide el fuel inicial:** ejecuta `wasma profile` o un `wasma run --fuel 100000` sobre entradas de frontera.
+8. **Ejecuta con `wasma run`:** pasa `--component`, `--function`, `--fuel` y argumentos tipados.
+9. **Interpreta el resultado:** revisa `results`, `results_formatted` y `fuel_consumed` en `--format json`.
+10. **Gestiona errores:** clasifica códigos de salida (`1` runtime/verificación, `2` argumentos/CLI) y aplica políticas explícitas.
 
 | Pregunta | Respuesta directa |
 | --- | --- |

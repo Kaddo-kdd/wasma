@@ -148,6 +148,18 @@ wasma test --suite identity.yaml --component identity.wasm
 
 Ver [Guía completa de instalación](docs/installation.md) y [`INSTALLER_SHA256SUMS`](https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/INSTALLER_SHA256SUMS).
 
+### 2.1. Evaluaciones independientes con agentes de IA (`INI-020`)
+
+Resultados reproducibles sobre `shipping-fee-spec.md` validados contra la suite independiente no vista `shipping-fee-independent.yaml` ([reporte completo](docs/agent-evaluation/compatibility-report.md)):
+
+| Run | Agente y versión | Pruebas independientes | Reparaciones | Tamaño `.wasm` | Fuel máx / rec. (3×) | Wasma |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| `EVAL-001` | **Google Antigravity** | **10 / 10** | `0` | `640 B` | `21` / `63` | `c1a908f` |
+| `EVAL-002` | **Claude Code (`2.1.104`)** | **10 / 10** | `0` | `640 B` | `16` / `48` | `v0.3.0` |
+| `EVAL-003` | **OpenAI Codex (`v0.180.0`, `gpt-6.2-astra`)** | **10 / 10** | `0` | `625 B` | `18` / `54` | `v0.3.0` |
+
+*Limitación metodológica: evalúa una especificación concreta en Semantic IR v0.5; no representa compatibilidad universal ni un ranking general de calidad entre agentes.*
+
 ### 3. Compilación desde fuente (Contribuidores y desarrolladores)
 
 Requisitos: `cargo` 1.85+ (`rust-toolchain.toml` lo fija).

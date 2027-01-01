@@ -6,6 +6,7 @@ on:
       [
         "website/**",
         "examples/specification-to-wasm/**",
+        "examples/node-ts-integration/**",
         "netlify.toml",
         ".github/workflows/website.yml",
         "knowledge/delivery/initiatives/**",
@@ -20,6 +21,7 @@ on:
       [
         "website/**",
         "examples/specification-to-wasm/**",
+        "examples/node-ts-integration/**",
         "netlify.toml",
         ".github/workflows/website.yml",
         "knowledge/delivery/initiatives/**",

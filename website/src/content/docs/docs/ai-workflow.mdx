@@ -84,6 +84,18 @@ Si prefieres instalarla sin Node.js, copia la carpeta [`skills/wasma/`](https://
 - [`skills/wasma/context/cli-reference.json`](https://github.com/Kaddo-kdd/wasma/blob/main/skills/wasma/context/cli-reference.json) — referencia estructurada de comandos, flags y códigos de salida.
 - [`skills/wasma/COMPATIBILITY.md`](https://github.com/Kaddo-kdd/wasma/blob/main/skills/wasma/COMPATIBILITY.md) — compatibilidad e instalación por agente.
 
+#### Evaluaciones independientes registradas (`INI-020`)
+
+Los tres agentes fueron evaluados de forma aislada sobre [`shipping-fee-spec.md`](https://github.com/Kaddo-kdd/wasma/blob/main/docs/agent-evaluation/independent-suite/shipping-fee-spec.md) y validados contra la suite independiente **no vista por el agente** [`shipping-fee-independent.yaml`](https://github.com/Kaddo-kdd/wasma/blob/main/docs/agent-evaluation/independent-suite/shipping-fee-independent.yaml) ([reporte completo](https://github.com/Kaddo-kdd/wasma/blob/main/docs/agent-evaluation/compatibility-report.md)):
+
+| Run | Agente y versión | Pruebas independientes | Reparaciones | Tamaño `.wasm` | Fuel máx / rec. (3×) | Wasma |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| `EVAL-001` | **Google Antigravity** | **10 / 10** | `0` | `640 B` | `21` / `63` | `c1a908f` |
+| `EVAL-002` | **Claude Code (`2.1.104`)** | **10 / 10** | `0` | `640 B` | `16` / `48` | `v0.3.0` |
+| `EVAL-003` | **OpenAI Codex (`v0.180.0`, `gpt-6.2-astra`)** | **10 / 10** | `0` | `625 B` | `18` / `54` | `v0.3.0` |
+
+> **Limitaciones metodológicas:** estas corridas validan una especificación concreta de reglas de negocio en Semantic IR v0.5. No constituyen una prueba de compatibilidad universal para cualquier dominio ni un ranking general de calidad entre modelos o agentes.
+
 ### Prompt para agentes
 
 Copia este prompt en **Claude Code, Codex, OpenCode, Antigravity** o cualquier agente con acceso a terminal para pasar de tu propia `specification.md` a un componente WebAssembly verificado y probado ([fuente en GitHub](https://github.com/Kaddo-kdd/wasma/blob/main/examples/specification-to-wasm/agent-prompt.md)):

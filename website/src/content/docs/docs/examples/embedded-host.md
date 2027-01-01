@@ -28,12 +28,12 @@ El host define un workspace independiente en [`Cargo.toml`](https://github.com/K
 ```toml title="Cargo.toml"
 [package]
 name = "wasma-example-embedded-host"
-version = "0.1.0"
+version = "0.3.0"
 edition = "2024"
 publish = false
 
 [dependencies]
-wasma-runtime = { path = "../../crates/runtime", version = "0.1.0" }
+wasma-runtime = { path = "../../crates/runtime", version = "0.3.0" }
 wat = "1.221"
 ```
 

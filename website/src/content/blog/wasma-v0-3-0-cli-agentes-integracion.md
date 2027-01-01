@@ -40,8 +40,8 @@ Devuelve tipo de artefacto, `size_bytes`, `sha256`, `imports`, `exports`, interf
 ```sh
 wasma --format json run \
   --component examples/specification-to-wasm/dist/discount-calculator.wasm \
-  --function "wasma:commerce/discounts@0.1.0#calculate-final-price-cents" \
-  --args-json '{"subtotal-cents": 10000, "tier": 2, "coupon-pct": 5}' \
+  --function "wasma:pricing/calculator@0.1.0#calculate-quote" \
+  --args-json '{"subtotal-cents": 12000, "is-member": true}' \
   --fuel 100000
 ```
 

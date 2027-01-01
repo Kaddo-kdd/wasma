@@ -180,8 +180,100 @@ try {
   assert.equal(runExhausted.status, 1, "fuel=1 must exhaust fuel");
   assert.match(runExhausted.stdout + runExhausted.stderr, /fuel exhausted/i);
 
+  // Validate wasma --version, inspect, profile, --args-json (array & object), and typed error cases (WI-020 / AC-08)
+  const ver = spawnSync(executable, ["--version"], { encoding: "utf8" });
+  assert.equal(ver.status, 0, ver.stdout + ver.stderr);
+  assert.match(ver.stdout, /^wasma \d+\.\d+\.\d+/);
+
+  const inspected = spawnSync(
+    executable,
+    ["--format", "json", "inspect", outWasm],
+    { cwd: exampleDir, encoding: "utf8" },
+  );
+  assert.equal(inspected.status, 0, inspected.stdout + inspected.stderr);
+  const inspectJson = JSON.parse(inspected.stdout);
+  assert.equal(inspectJson.success, true);
+  assert.equal(inspectJson.artifact_type, "component-model");
+  const calcFn = inspectJson.functions.find(
+    (f) => f.full_name === "wasma:pricing/calculator@0.1.0#calculate-quote",
+  );
+  assert.ok(calcFn, "inspect must discover calculate-quote");
+  assert.deepEqual(
+    calcFn.params.map((p) => `${p.name}:${p.type}`),
+    ["subtotal-cents:s32", "is-member:bool"],
+  );
+
+  const profiled = spawnSync(
+    executable,
+    [
+      "--format",
+      "json",
+      "profile",
+      "--component",
+      outWasm,
+      "--suite",
+      "generated/tests/discount-calculator.yaml",
+      "--safety-margin",
+      "3.0",
+    ],
+    { cwd: exampleDir, encoding: "utf8" },
+  );
+  assert.equal(profiled.status, 0, profiled.stdout + profiled.stderr);
+  const profileJson = JSON.parse(profiled.stdout);
+  assert.equal(profileJson.success, true);
+  assert.ok(profileJson.functions.length >= 1);
+  assert.ok(profileJson.functions[0].max_fuel > 0);
+  assert.ok(
+    profileJson.functions[0].recommended_budget >=
+      profileJson.functions[0].max_fuel,
+  );
+
+  for (const argsPayload of [
+    "[12000, true]",
+    '{"subtotal-cents": 12000, "is-member": true}',
+  ]) {
+    const runJson = spawnSync(
+      executable,
+      [
+        "--format",
+        "json",
+        "run",
+        "--component",
+        outWasm,
+        "--function",
+        "wasma:pricing/calculator@0.1.0#calculate-quote",
+        "--fuel",
+        "100000",
+        "--args-json",
+        argsPayload,
+      ],
+      { cwd: exampleDir, encoding: "utf8" },
+    );
+    assert.equal(runJson.status, 0, runJson.stdout + runJson.stderr);
+    const parsed = JSON.parse(runJson.stdout);
+    assert.equal(parsed.success, true);
+    assert.equal(parsed.results[0]["final-cents"], 9600);
+  }
+
+  const missingFn = spawnSync(
+    executable,
+    [
+      "--format",
+      "json",
+      "run",
+      "--component",
+      outWasm,
+      "--function",
+      "nonexistent-fn",
+      "--fuel",
+      "1000",
+    ],
+    { cwd: exampleDir, encoding: "utf8" },
+  );
+  assert.notEqual(missingFn.status, 0, "missing function must fail");
+
   console.log(
-    "PASS: examples/specification-to-wasm verified (broken recovery, build, 16 tests, overflow boundary, run, fuel exhaustion).",
+    "PASS: examples/specification-to-wasm verified (--version, broken recovery, verify, build, 16 tests, inspect, profile, --args-json array/object, overflow boundary, missing fn, fuel exhaustion).",
   );
 } finally {
   rmSync(tmpOut, { recursive: true, force: true });

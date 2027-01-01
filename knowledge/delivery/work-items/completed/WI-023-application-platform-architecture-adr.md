@@ -3,7 +3,7 @@ type: docs
 id: WI-023
 title: WASI-first Application Platform Architecture & ADR-013
 knowledge_level: K3
-status: ready
+status: completed
 phase: now
 initiative: INI-031
 domains:
@@ -39,11 +39,11 @@ Para avanzar hacia `M1` (manifiesto de aplicación y proveedores de capacidades)
 
 ## Acceptance Criteria
 
-- [ ] **AC-01:** Existe `knowledge/tech/decisions/ADR-013-arquitectura-plataforma-aplicaciones-wasi-first.md` con contexto, alternativas evaluadas, decisión vinculante y consecuencias.
-- [ ] **AC-02:** El documento incluye un inventario verificado de compatibilidad de `Wasmtime 29.0.1` con `wasi:cli@0.2.x` y `wasi:http@0.2.x` bajo Rust `1.85.0`.
-- [ ] **AC-03:** Las fronteras de confianza y seguridad cubren explícitamente `Requested ∩ Granted`, denegación por defecto de filesystem/red, mitigación SSRF para HTTP saliente y cuotas independientes del fuel.
-- [ ] **AC-04:** Se preserva compatibilidad explícita con `ADR-002` (runtime independiente), `ADR-004` (fail-explicit) y `ADR-005` (Store efímero por invocación).
-- [ ] **AC-05:** `ADR-013` queda enlazada desde `PLAN-003`, `EP-015` e `INI-031` y `kaddo_validate_planning` pasa sin errores.
+- [x] **AC-01:** Existe `knowledge/tech/decisions/ADR-013-arquitectura-plataforma-aplicaciones-wasi-first.md` con contexto, alternativas evaluadas, decisión vinculante y consecuencias.
+- [x] **AC-02:** El documento incluye un inventario verificado de compatibilidad de `Wasmtime 29.0.1` con `wasi:cli@0.2.x` y `wasi:http@0.2.x` bajo Rust `1.85.0`.
+- [x] **AC-03:** Las fronteras de confianza y seguridad cubren explícitamente `Requested ∩ Granted`, denegación por defecto de filesystem/red, mitigación SSRF para HTTP saliente y cuotas independientes del fuel.
+- [x] **AC-04:** Se preserva compatibilidad explícita con `ADR-002` (runtime independiente), `ADR-004` (fail-explicit) y `ADR-005` (Store efímero por invocación).
+- [x] **AC-05:** `ADR-013` queda enlazada desde `PLAN-003`, `EP-015` e `INI-031` y `kaddo_validate_planning` pasa sin errores.
 
 ## Out of scope
 
@@ -58,4 +58,4 @@ Para avanzar hacia `M1` (manifiesto de aplicación y proveedores de capacidades)
 
 ## Learning
 
-_Update after completion._
+- La auditoría de `crates/runtime/src/wasi.rs` y `policy.rs` confirmó que el enlace selectivo por interfaz y las constantes WASI `0.2.0` ya están establecidas sobre `Wasmtime 29.0.1`, dejando `ADR-013` lista para guiar `M1` (`INI-032`..`INI-036`) sin introducir dependencias innecesarias en el núcleo del IR.

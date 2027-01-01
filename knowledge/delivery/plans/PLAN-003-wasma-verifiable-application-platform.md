@@ -20,6 +20,7 @@ success_criteria:
   - Los componentes de negocio pueden reutilizarse y componerse entre CLI y HTTP rechazando contratos incompatibles antes de ejecutar.
   - Existe interoperabilidad WASI documentada, compatibilidad con componentes previos y pipelines multiplataforma en verde.
   - Existe evidencia reproducible de construcción autónoma mediante agentes IA y validación externa de adopción.
+  - Semantic IR v1.0 promovido a estable con especificación congelada, JSON Schema versionado, compatibilidad retroactiva (v0.5–v1.0), suite de conformidad multi-dominio y ADR de promoción validada contra aplicaciones CLI, HTTP y compuestas.
 milestones:
   - id: M0
     title: Technical Baseline & Plan Reconciliation
@@ -104,6 +105,8 @@ references:
   - knowledge/tech/decisions/ADR-010-estabilizacion-semantic-ir-v06.md
   - knowledge/tech/decisions/ADR-011-aritmetica-negocio-punto-fijo-i64.md
   - knowledge/tech/decisions/ADR-012-colecciones-acotadas-semantic-ir-v08.md
+  - knowledge/tech/decisions/ADR-013-arquitectura-plataforma-aplicaciones-wasi-first.md
+  - knowledge/tech/application-ir-traceability-matrix.md
 ---
 
 # PLAN-003 — Wasma Verifiable Application Platform
@@ -123,9 +126,16 @@ WASI-first · WebAssembly Component Model · Explicit WIT contracts · Capabilit
 
 La lógica de negocio se mantiene desacoplada de HTTP, CLI y capacidades externas; no se incorporan primitivas específicas de proveedores cloud dentro del núcleo del Semantic IR.
 
-## 3. Workstream transversal — Semantic IR Evolution
+## 3. Workstream transversal — Semantic IR Evolution (Meta: `Semantic IR v1.0` estable)
 
-`WI-021` permanece cerrada como línea base entregada (`v0.6` estable, `v0.7`/`v0.8` experimentales). Las nuevas necesidades del Semantic IR impulsadas por aplicaciones (operaciones adicionales sobre strings, listas de strings/bytes/compuestos, enums/variantes, recursos WIT y ownership/borrowing, handles, efectos/streams y errores de capacidades) se gestionan como candidatos en `INI-030` y se materializan solo cuando un spike o aplicación de referencia demuestre su necesidad concreta.
+`WI-021` permanece cerrada como línea base entregada (`v0.6` estable, `v0.7`/`v0.8` experimentales). El objetivo transversal de `PLAN-003` es alcanzar **`Semantic IR v1.0` estable** validado contra aplicaciones reales:
+
+- **`M0`:** definir el contrato de salida de `Semantic IR v1.0` y la matriz de trazabilidad Aplicaciones → IR (`WI-022`).
+- **`M1`–`M2`:** validar y promover `v0.7` y `v0.8` a estables mediante aplicaciones CLI reales.
+- **`M3`–`M4`:** incorporar en `v0.9` experimental únicamente las extensiones demostradas por spikes de HTTP y composición (p. ej. `enum`/`variant`, operaciones clave de `string`, listas de compuestos/bytes, invocación de capacidades/recursos WIT).
+- **`M5`–`M6`:** congelar especificación, JSON Schema `v1.0`, compatibilidad retroactiva (`v0.5`–`v1.0`), Agent Skill, suite de conformidad y ADR formal de promoción a `Semantic IR v1.0`.
+
+Las brechas candidatas se gestionan en `INI-030` (`WI-CANDIDATE-005..011`) y se materializan solo cuando un spike o aplicación de referencia demuestre su necesidad concreta.
 
 ## 4. Mapa de releases (reconciliado con `v0.4.0` publicada)
 

@@ -2,7 +2,7 @@
 type: initiative
 id: INI-031
 title: Application Platform Architecture
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - architecture

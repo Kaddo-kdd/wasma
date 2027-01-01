@@ -3,7 +3,7 @@ type: docs
 id: WI-022
 title: M0 Baseline Reconciliation & Application-to-IR Traceability Matrix
 knowledge_level: K2
-status: ready
+status: completed
 phase: now
 initiative: INI-030
 domains:
@@ -42,11 +42,11 @@ Antes de diseñar manifiestos de aplicaciones y soporte WASI CLI/HTTP en `PLAN-0
 
 ## Acceptance Criteria
 
-- [ ] **AC-01:** Existe `knowledge/tech/application-ir-traceability-matrix.md` contrastada con el código real de `crates/ir`, `crates/compiler`, `crates/runtime` y `knowledge/tech/semantic-ir-capability-inventory.md`.
-- [ ] **AC-02:** Cada capacidad del Semantic IR está etiquetada con su estado real (`v0.5`/`v0.6` estable, `v0.7`/`v0.8` `--experimental`, o brecha pendiente) con referencia a su ADR y suite de pruebas.
-- [ ] **AC-03:** La matriz distingue explícitamente qué responsabilidades pertenecen al núcleo semántico puro (Semantic IR) y cuáles a adaptadores WASI/host (sin contaminar el IR con primitivas de infraestructura).
-- [ ] **AC-04:** Se preserva el estado cerrado de `WI-021` y la trazabilidad de `INI-013` e `INI-026` sin duplicación.
-- [ ] **AC-05:** `kaddo_validate_planning` finaliza sin errores sobre `PLAN-003`.
+- [x] **AC-01:** Existe `knowledge/tech/application-ir-traceability-matrix.md` contrastada con el código real de `crates/ir`, `crates/compiler`, `crates/runtime` y `knowledge/tech/semantic-ir-capability-inventory.md`.
+- [x] **AC-02:** Cada capacidad del Semantic IR está etiquetada con su estado real (`v0.5`/`v0.6` estable, `v0.7`/`v0.8` `--experimental`, o brecha pendiente) con referencia a su ADR y suite de pruebas.
+- [x] **AC-03:** La matriz distingue explícitamente qué responsabilidades pertenecen al núcleo semántico puro (Semantic IR) y cuáles a adaptadores WASI/host (sin contaminar el IR con primitivas de infraestructura).
+- [x] **AC-04:** Se preserva el estado cerrado de `WI-021` y la trazabilidad de `INI-013` e `INI-026` sin duplicación.
+- [x] **AC-05:** `kaddo_validate_planning` finaliza sin errores sobre `PLAN-003`.
 
 ## Out of scope
 
@@ -61,4 +61,4 @@ Antes de diseñar manifiestos de aplicaciones y soporte WASI CLI/HTTP en `PLAN-0
 
 ## Learning
 
-_Update after completion._
+- Se definió el contrato formal de salida hacia **`Semantic IR v1.0`** dentro de `knowledge/tech/application-ir-traceability-matrix.md`, alineando la promoción de `v0.7`/`v0.8` con `M1`–`M2` y las extensiones `v0.9` por demanda con `M3`–`M4`.

@@ -35,25 +35,23 @@ jobs:
         run: |
           set -euo pipefail
           MODE="${{ github.event.inputs.mode || 'validation' }}"
+          CONFIRM="${{ github.event.inputs.confirm_publish || 'false' }}"
           echo "Selected release workflow mode: ${MODE}"
 
-          # CONTROL FAIL-CLOSED: Si se solicita explícitamente modo 'official' mientras
-          # sign-official permanece congelado por Decisión D3, abortar inmediatamente
-          # antes de iniciar la compilación en los runners.
+          # CONTROL FAIL-CLOSED (AN-076): El modo 'official' solo se permite sobre un tag
+          # canónico `refs/tags/v*` con confirmación humana explícita `confirm_publish: true`.
           if [ "${MODE}" = "official" ]; then
-            echo "================================================================================" >&2
-            echo "ERROR: Official release mode ('mode: official') is BLOCKED and FAIL-CLOSED." >&2
-            echo "Official signing ('sign-official') is currently disabled (if: false)." >&2
-            echo "Preconditions pending before official mode can execute:" >&2
-            echo "  1. GitHub Environment 'release' configured with Required Reviewers." >&2
-            echo "  2. Authentic Minisign keypair provisioned (replacing PLACEHOLDER)." >&2
-            echo "  3. Secrets RELEASE_MINISIGN_SECRET_KEY / RELEASE_MINISIGN_PASSWORD set in Environment." >&2
-            echo "  4. Human authorization of AN-076 release initiative." >&2
-            echo "" >&2
-            echo "No successful execution in mode 'official' is permitted without an authentic signature." >&2
-            echo "To validate build and packaging integrity safely, execute with mode: validation." >&2
-            echo "================================================================================" >&2
-            exit 1
+            if [ "${CONFIRM}" != "true" ] || [[ "${GITHUB_REF}" != refs/tags/v* ]]; then
+              echo "================================================================================" >&2
+              echo "ERROR: Official release mode ('mode: official') is BLOCKED and FAIL-CLOSED." >&2
+              echo "Required preconditions for official signing:" >&2
+              echo "  1. Explicit workflow_dispatch input confirm_publish: true (got: ${CONFIRM})." >&2
+              echo "  2. Canonical release tag matching refs/tags/v* (got: ${GITHUB_REF})." >&2
+              echo "  3. GitHub Environment 'release' secrets RELEASE_MINISIGN_SECRET_KEY / PASSWORD." >&2
+              echo "To validate build and packaging integrity safely, execute with mode: validation." >&2
+              echo "================================================================================" >&2
+              exit 1
+            fi
           fi
 
           echo "✓ Pre-flight safety check passed for mode: ${MODE}"
@@ -609,8 +607,9 @@ jobs:
     # 6. Autorización humana independiente mediante revisión formal en GitHub Actions.
     # 7. Provisión de secretos oficiales RELEASE_MINISIGN_SECRET_KEY y RELEASE_MINISIGN_PASSWORD en el Environment.
     #
-    # PROTECCIÓN ACTIVA: Deshabilitado mediante 'if: false' hasta cumplir formalmente todas las precondiciones.
-    if: false
+    # PROTECCIÓN ACTIVA (AN-076): Habilitado exclusivamente en modo 'official'
+    # con confirmación humana explícita sobre tags 'v*' bajo el Environment 'release'.
+    if: ${{ github.event.inputs.mode == 'official' && github.event.inputs.confirm_publish == 'true' && startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5

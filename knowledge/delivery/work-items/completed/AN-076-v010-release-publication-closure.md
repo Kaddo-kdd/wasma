@@ -1,7 +1,7 @@
 ---
 id: AN-076
 type: chore
-status: draft
+status: completed
 created_at: 2026-10-26T00:00:00.000Z
 title: Publicación oficial v0.1.0 y cierre de INI-009
 knowledge_level: K4

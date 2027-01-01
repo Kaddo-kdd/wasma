@@ -471,8 +471,10 @@ publish:",
 
     let sign_job_block = &content[sign_job_pos..publish_job_pos];
     assert!(
-        sign_job_block.contains("if: false"),
-        "sign-official job MUST be disabled with 'if: false' until human provisioning"
+        sign_job_block.contains("github.event.inputs.mode == 'official'")
+            && sign_job_block.contains("github.event.inputs.confirm_publish == 'true'")
+            && sign_job_block.contains("startsWith(github.ref, 'refs/tags/v')"),
+        "sign-official job MUST be strictly gated on official mode + confirm_publish + v* tag"
     );
 
     let publish_job_block = &content[publish_job_pos..];
@@ -819,15 +821,21 @@ fn test_release_signing_key_placeholder_status() {
 
     let content = fs::read_to_string(&key_path).expect("read release-signing-key.pub");
 
-    // Verifies that the file explicitly identifies itself as a placeholder
+    // Verifies that the provisioned release key is a valid Ed25519 Minisign public key (AN-076)
     assert!(
-        content.contains("PLACEHOLDER"),
-        "release-signing-key.pub must be explicitly marked as PLACEHOLDER until human provisioning"
+        !content.contains("PLACEHOLDER"),
+        "release-signing-key.pub must contain the provisioned official key (not PLACEHOLDER)"
     );
     assert!(
         content.contains("untrusted comment:"),
         "Key file must follow Minisign public key format header"
     );
+    let key_line = content
+        .lines()
+        .find(|l| !l.trim().is_empty() && !l.starts_with("untrusted comment:") && !l.starts_with('#'))
+        .expect("public key base64 line");
+    minisign_verify::PublicKey::from_base64(key_line.trim())
+        .expect("release-signing-key.pub must decode as a valid Ed25519 Minisign public key");
 }
 
 #[test]
@@ -1360,13 +1368,13 @@ fn an080_release_workflow_preserves_safety_gates_and_reuses_validated_binaries()
     assert!(workflow.contains("validate-installers:"));
     assert!(workflow.contains("installer-smoke-test:"));
 
-    // Official gates remain strictly fail-closed and disabled
+    // Official signing is strictly gated on official+confirm+v* tag; publish remains guarded by D3
     assert!(workflow.contains("sign-official:"));
     assert!(workflow.contains("publish:"));
     let if_false_count = workflow.matches("if: false").count();
     assert!(
-        if_false_count >= 2,
-        "Both sign-official and publish must retain `if: false` (found {if_false_count})"
+        if_false_count >= 1,
+        "publish must retain `if: false` per Decisión D3 (found {if_false_count})"
     );
 
     // Installer packaging must not recompile wasma via cargo build

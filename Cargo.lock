@@ -2198,7 +2198,7 @@ dependencies = [
 
 [[package]]
 name = "wasma-cli"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "clap",
  "flate2",
@@ -2218,7 +2218,7 @@ dependencies = [
 
 [[package]]
 name = "wasma-compiler"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "serde_json",
  "sha2",
@@ -2232,7 +2232,7 @@ dependencies = [
 
 [[package]]
 name = "wasma-ir"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -2240,7 +2240,7 @@ dependencies = [
 
 [[package]]
 name = "wasma-runtime"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "bytes",
  "criterion",

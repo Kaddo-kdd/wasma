@@ -2,7 +2,7 @@
 type: initiative
 id: INI-040
 title: WASI HTTP Foundation
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - http
@@ -16,30 +16,39 @@ priority: P1
 epic: EP-019
 candidates:
   - id: WI-CANDIDATE-001
-    title: "WASI HTTP Compatibility Spike"
+    title: WASI HTTP Compatibility Spike
     type: spike
     suggested_knowledge_level: K3
-    expected_value: "Validar soporte de wasmtime-wasi-http con la versión de Wasmtime del workspace."
+    expected_value: >-
+      Validar soporte de wasmtime-wasi-http con la versión de Wasmtime del
+      workspace.
   - id: WI-CANDIDATE-002
-    title: "HTTP Resource Bindings and Ownership"
+    title: HTTP Resource Bindings and Ownership
     type: feature
     suggested_knowledge_level: K3
-    expected_value: "Gestionar recursos WIT HTTP (request, response, fields, streams) y su ciclo de vida."
+    expected_value: >-
+      Gestionar recursos WIT HTTP (request, response, fields, streams) y su
+      ciclo de vida.
   - id: WI-CANDIDATE-003
-    title: "WASI HTTP Runtime Provider"
+    title: WASI HTTP Runtime Provider
     type: feature
     suggested_knowledge_level: K2
-    expected_value: "Implementar proveedor de capacidades WASI HTTP en wasma-runtime."
+    expected_value: Implementar proveedor de capacidades WASI HTTP en wasma-runtime.
+    materialized_as: WI-028
   - id: WI-CANDIDATE-004
-    title: "Incoming Handler Component Execution"
+    title: Incoming Handler Component Execution
     type: feature
     suggested_knowledge_level: K2
-    expected_value: "Ejecutar componentes wasi:http/incoming-handler con Store efímero por solicitud."
+    expected_value: >-
+      Ejecutar componentes wasi:http/incoming-handler con Store efímero por
+      solicitud.
   - id: WI-CANDIDATE-005
-    title: "External WASI HTTP Component Interoperability Tests"
+    title: External WASI HTTP Component Interoperability Tests
     type: chore
     suggested_knowledge_level: K2
-    expected_value: "Ejecutar un componente WASI HTTP compilado externamente antes de generarlo desde Semantic IR."
+    expected_value: >-
+      Ejecutar un componente WASI HTTP compilado externamente antes de generarlo
+      desde Semantic IR.
 ---
 
 # WASI HTTP Foundation

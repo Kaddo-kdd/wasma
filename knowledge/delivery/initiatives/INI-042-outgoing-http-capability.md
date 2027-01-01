@@ -2,7 +2,7 @@
 type: initiative
 id: INI-042
 title: Outgoing HTTP Capability
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - http

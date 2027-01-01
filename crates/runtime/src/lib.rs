@@ -44,6 +44,7 @@ pub mod app_manifest;
 pub mod capabilities;
 pub mod engine;
 pub mod error;
+pub mod http;
 pub mod inspect;
 pub mod invoke;
 pub mod limits;
@@ -71,6 +72,12 @@ pub use capabilities::{
 };
 pub use engine::{Component, Engine};
 pub use error::{IoStream, PolicyError, RuntimeError};
+pub use http::{
+    DEFAULT_MAX_HTTP_BODY_BYTES, HttpAppHost, HttpMethod, HttpRequest, HttpResponse, HttpRoute,
+    HttpRouter, HttpTestCase, HttpTestCaseOutcome, MockHttpProvider, OutgoingHttpError,
+    OutgoingHttpPolicy, WASI_HTTP_INCOMING_HANDLER_0_2_0, WASI_HTTP_OUTGOING_HANDLER_0_2_0,
+    WASI_HTTP_TYPES_0_2_0, is_blocked_ssrf_host, run_http_test_suite,
+};
 pub use inspect::{
     ArtifactType, ComponentInspection, ExportDescriptor, FunctionSignature,
     INSPECTION_SCHEMA_VERSION, ImportDescriptor, ParamDescriptor,

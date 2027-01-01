@@ -10,9 +10,9 @@ use std::path::PathBuf;
 
 use crate::commands::{
     DEFAULT_FUEL_CEILING, DEFAULT_SAFETY_MARGIN, ExecOptions, ProfileOptions, RunExecutionLimits,
-    RunVerificationOptions, execute_build_with_options, execute_exec, execute_inspect,
-    execute_profile, execute_publish, execute_run_with_options, execute_test,
-    execute_verify_with_options,
+    RunVerificationOptions, ServeOptions, execute_build_with_options, execute_exec,
+    execute_inspect, execute_profile, execute_publish, execute_run_with_options, execute_serve,
+    execute_test, execute_verify_with_options,
 };
 use crate::output::{CliExitCode, OutputFormat};
 
@@ -56,6 +56,9 @@ pub enum Commands {
 
     /// Executes a WASI Command CLI application (`wasi:cli/run`) under deny-by-default policies.
     Exec(ExecArgs),
+
+    /// Serves a Wasma HTTP application or component over HTTP/1.1 with per-request isolation.
+    Serve(ServeArgs),
 
     /// Inspects imports, exports, interfaces and function signatures of a WASM artifact.
     Inspect(InspectArgs),
@@ -134,6 +137,53 @@ pub struct ExecArgs {
     /// Positional arguments passed to the guest command after `--`.
     #[arg(last = true, help = "Arguments passed to the guest command")]
     pub args: Vec<String>,
+}
+
+/// Arguments for `serve` subcommand (`PLAN-003` / `INI-041`).
+#[derive(Debug, Args)]
+pub struct ServeArgs {
+    /// Path to a compiled .wasm component or `ApplicationManifest` (.yaml).
+    #[arg(help = "Path to a compiled .wasm component or ApplicationManifest (.yaml)")]
+    pub target: PathBuf,
+
+    /// Address to bind the HTTP/1.1 listener (default 127.0.0.1:8080).
+    #[arg(
+        long,
+        default_value = "127.0.0.1:8080",
+        help = "Bind address for HTTP/1.1 server"
+    )]
+    pub bind: String,
+
+    /// Explicit route mapping (`METHOD:/path=function`). Repeatable.
+    #[arg(
+        long = "route",
+        value_name = "METHOD:/path=function",
+        help = "Map HTTP route to exported component function"
+    )]
+    pub route: Vec<String>,
+
+    /// Maximum guest instruction fuel budget per request.
+    #[arg(long, help = "Maximum guest instruction fuel budget per request")]
+    pub fuel: Option<u64>,
+
+    /// Maximum guest linear memory in bytes per request.
+    #[arg(long, help = "Maximum guest linear memory in bytes per request")]
+    pub max_memory_bytes: Option<usize>,
+
+    /// Maximum incoming HTTP request body size in bytes.
+    #[arg(
+        long,
+        default_value_t = wasma_runtime::DEFAULT_MAX_HTTP_BODY_BYTES,
+        help = "Maximum incoming HTTP request body size in bytes"
+    )]
+    pub max_request_bytes: usize,
+
+    /// Optional maximum number of requests to serve before exiting cleanly.
+    #[arg(
+        long,
+        help = "Stop server cleanly after serving N requests (useful for testing)"
+    )]
+    pub max_requests: Option<u64>,
 }
 
 /// Arguments for `inspect` subcommand.
@@ -396,6 +446,18 @@ pub fn dispatch(cli: Cli) -> CliExitCode {
                 max_memory_bytes: args.max_memory_bytes,
                 max_output_bytes: args.max_output_bytes,
                 guest_args: args.args,
+            },
+            cli.format,
+        ),
+        Commands::Serve(args) => execute_serve(
+            &args.target,
+            &ServeOptions {
+                bind: args.bind,
+                route: args.route,
+                fuel: args.fuel,
+                max_memory_bytes: args.max_memory_bytes,
+                max_request_bytes: args.max_request_bytes,
+                max_requests: args.max_requests,
             },
             cli.format,
         ),

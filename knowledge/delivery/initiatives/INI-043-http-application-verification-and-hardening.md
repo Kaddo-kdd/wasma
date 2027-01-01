@@ -2,7 +2,7 @@
 type: initiative
 id: INI-043
 title: HTTP Application Verification and Hardening
-status: planned
+status: completed
 knowledge_level: K2
 domains:
   - http

@@ -142,3 +142,64 @@ export function readActiveRoadmap(root = deliveryRoot) {
 
   return milestones;
 }
+
+export function readPlan003Roadmap(root = deliveryRoot) {
+  const epicsDir = join(root, "epics");
+  const inisDir = join(root, "initiatives");
+
+  const initiativesByEpic = new Map();
+  for (const name of readdirSync(inisDir).filter((n) =>
+    /^INI-0(3\d|4\d|5[0-2])-.*\.md$/.test(n),
+  )) {
+    const text = readFileSync(join(inisDir, name), "utf8");
+    const data = parseScalarFrontmatter(text, name, [
+      "id",
+      "title",
+      "status",
+      "epic",
+    ]);
+    if (
+      typeof data.id !== "string" ||
+      typeof data.title !== "string" ||
+      typeof data.epic !== "string"
+    )
+      continue;
+    if (!Object.hasOwn(statusLabels, data.status)) continue;
+    const list = initiativesByEpic.get(data.epic) ?? [];
+    list.push({
+      id: data.id,
+      title: data.title,
+      status: data.status,
+      label: statusLabels[data.status],
+      source: `https://github.com/Kaddo-kdd/wasma/blob/main/knowledge/delivery/initiatives/${name}`,
+    });
+    initiativesByEpic.set(data.epic, list);
+  }
+
+  for (const list of initiativesByEpic.values()) {
+    list.sort((a, b) => a.id.localeCompare(b.id));
+  }
+
+  return readdirSync(epicsDir)
+    .filter((name) => /^EP-0(1[5-9]|2[0-2])-.*\.md$/.test(name))
+    .map((name) => {
+      const text = readFileSync(join(epicsDir, name), "utf8");
+      const data = parseScalarFrontmatter(text, name, [
+        "id",
+        "title",
+        "status",
+        "plan",
+        "milestone",
+      ]);
+      return {
+        id: data.id,
+        milestone: data.milestone,
+        title: data.title,
+        status: data.status,
+        label: statusLabels[data.status] ?? data.status,
+        source: `https://github.com/Kaddo-kdd/wasma/blob/main/knowledge/delivery/epics/${name}`,
+        initiatives: initiativesByEpic.get(data.id) ?? [],
+      };
+    })
+    .sort((a, b) => a.id.localeCompare(b.id));
+}

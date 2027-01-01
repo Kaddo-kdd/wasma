@@ -1,6 +1,10 @@
 ---
 import Site from "../layouts/Site.astro";
-import { readActiveRoadmap, readRoadmap } from "../lib/roadmap.mjs";
+import {
+  readActiveRoadmap,
+  readPlan003Roadmap,
+  readRoadmap,
+} from "../lib/roadmap.mjs";
 
 interface RoadmapInitiative {
   id: string;
@@ -20,6 +24,7 @@ interface ActiveMilestone {
   initiatives: RoadmapInitiative[];
 }
 
+const plan003Epics: ActiveMilestone[] = readPlan003Roadmap();
 const activeMilestones: ActiveMilestone[] = readActiveRoadmap();
 const historyRows = readRoadmap();
 
@@ -153,19 +158,71 @@ const historyDescriptions: Record<string, string> = {
     </header>
 
     <div class="notice">
-      <strong>Release actual: <a href="https://github.com/Kaddo-kdd/wasma/releases/tag/v0.3.0">Wasma v0.3.0</a>.</strong>{" "}
-      Las capacidades técnicas de <code>M2</code> ya están publicadas en{" "}
-      <code>v0.3.0</code> y gran parte de <code>M1</code>, <code>M3</code> y{" "}
-      <code>M4</code> ya se encuentra en <code>main</code>. Las épicas mantienen
-      el estado canónico de Kaddo (<code>En curso</code>) hasta completar sus
-      evidencias formales o dependencias externas (como WinGet, agentes
-      adicionales y piloto externo).
+      <strong>Release actual: <a href="https://github.com/Kaddo-kdd/wasma/releases/tag/v0.5.0">Wasma v0.5.0</a> + <a href="/docs/semantic-ir/">Semantic IR v1.0 estable</a>.</strong>{" "}
+      Los bloques técnicos de <code>PLAN-003</code> (<code>M0</code>–<code>M6</code>: manifiesto de aplicación, proveedores de capacidades, <code>wasma exec</code>, <code>wasma serve</code> con protección SSRF, composición multi-componente, <code>wasma init</code> y <strong>Semantic IR v1.0</strong>) ya están publicados en <code>v0.5.0</code>. Solo permanecen abiertas las validaciones externas reales (<code>INI-013</code> WinGet, <code>INI-026</code> y <code>INI-052</code>).
     </div>
 
     <div class="roadmap-section-head">
-      <h2>Hoja de ruta activa · PLAN-002</h2>
+      <h2>Plataforma de Aplicaciones &amp; Semantic IR v1.0 · PLAN-003</h2>
       <p>
-        5 hitos · ✓ implementado en v0.3.0 / main · ○ en curso o pendiente externo
+        8 épicas (EP-015..EP-022) · ✓ entregado en v0.5.0 · ○ validación externa pendiente (INI-052)
+      </p>
+    </div>
+
+    <section aria-label="Hitos de PLAN-003">
+      {plan003Epics.map((item) => {
+        const pillClass =
+          item.status === "completed"
+            ? "pill pill--done"
+            : item.status === "planned"
+              ? "pill pill--planned"
+              : "pill";
+        return (
+          <article class="roadmap-row">
+            <div class="roadmap-meta">
+              <span class="rm-id">
+                {item.milestone} · {item.id}
+              </span>
+              <span class="roadmap-release">v0.5.0 · PLAN-003</span>
+            </div>
+            <div>
+              <h2>{item.title}</h2>
+              <ul class="roadmap-inis" aria-label={`Iniciativas de ${item.id}`}>
+                {item.initiatives.map((ini) => {
+                  const isDelivered = ini.status === "completed";
+                  return (
+                    <li>
+                      <a
+                        href={ini.source}
+                        class={isDelivered ? "ini-delivered" : undefined}
+                        title={ini.label}
+                      >
+                        <span class="ini-mark" aria-hidden="true">
+                          {isDelivered ? "✓" : "○"}
+                        </span>
+                        <code>{ini.id}</code>
+                        <span>{ini.title}</span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+              <a class="text-link" href={item.source}>
+                Ver épica en GitHub ↗
+              </a>
+            </div>
+            <div class="roadmap-status-col">
+              <span class={pillClass}>{item.label}</span>
+            </div>
+          </article>
+        );
+      })}
+    </section>
+
+    <div class="roadmap-section-head">
+      <h2>Experiencia de desarrollo y adopción · PLAN-002</h2>
+      <p>
+        5 hitos · ✓ implementado en v0.3.0–v0.5.0 · ○ pendiente externo (WinGet / piloto AN-075)
       </p>
     </div>
 

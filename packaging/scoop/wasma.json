@@ -1,12 +1,12 @@
 {
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Verifiable WebAssembly component toolchain and independent runtime CLI",
   "homepage": "https://wasma.org",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/Kaddo-kdd/wasma/releases/download/v0.3.0/Wasma-v0.3.0-x64.msi",
-      "hash": "a938f5a904b04cb1ddb84aa1c80e204f32e84ade3e972d521ab89933bc03c346"
+      "url": "https://github.com/Kaddo-kdd/wasma/releases/download/v0.4.0/Wasma-v0.4.0-x64.msi",
+      "hash": "792cee6611217482d1dae7ed7959c92bbd7635cba01965f61a1b2ab5cbed14e3"
     }
   },
   "extract_dir": "LocalApp\\Programs\\Wasma",

@@ -2,7 +2,7 @@
 type: feature
 id: WI-002
 title: Wasma Website — Use Cases & Value Proposition
-status: ready
+status: completed
 work_type: feature
 knowledge_level: K2
 created_at: '2026-12-28'
@@ -49,6 +49,7 @@ original_snapshot:
     usuarios de agentes de IA identificar cómo aplicar Wasma en sus propios
     proyectos.
 ready_at: '2026-12-28'
+completed_at: '2027-01-02'
 ---
 
 # Wasma Website — Use Cases & Value Proposition

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "context_pack_version": "0.1.0",
+  "context_pack_version": "0.3.0",
   "cli_binary": "wasma",
   "global_flags": [
     {
@@ -16,14 +16,19 @@
   },
   "commands": [
     {
+      "name": "init",
+      "usage": "wasma init --template <cli|http> <DIR>",
+      "description": "Scaffolds a new Wasma CLI or HTTP application project with wasma.app.yaml, specification.md, component.json, and tests/suite.yaml."
+    },
+    {
       "name": "verify",
       "usage": "wasma [--format json] verify <INPUT> [--experimental]",
-      "description": "Statically verifies Semantic IR (.json) or a Markdown specification (.md)."
+      "description": "Statically verifies Semantic IR (.json), Application Manifest (wasma.app.yaml), or a Markdown specification (.md)."
     },
     {
       "name": "build",
       "usage": "wasma [--format json] build <INPUT> [-o <OUTPUT>] [-c <COMPONENT>] [-m <synthesizer|fixtures|real>] [--experimental]",
-      "description": "Compiles verified Semantic IR or specification into a WebAssembly Component Model (.wasm) artifact."
+      "description": "Compiles verified Semantic IR or Application Manifest (wasma.app.yaml) into WebAssembly Component Model (.wasm) artifacts, deterministically composing WASI HTTP/CLI adapters and writing <app>.integrity.json."
     },
     {
       "name": "test",
@@ -44,6 +49,16 @@
       "name": "run",
       "usage": "wasma [--format json] run --component <COMPONENT.wasm> --function <NAME> [--fuel <N>] [--max-memory-bytes <N>] [--max-table-elements <N>] [--verify] [--args-json <JSON> | <ARGS...>]",
       "description": "Invokes an exported function with contract-aware typed argument validation, negative number support, optional structured JSON arguments, and resource limits."
+    },
+    {
+      "name": "exec",
+      "usage": "wasma [--format json] exec <COMPONENT.wasm|wasma.app.yaml> [--allow-stdio] [--allow-env] [--fuel <N>] [--max-memory-bytes <N>] [-- <ARGS...>]",
+      "description": "Executes a WASI CLI command component (wasi:cli/run@0.2.0) or CLI ApplicationManifest under explicit capability and resource limits."
+    },
+    {
+      "name": "serve",
+      "usage": "wasma [--format json] serve <COMPONENT.wasm|wasma.app.yaml> [--mode <auto|function|wasi-http>] [--bind <HOST:PORT>] [--route <METHOD:/path=fn>] [--fuel <N>] [--max-concurrency <N>]",
+      "description": "Serves a Function-based or native WASI HTTP Preview 2 application with strictest-wins limits, startup SHA-256 integrity verification, /healthz, /readyz, and graceful shutdown."
     },
     {
       "name": "publish",

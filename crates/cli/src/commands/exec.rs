@@ -67,6 +67,14 @@ pub struct ExecResult {
     pub stderr: String,
 }
 
+fn allow_wasi_0_2_patches(policy: &mut HostPolicy, iface_0_2_0: &str) {
+    policy.allow_wit_interface(iface_0_2_0);
+    if let Some(prefix) = iface_0_2_0.strip_suffix("@0.2.0") {
+        policy.allow_wit_interface(format!("{prefix}@0.2.1"));
+        policy.allow_wit_interface(format!("{prefix}@0.2.2"));
+    }
+}
+
 /// Executes `wasma exec <component.wasm | wasma.app.yaml> [flags] [-- arg1 arg2 ...]`.
 #[allow(clippy::too_many_lines)]
 #[must_use]
@@ -268,34 +276,35 @@ pub fn execute_exec(
         }
     }
 
-    // Build explicit deny-by-default HostPolicy.
+    // Build explicit deny-by-default HostPolicy (allowing WASI 0.2.0..=0.2.2 patch versions
+    // for each explicitly authorized interface).
     let mut policy = HostPolicy::deny_all();
-    policy.allow_wit_interface(WASI_CLI_EXIT_0_2_0);
-    policy.allow_wit_interface(WASI_CLOCKS_WALL_CLOCK_0_2_0);
+    allow_wasi_0_2_patches(&mut policy, WASI_CLI_EXIT_0_2_0);
+    allow_wasi_0_2_patches(&mut policy, WASI_CLOCKS_WALL_CLOCK_0_2_0);
 
     let grant_stdin = opts.allow_stdio || opts.allow_stdin || opts.stdin.is_some();
     let grant_stdout = opts.allow_stdio || opts.allow_stdout;
     let grant_stderr = opts.allow_stdio || opts.allow_stderr;
     if grant_stdin {
-        policy.allow_wit_interface(WASI_CLI_STDIN_0_2_0);
+        allow_wasi_0_2_patches(&mut policy, WASI_CLI_STDIN_0_2_0);
     }
     if grant_stdout {
-        policy.allow_wit_interface(WASI_CLI_STDOUT_0_2_0);
+        allow_wasi_0_2_patches(&mut policy, WASI_CLI_STDOUT_0_2_0);
     }
     if grant_stderr {
-        policy.allow_wit_interface(WASI_CLI_STDERR_0_2_0);
+        allow_wasi_0_2_patches(&mut policy, WASI_CLI_STDERR_0_2_0);
     }
     if grant_stdin || grant_stdout || grant_stderr || !preopened.is_empty() {
-        policy.allow_wit_interface(WASI_IO_STREAMS_0_2_0);
-        policy.allow_wit_interface(WASI_IO_ERROR_0_2_0);
-        policy.allow_wit_interface(WASI_IO_POLL_0_2_0);
+        allow_wasi_0_2_patches(&mut policy, WASI_IO_STREAMS_0_2_0);
+        allow_wasi_0_2_patches(&mut policy, WASI_IO_ERROR_0_2_0);
+        allow_wasi_0_2_patches(&mut policy, WASI_IO_POLL_0_2_0);
     }
     if opts.allow_env || !parsed_env.is_empty() || !opts.guest_args.is_empty() {
-        policy.allow_wit_interface(WASI_CLI_ENVIRONMENT_0_2_0);
+        allow_wasi_0_2_patches(&mut policy, WASI_CLI_ENVIRONMENT_0_2_0);
     }
     if !preopened.is_empty() {
-        policy.allow_wit_interface(WASI_FILESYSTEM_PREOPENS_0_2_0);
-        policy.allow_wit_interface(WASI_FILESYSTEM_TYPES_0_2_0);
+        allow_wasi_0_2_patches(&mut policy, WASI_FILESYSTEM_PREOPENS_0_2_0);
+        allow_wasi_0_2_patches(&mut policy, WASI_FILESYSTEM_TYPES_0_2_0);
     }
 
     let engine = match Engine::new() {

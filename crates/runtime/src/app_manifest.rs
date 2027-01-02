@@ -136,6 +136,127 @@ pub struct ApplicationLimits {
     pub max_concurrency: Option<u32>,
 }
 
+/// HTTP serving modality declared in `wasma.app.yaml` (`WI-035` / `WI-036`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum HttpProfileMode {
+    /// Function-based HTTP host bridge (default, backward-compatible with `manifest_version: "1.0"`).
+    #[default]
+    Function,
+    /// Native WASI HTTP Preview 2 (`wasi:http/incoming-handler@0.2.0`) composed adapter.
+    WasiHttp,
+}
+
+impl<'de> Deserialize<'de> for HttpProfileMode {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let raw = String::deserialize(deserializer)?;
+        match raw.trim() {
+            "function" => Ok(Self::Function),
+            "wasi-http" => Ok(Self::WasiHttp),
+            other => Err(serde::de::Error::custom(format!(
+                "invalid http.mode '{other}'; expected 'function' or 'wasi-http'"
+            ))),
+        }
+    }
+}
+
+impl HttpProfileMode {
+    /// Canonical kebab-case representation.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Function => "function",
+            Self::WasiHttp => "wasi-http",
+        }
+    }
+}
+
+/// Source of an HTTP input parameter binding (`WI-035` / `WI-036`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HttpInputSource {
+    Body,
+    Path,
+    Query,
+    Header,
+}
+
+impl<'de> Deserialize<'de> for HttpInputSource {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let raw = String::deserialize(deserializer)?;
+        match raw.trim() {
+            "body" => Ok(Self::Body),
+            "path" => Ok(Self::Path),
+            "query" => Ok(Self::Query),
+            "header" => Ok(Self::Header),
+            other => Err(serde::de::Error::custom(format!(
+                "invalid http input source '{other}'; expected 'body', 'path', 'query', or 'header'"
+            ))),
+        }
+    }
+}
+
+/// Declarative binding from an HTTP request component to a business function parameter.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HttpInputBinding {
+    /// Parameter or field name.
+    pub name: String,
+    /// Where to extract the value (`body`, `path`, `query`, `header`).
+    pub source: HttpInputSource,
+    /// Optional expected IR type hint (`i32`, `i64`, `bool`, `string`).
+    #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
+    pub ty: Option<String>,
+}
+
+/// Declarative HTTP response configuration for a route.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HttpResponseSpec {
+    /// HTTP status code on success (default `200`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<u16>,
+    /// Response `Content-Type` header (default `application/json`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_type: Option<String>,
+}
+
+/// Declarative HTTP route mapping in `wasma.app.yaml`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HttpRouteSpec {
+    /// HTTP method (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`).
+    pub method: String,
+    /// Path pattern (e.g. `/discount` or `/orders/{id}` or `/orders/:id`).
+    pub path: String,
+    /// Exported business function name.
+    pub function: String,
+    /// Optional explicit parameter bindings (`body`, `path`, `query`, `header`).
+    #[serde(default)]
+    pub inputs: Vec<HttpInputBinding>,
+    /// Optional response status and content-type.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub response: Option<HttpResponseSpec>,
+}
+
+/// Optional additive HTTP application profile (`WI-035` / `WI-036`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HttpProfile {
+    /// Serving modality (`function` default, or `wasi-http`).
+    #[serde(default)]
+    pub mode: HttpProfileMode,
+    /// Declarative routes bound to pure business functions.
+    #[serde(default)]
+    pub routes: Vec<HttpRouteSpec>,
+}
+
 /// Declarative, versioned Wasma application manifest (`manifest_version: "1.0"`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -150,6 +271,9 @@ pub struct ApplicationManifest {
     pub kind: ApplicationKind,
     /// Entrypoint component and contract.
     pub entrypoint: ApplicationEntrypoint,
+    /// Optional additive HTTP profile (routes, input bindings, and `function` vs `wasi-http` mode).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub http: Option<HttpProfile>,
     /// Components belonging to this application.
     pub components: Vec<ApplicationComponent>,
     /// Optional list of WIT contracts exposed or required by this application.
@@ -492,6 +616,11 @@ impl ApplicationManifest {
         // Resource limit checks (reject zero budgets where positive values are required).
         validate_limits(&self.limits, &mut diags);
 
+        // Optional additive HTTP profile validation (WI-036).
+        if let Some(http) = &self.http {
+            validate_http_profile(http, &mut diags);
+        }
+
         // Test suite references.
         for (idx, test_path) in self.tests.iter().enumerate() {
             if test_path.trim().is_empty() {
@@ -507,6 +636,65 @@ impl ApplicationManifest {
             Ok(())
         } else {
             Err(AppManifestError::ValidationFailed(diags))
+        }
+    }
+}
+
+fn validate_http_profile(http: &HttpProfile, diags: &mut Vec<AppManifestDiagnostic>) {
+    let mut seen_routes = HashSet::new();
+    for (idx, route) in http.routes.iter().enumerate() {
+        let method_upper = route.method.trim().to_ascii_uppercase();
+        let valid_method = matches!(
+            method_upper.as_str(),
+            "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS"
+        );
+        if !valid_method {
+            diags.push(AppManifestDiagnostic::new(
+                "E_INVALID_HTTP_METHOD",
+                format!("/http/routes/{idx}/method"),
+                format!("unsupported HTTP method '{}'", route.method),
+            ));
+        }
+        if !route.path.starts_with('/') {
+            diags.push(AppManifestDiagnostic::new(
+                "E_INVALID_HTTP_PATH",
+                format!("/http/routes/{idx}/path"),
+                format!("HTTP route path '{}' must start with '/'", route.path),
+            ));
+        }
+        if route.function.trim().is_empty() {
+            diags.push(AppManifestDiagnostic::new(
+                "E_EMPTY_ROUTE_FUNCTION",
+                format!("/http/routes/{idx}/function"),
+                "HTTP route function name cannot be empty",
+            ));
+        }
+        if valid_method && !seen_routes.insert((method_upper, route.path.clone())) {
+            diags.push(AppManifestDiagnostic::new(
+                "E_DUPLICATE_HTTP_ROUTE",
+                format!("/http/routes/{idx}"),
+                format!("duplicate HTTP route '{} {}'", route.method, route.path),
+            ));
+        }
+        for (i_idx, input) in route.inputs.iter().enumerate() {
+            if input.name.trim().is_empty() {
+                diags.push(AppManifestDiagnostic::new(
+                    "E_EMPTY_HTTP_INPUT_NAME",
+                    format!("/http/routes/{idx}/inputs/{i_idx}/name"),
+                    "HTTP input binding name cannot be empty",
+                ));
+            }
+        }
+        if let Some(resp) = &route.response {
+            if let Some(status) = resp.status {
+                if !(100..=599).contains(&status) {
+                    diags.push(AppManifestDiagnostic::new(
+                        "E_INVALID_HTTP_STATUS",
+                        format!("/http/routes/{idx}/response/status"),
+                        format!("HTTP status code {status} must be between 100 and 599"),
+                    ));
+                }
+            }
         }
     }
 }

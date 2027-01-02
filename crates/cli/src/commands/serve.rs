@@ -30,8 +30,8 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Semaphore;
 use wasma_runtime::{
     ApplicationManifest, DEFAULT_MAX_HTTP_BODY_BYTES, DEFAULT_WASI_HTTP_TIMEOUT_MS, Engine,
-    ExecutionLimits, HostPolicy, HttpAppHost, HttpMethod, HttpRequest, HttpResponse, HttpRouter,
-    InstanceLimits, WasiHttpHost, is_wasi_http_component,
+    ExecutionLimits, HostPolicy, HttpAppHost, HttpMethod, HttpProfile, HttpProfileMode,
+    HttpRequest, HttpResponse, HttpRouter, InstanceLimits, WasiHttpHost, is_wasi_http_component,
 };
 
 use crate::commands::exec::resolve_manifest_wasm;
@@ -312,6 +312,7 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
         manifest_max_req,
         manifest_max_conc,
         manifest_timeout_ms,
+        manifest_http,
     ) = if is_yaml {
         let content = match std::fs::read_to_string(target_path) {
             Ok(c) => c,
@@ -360,35 +361,54 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
             );
             return emit_diagnostic(format, &diag, CliExitCode::DomainFailure);
         };
-        let Some(resolved_wasm) =
-            resolve_manifest_wasm(base_dir, &entry_comp.name, &entry_comp.source)
-        else {
-            let diag = CliDiagnostic::new(
-                "serve",
-                "E_APP_NOT_BUILT",
-                ErrorCategory::Io,
-                format!(
-                    "Compiled WASM artifact for component '{}' not found. Run 'wasma build {} --output {}/dist' first.",
-                    entry_comp.name,
-                    target_path.display(),
-                    base_dir.display()
-                ),
-                CliExitCode::UsageOrIoError,
-            )
-            .with_artifact(target_path.display().to_string());
-            return emit_diagnostic(format, &diag, CliExitCode::UsageOrIoError);
+        let prefer_wasi_http = manifest
+            .http
+            .as_ref()
+            .is_some_and(|h| h.mode == HttpProfileMode::WasiHttp);
+        let wasi_http_candidate = base_dir
+            .join("dist")
+            .join(format!("{}.wasi-http.wasm", manifest.name));
+        let (resolved_wasm, resolved_comp_name) = if prefer_wasi_http
+            && wasi_http_candidate.exists()
+        {
+            (wasi_http_candidate, format!("{}.wasi-http", manifest.name))
+        } else {
+            let Some(resolved) =
+                resolve_manifest_wasm(base_dir, &entry_comp.name, &entry_comp.source)
+            else {
+                let diag = CliDiagnostic::new(
+                    "serve",
+                    "E_APP_NOT_BUILT",
+                    ErrorCategory::Io,
+                    format!(
+                        "Compiled WASM artifact for component '{}' not found. Run 'wasma build {} --output {}/dist' first.",
+                        entry_comp.name,
+                        target_path.display(),
+                        base_dir.display()
+                    ),
+                    CliExitCode::UsageOrIoError,
+                )
+                .with_artifact(target_path.display().to_string());
+                return emit_diagnostic(format, &diag, CliExitCode::UsageOrIoError);
+            };
+            (resolved, entry_comp.name.clone())
         };
         (
             resolved_wasm,
             manifest.name,
-            Some(entry_comp.name.clone()),
-            entry_comp.sha256.clone(),
+            Some(resolved_comp_name),
+            if prefer_wasi_http {
+                None
+            } else {
+                entry_comp.sha256.clone()
+            },
             manifest.entrypoint.function.clone(),
             manifest.limits.fuel,
             manifest.limits.max_memory_bytes,
             manifest.limits.max_input_bytes,
             manifest.limits.max_concurrency.map(|c| c as usize),
             manifest.limits.timeout_ms,
+            manifest.http,
         )
     } else {
         let label = target_path
@@ -399,6 +419,7 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
         (
             target_path.to_path_buf(),
             label,
+            None,
             None,
             None,
             None,
@@ -501,7 +522,12 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
     let use_wasi_http = match opts.mode {
         ServeMode::WasiHttp => true,
         ServeMode::Function => false,
-        ServeMode::Auto => is_wasi_http_component(&inspection),
+        ServeMode::Auto => {
+            manifest_http
+                .as_ref()
+                .is_some_and(|h| h.mode == HttpProfileMode::WasiHttp)
+                || is_wasi_http_component(&inspection)
+        }
     };
 
     let host = if use_wasi_http {
@@ -529,15 +555,36 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
     } else {
         let mut router = HttpRouter::new();
         if opts.route.is_empty() {
-            if let Some(ref ep_fn) = default_fn {
-                router.add_route(HttpMethod::Post, "/", ep_fn.clone());
+            if let Some(ref http_prof) = manifest_http {
+                for r in &http_prof.routes {
+                    if let Some(method) = HttpMethod::parse(&r.method) {
+                        let status = r.response.as_ref().and_then(|x| x.status).unwrap_or(200);
+                        let ct = r.response.as_ref().and_then(|x| x.content_type.clone());
+                        router.add_route_with_bindings(
+                            method,
+                            r.path.clone(),
+                            r.function.clone(),
+                            r.inputs.clone(),
+                            status,
+                            ct,
+                        );
+                    }
+                }
             }
-            for func in &inspection.functions {
-                router.add_route(
-                    HttpMethod::Post,
-                    format!("/{}", func.name),
-                    func.full_name.clone(),
-                );
+            if manifest_http
+                .as_ref()
+                .is_none_or(|h: &HttpProfile| h.routes.is_empty())
+            {
+                if let Some(ref ep_fn) = default_fn {
+                    router.add_route(HttpMethod::Post, "/", ep_fn.clone());
+                }
+                for func in &inspection.functions {
+                    router.add_route(
+                        HttpMethod::Post,
+                        format!("/{}", func.name),
+                        func.full_name.clone(),
+                    );
+                }
             }
         } else {
             for spec in &opts.route {

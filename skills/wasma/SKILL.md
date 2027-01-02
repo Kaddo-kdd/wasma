@@ -1,10 +1,10 @@
 ---
 name: wasma
-version: 0.1.0
-description: Build, verify, compile, test, inspect, and execute deterministic WebAssembly components from functional specifications using the Wasma CLI. Provider-agnostic skill for AI coding agents with terminal access.
+version: 0.3.0
+description: Build, verify, compile, test, inspect, serve, and execute deterministic WebAssembly components and WASI HTTP/CLI applications from functional specifications using the Wasma CLI. Provider-agnostic skill for AI coding agents with terminal access.
 compatibility:
-  wasma_cli: ">=0.1.0 (with inspect and --args-json)"
-  semantic_ir: "0.5 (stable), 0.6 (experimental)"
+  wasma_cli: ">=0.5.3 (with init, serve, exec, WASI HTTP/CLI adapter composition, and --format json)"
+  semantic_ir: "0.5–1.0 (all stable, ADR-010/016/019)"
 ---
 
 # Wasma Agent Skill
@@ -84,3 +84,63 @@ Follow these steps in order:
     - Generated file paths (`*.json`, `*.wit`, `*.yaml`, `*.wasm`) and SHA-256 hash.
     - Exact `verify`, `build`, `test` (passed/total), `inspect`, and `run` (including `fuel_consumed`) outcomes observed.
     - Any known limitations or open questions.
+
+---
+
+## WASI HTTP & CLI Application Workflow (`wasma.app.yaml`)
+
+Wasma keeps business logic **100% pure** inside Semantic IR (`component.json`) so the exact same compiled business component runs in **both** HTTP (`wasi:http/incoming-handler@0.2.0`) and CLI (`wasi:cli/run@0.2.0`) applications without writing any manual Rust/Node/Python backend.
+
+1. **Scaffold or author `wasma.app.yaml` (`manifest_version: "1.0"`):**
+   - Use `wasma init --template http <dir>` or `wasma init --template cli <dir>`.
+   - Declare pure business logic in `component.json` (never put HTTP/CLI primitives inside Semantic IR).
+   - For **Native WASI HTTP** (`wasi:http/incoming-handler@0.2.0`), add the `http:` profile:
+     ```yaml
+     manifest_version: "1.0"
+     name: "discount-service"
+     version: "0.1.0"
+     kind: http
+     entrypoint:
+       component: "app"
+       function: "compute_discount"
+     http:
+       mode: wasi-http        # "function" (default) or "wasi-http" (deterministic WASI HTTP adapter)
+       routes:
+         - method: POST
+           path: /discount
+           function: compute_discount
+           inputs:
+             - name: subtotal_cents
+               source: body   # body | path | query | header
+               type: i32
+             - name: discount_cents
+               source: body
+               type: i32
+     components:
+       - name: "app"
+         source: "component.json"
+     limits:
+       fuel: 100000
+       max_memory_bytes: 16777216
+       timeout_ms: 5000
+       max_external_calls: 0
+       max_input_bytes: 65536
+       max_output_bytes: 65536
+       max_concurrency: 16
+     tests:
+       - "tests/suite.yaml"
+     ```
+2. **Verify and build deterministically:**
+   ```bash
+   wasma --format json verify wasma.app.yaml
+   wasma --format json build wasma.app.yaml --output dist
+   ```
+   - `wasma build` compiles `dist/app.wasm` (pure business core), deterministically composes `dist/<app>.wasi-http.wasm` (for `http.mode: wasi-http`) or `dist/<app>.wasi-cli.wasm` (for `kind: cli`), and writes `dist/<app>.integrity.json` with SHA-256 digests.
+3. **Run acceptance tests (no LLM):**
+   ```bash
+   wasma --format json test --suite tests/suite.yaml --component dist/app.wasm
+   ```
+4. **Serve HTTP or execute CLI (no LLM in runtime):**
+   - **HTTP:** `wasma serve wasma.app.yaml --bind 127.0.0.1:8080` (auto-detects `wasi-http` vs `function`, enforces `strictest-wins` limits, verifies startup SHA-256 integrity, and exposes `/healthz` + `/readyz`).
+   - **CLI:** `wasma exec dist/<app>.wasi-cli.wasm --allow-stdio --allow-env -- 2000 5` (or `wasma exec wasma.app.yaml -- 2000 5`).
+   - **Reusing the same business core across HTTP and CLI:** Reference the exact same `component.json` (or `dist/app.wasm`) from both an HTTP `wasma.app.yaml` and a CLI `wasma.app.yaml`.

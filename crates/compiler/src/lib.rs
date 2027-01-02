@@ -19,10 +19,12 @@
 //! - [`sha256_hex`] — canonical SHA-256 digest for artifact integrity
 //!   (ADR-004).
 
+pub mod adapter;
 pub mod codegen;
 pub mod context;
 pub mod hash;
 
+pub use adapter::{compose_wasi_cli_adapter, compose_wasi_http_adapter};
 pub use codegen::{
     compile_ir_to_wasm, compile_ir_to_wasm_with_context, print_wasm_to_wat, validate_wasm_bytes,
 };

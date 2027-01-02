@@ -2,7 +2,7 @@
 type: feature
 id: WI-036
 title: Deterministic WASI HTTP Adapter Generation, HTTP Manifest Profile & Official Skill Support
-status: ready
+status: completed
 work_type: feature
 priority: P1
 knowledge_level: K3
@@ -33,6 +33,7 @@ affected_modules:
   - skills/wasma
 created_at: '2027-01-01'
 ready_at: '2027-01-01'
+completed_at: '2027-01-01'
 ---
 
 # WI-036 — Deterministic WASI HTTP Adapter Generation, HTTP Manifest Profile & Official Skill Support
@@ -50,8 +51,8 @@ Materializar las conclusiones de `WI-035` para que un desarrollador o agente IA 
 
 ## Criterios de aceptación
 
-- [ ] **AC-01:** Un agente puede generar una aplicación WASI HTTP a partir de una especificación Markdown siguiendo la skill oficial actualizada de Wasma.
-- [ ] **AC-02:** La toolchain (`wasma build`) genera o ensambla deterministamente el adaptador `wasi:http/incoming-handler` correspondiente sin requerir escribir manualmente un backend externo para el caso de referencia.
-- [ ] **AC-03:** El mismo componente de negocio compilado desde Semantic IR se reutiliza sin cambios desde HTTP (`wasi:http/incoming-handler`) y desde CLI (`wasi:cli/command`).
-- [ ] **AC-04:** La aplicación resultante se verifica (`wasma verify` / `wasma test`) y ejecuta (`wasma serve`) de forma reproducible sin LLM en runtime.
-- [ ] **AC-05:** `Semantic IR v1.0` y los manifiestos/aplicaciones Function-based HTTP existentes mantienen 100% compatibilidad retroactiva.
+- [x] **AC-01:** Un agente puede generar una aplicación WASI HTTP a partir de una especificación Markdown siguiendo la skill oficial actualizada de Wasma. (`skills/wasma/SKILL.md` v0.3.0, `skills/wasma/COMPATIBILITY.md`, `skills/wasma/context/cli-reference.json` actualizados con perfil `http:`, `wasma init`, `wasma build`, `wasma serve` y `wasma exec`).
+- [x] **AC-02:** La toolchain (`wasma build`) genera o ensambla deterministamente el adaptador `wasi:http/incoming-handler` correspondiente sin requerir escribir manualmente un backend externo para el caso de referencia. (`crates/compiler/src/adapter.rs` + `crates/compiler/adapters/wasi_http_adapter.core.wasm` + `crates/cli/src/commands/build.rs`; `wi036_wasi_http_adapter_composition_is_valid_and_deterministic`).
+- [x] **AC-03:** El mismo componente de negocio compilado desde Semantic IR se reutiliza sin cambios desde HTTP (`wasi:http/incoming-handler`) y desde CLI (`wasi:cli/run@0.2.0`). (`wi036_same_pure_component_runs_as_wasi_http_and_wasi_cli` verifica core `pricing.wasm` idéntico byte-a-byte ejecutado vía `wasma serve` -> `1850` y `wasma exec` -> `1850`).
+- [x] **AC-04:** La aplicación resultante se verifica (`wasma verify` / `wasma test`) y ejecuta (`wasma serve`) de forma reproducible sin LLM en runtime. (`wasi_adapter_e2e_test` 2/2).
+- [x] **AC-05:** `Semantic IR v1.0` y los manifiestos/aplicaciones Function-based HTTP existentes mantienen 100% compatibilidad retroactiva. (0 cambios en `crates/ir`; bloque `http:` 100% opcional en `crates/runtime/src/app_manifest.rs`; binding `path`/`query`/`header`/`body` en `crates/runtime/src/http.rs` verificado por `wi036_function_mode_declarative_path_query_and_header_bindings`).

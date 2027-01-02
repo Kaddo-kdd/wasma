@@ -7,7 +7,9 @@ use serde::Serialize;
 use std::path::Path;
 
 use wasma_ir::{Diagnostic, VerifyOptions, verify_ir_with_options};
-use wasma_runtime::{AppManifestError, ApplicationManifest, Engine};
+use wasma_runtime::{
+    AppManifestError, ApplicationKind, ApplicationManifest, Engine, HttpProfileMode,
+};
 
 use crate::agent::{FixtureLlmProvider, HttpLlmProvider, LlmProvider, SynthesizerLlmProvider};
 use crate::output::{CliExitCode, OutputFormat, emit_error, emit_result};
@@ -679,6 +681,95 @@ fn build_application_manifest(
             sha256,
             exported_functions,
         });
+
+        // Deterministic WASI adapter composition (WI-036):
+        // - For `kind: http` with `http.mode: wasi-http`, compose `dist/<app>.wasi-http.wasm`
+        //   exporting `wasi:http/incoming-handler@0.2.0` over this pure business component.
+        // - For `kind: cli` with `entrypoint.function`, compose `dist/<app>.wasi-cli.wasm`
+        //   exporting `wasi:cli/run@0.2.0` over this exact same pure business component.
+        if comp.name == manifest.entrypoint.component {
+            let adapter_fn = manifest
+                .http
+                .as_ref()
+                .and_then(|h| h.routes.first().map(|r| r.function.as_str()))
+                .or(manifest.entrypoint.function.as_deref());
+
+            let wants_wasi_http = manifest.kind == ApplicationKind::Http
+                && manifest
+                    .http
+                    .as_ref()
+                    .is_some_and(|h| h.mode == HttpProfileMode::WasiHttp);
+
+            if wants_wasi_http {
+                let Some(fn_name) = adapter_fn else {
+                    return emit_error(
+                        format,
+                        "http.mode 'wasi-http' requires either entrypoint.function or at least one route in http.routes",
+                        CliExitCode::DomainFailure,
+                    );
+                };
+                let composed = match wasma_compiler::compose_wasi_http_adapter(&wasm_bytes, fn_name)
+                {
+                    Ok(bytes) => bytes,
+                    Err(err) => {
+                        return emit_error(
+                            format,
+                            &format!("Failed to compose WASI HTTP adapter for '{fn_name}': {err}"),
+                            CliExitCode::DomainFailure,
+                        );
+                    }
+                };
+                let adapter_name = format!("{}.wasi-http", manifest.name);
+                let adapter_path = out_dir.join(format!("{adapter_name}.wasm"));
+                if let Err(err) = std::fs::write(&adapter_path, &composed) {
+                    return emit_error(
+                        format,
+                        &format!(
+                            "Failed to write WASI HTTP adapter '{}': {err}",
+                            adapter_path.display()
+                        ),
+                        CliExitCode::UsageOrIoError,
+                    );
+                }
+                let adapter_sha = wasma_compiler::sha256_hex(&composed);
+                built_components.push(BuiltComponentArtifact {
+                    name: adapter_name,
+                    source: format!("adapter:wasi-http({}:{})", comp.name, fn_name),
+                    artifact_path: adapter_path.display().to_string(),
+                    size_bytes: composed.len(),
+                    sha256: adapter_sha,
+                    exported_functions: vec!["wasi:http/incoming-handler@0.2.0#handle".to_string()],
+                });
+            } else if manifest.kind == ApplicationKind::Cli {
+                if let Some(fn_name) = manifest.entrypoint.function.as_deref() {
+                    if let Ok(composed) =
+                        wasma_compiler::compose_wasi_cli_adapter(&wasm_bytes, fn_name)
+                    {
+                        let adapter_name = format!("{}.wasi-cli", manifest.name);
+                        let adapter_path = out_dir.join(format!("{adapter_name}.wasm"));
+                        if let Err(err) = std::fs::write(&adapter_path, &composed) {
+                            return emit_error(
+                                format,
+                                &format!(
+                                    "Failed to write WASI CLI adapter '{}': {err}",
+                                    adapter_path.display()
+                                ),
+                                CliExitCode::UsageOrIoError,
+                            );
+                        }
+                        let adapter_sha = wasma_compiler::sha256_hex(&composed);
+                        built_components.push(BuiltComponentArtifact {
+                            name: adapter_name,
+                            source: format!("adapter:wasi-cli({}:{})", comp.name, fn_name),
+                            artifact_path: adapter_path.display().to_string(),
+                            size_bytes: composed.len(),
+                            sha256: adapter_sha,
+                            exported_functions: vec!["wasi:cli/run@0.2.0#run".to_string()],
+                        });
+                    }
+                }
+            }
+        }
     }
 
     let integrity_path = out_dir.join(format!("{}.integrity.json", manifest.name));

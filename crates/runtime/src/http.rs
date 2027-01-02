@@ -428,12 +428,15 @@ pub fn is_blocked_ssrf_host(host: &str) -> bool {
     false
 }
 
-/// Route binding mapping `(method, path)` to an exported component function (`INI-041`).
+/// Route binding mapping `(method, path)` to an exported component function (`INI-041` / `WI-036`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HttpRoute {
     pub method: HttpMethod,
     pub path: String,
     pub function: String,
+    pub inputs: Vec<crate::app_manifest::HttpInputBinding>,
+    pub response_status: u16,
+    pub response_content_type: Option<String>,
 }
 
 /// Deterministic HTTP router dispatching requests to exported WASM functions (`INI-041`).
@@ -460,6 +463,29 @@ impl HttpRouter {
             method,
             path: path.into(),
             function: function.into(),
+            inputs: Vec::new(),
+            response_status: 200,
+            response_content_type: None,
+        });
+    }
+
+    /// Registers a route with explicit declarative input bindings and response metadata (`WI-036`).
+    pub fn add_route_with_bindings(
+        &mut self,
+        method: HttpMethod,
+        path: impl Into<String>,
+        function: impl Into<String>,
+        inputs: Vec<crate::app_manifest::HttpInputBinding>,
+        response_status: u16,
+        response_content_type: Option<String>,
+    ) {
+        self.routes.push(HttpRoute {
+            method,
+            path: path.into(),
+            function: function.into(),
+            inputs,
+            response_status,
+            response_content_type,
         });
     }
 
@@ -470,13 +496,24 @@ impl HttpRouter {
         method: HttpMethod,
         request_path: &str,
     ) -> Option<(&str, BTreeMap<String, String>)> {
+        self.match_route_entry(method, request_path)
+            .map(|(route, params)| (route.function.as_str(), params))
+    }
+
+    /// Resolves `(method, request_path)` to `(route, path_params)`.
+    #[must_use]
+    pub fn match_route_entry(
+        &self,
+        method: HttpMethod,
+        request_path: &str,
+    ) -> Option<(&HttpRoute, BTreeMap<String, String>)> {
         let clean_path = request_path.split('?').next().unwrap_or(request_path);
         for route in &self.routes {
             if route.method != method {
                 continue;
             }
             if let Some(params) = match_path_pattern(&route.path, clean_path) {
-                return Some((route.function.as_str(), params));
+                return Some((route, params));
             }
         }
         None
@@ -493,6 +530,11 @@ fn match_path_pattern(pattern: &str, actual: &str) -> Option<BTreeMap<String, St
     for (p, a) in p_segs.iter().zip(a_segs.iter()) {
         if let Some(name) = p.strip_prefix(':') {
             params.insert(name.to_string(), (*a).to_string());
+        } else if let Some(inner) = p.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
+            if inner.is_empty() {
+                return None;
+            }
+            params.insert(inner.to_string(), (*a).to_string());
         } else if p != a {
             return None;
         }
@@ -544,7 +586,8 @@ impl HttpAppHost {
             );
         }
 
-        let Some((func_name, _path_params)) = self.router.match_route(req.method, &req.path) else {
+        let Some((route, path_params)) = self.router.match_route_entry(req.method, &req.path)
+        else {
             return HttpResponse::json(
                 404,
                 &serde_json::json!({
@@ -555,6 +598,7 @@ impl HttpAppHost {
                 None,
             );
         };
+        let func_name = route.function.as_str();
 
         let inspection = self.component.inspect();
         let Some(sig) = inspection
@@ -572,7 +616,8 @@ impl HttpAppHost {
             );
         };
 
-        let vals = match decode_json_args(&req.body, &sig.params) {
+        let query_params = parse_query_params(&req.path);
+        let vals = match decode_route_args(req, route, &path_params, &query_params, &sig.params) {
             Ok(v) => v,
             Err(msg) => {
                 return HttpResponse::json(
@@ -596,14 +641,18 @@ impl HttpAppHost {
                     [single] => val_to_json(single),
                     many => serde_json::Value::Array(many.iter().map(val_to_json).collect()),
                 };
-                HttpResponse::json(
-                    200,
+                let mut resp = HttpResponse::json(
+                    route.response_status,
                     &serde_json::json!({
                         "result": result_json,
                         "fuel_consumed": report.fuel_consumed
                     }),
                     report.fuel_consumed,
-                )
+                );
+                if let Some(ct) = &route.response_content_type {
+                    resp.headers.insert("content-type".to_string(), ct.clone());
+                }
+                resp
             }
             Err(err) => HttpResponse::json(
                 500,
@@ -615,6 +664,150 @@ impl HttpAppHost {
             ),
         }
     }
+}
+
+fn parse_query_params(request_path: &str) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let Some((_, qs)) = request_path.split_once('?') else {
+        return out;
+    };
+    for pair in qs.split('&') {
+        if pair.is_empty() {
+            continue;
+        }
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        out.insert(k.to_string(), v.to_string());
+    }
+    out
+}
+
+fn coerce_str_to_val(raw: &str, ty: &str) -> Result<Val, String> {
+    match ty {
+        "s32" | "i32" => raw
+            .parse::<i32>()
+            .map(Val::S32)
+            .map_err(|_| format!("expected i32, got '{raw}'")),
+        "s64" | "i64" => raw
+            .parse::<i64>()
+            .map(Val::S64)
+            .map_err(|_| format!("expected i64, got '{raw}'")),
+        "bool" => match raw {
+            "true" | "1" => Ok(Val::Bool(true)),
+            "false" | "0" => Ok(Val::Bool(false)),
+            _ => Err(format!("expected bool, got '{raw}'")),
+        },
+        "string" => Ok(Val::String(raw.to_string())),
+        other => Err(format!(
+            "unsupported HTTP parameter type '{other}' for string source"
+        )),
+    }
+}
+
+fn decode_route_args(
+    req: &HttpRequest,
+    route: &HttpRoute,
+    path_params: &BTreeMap<String, String>,
+    query_params: &BTreeMap<String, String>,
+    params: &[crate::inspect::ParamDescriptor],
+) -> Result<Vec<Val>, String> {
+    use crate::app_manifest::HttpInputSource;
+
+    if params.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    if !route.inputs.is_empty() {
+        if route.inputs.len() != params.len() {
+            return Err(format!(
+                "route defines {} input binding(s), but function expects {}",
+                route.inputs.len(),
+                params.len()
+            ));
+        }
+        let parsed_body: Option<serde_json::Value> = if req.body.is_empty() {
+            None
+        } else {
+            Some(
+                serde_json::from_slice(&req.body)
+                    .map_err(|e| format!("malformed JSON body: {e}"))?,
+            )
+        };
+        let mut out = Vec::with_capacity(params.len());
+        let mut body_idx = 0usize;
+        for (binding, param) in route.inputs.iter().zip(params.iter()) {
+            let ty = binding.ty.as_deref().unwrap_or(&param.type_name);
+            let val = match binding.source {
+                HttpInputSource::Path => {
+                    let raw = path_params.get(&binding.name).ok_or_else(|| {
+                        format!("missing required path parameter '{}'", binding.name)
+                    })?;
+                    coerce_str_to_val(raw, ty)?
+                }
+                HttpInputSource::Query => {
+                    let raw = query_params.get(&binding.name).ok_or_else(|| {
+                        format!("missing required query parameter '{}'", binding.name)
+                    })?;
+                    coerce_str_to_val(raw, ty)?
+                }
+                HttpInputSource::Header => {
+                    let target = binding.name.to_ascii_lowercase();
+                    let raw = req
+                        .headers
+                        .iter()
+                        .find(|(k, _)| k.to_ascii_lowercase() == target)
+                        .map(|(_, v)| v.as_str())
+                        .ok_or_else(|| format!("missing required header '{}'", binding.name))?;
+                    coerce_str_to_val(raw, ty)?
+                }
+                HttpInputSource::Body => {
+                    let body = parsed_body
+                        .as_ref()
+                        .ok_or_else(|| format!("missing JSON body for field '{}'", binding.name))?;
+                    let v = match body {
+                        serde_json::Value::Object(map) => map
+                            .get(&binding.name)
+                            .or_else(|| map.get(&binding.name.replace('-', "_")))
+                            .ok_or_else(|| format!("missing required field '{}'", binding.name))?,
+                        serde_json::Value::Array(arr) => {
+                            let item = arr.get(body_idx).ok_or_else(|| {
+                                format!("missing array element {body_idx} for '{}'", binding.name)
+                            })?;
+                            body_idx += 1;
+                            item
+                        }
+                        _ => return Err("request body must be a JSON object or array".to_string()),
+                    };
+                    json_to_val(v, ty)?
+                }
+            };
+            out.push(val);
+        }
+        return Ok(out);
+    }
+
+    // Default (no explicit input bindings): if body is non-empty, decode JSON body;
+    // otherwise bind from path_params and query_params (preserving WI-036 path_params!).
+    if !req.body.is_empty() {
+        return decode_json_args(&req.body, params);
+    }
+    if !path_params.is_empty() || !query_params.is_empty() {
+        let mut out = Vec::with_capacity(params.len());
+        let path_values: Vec<&String> = path_params.values().collect();
+        for (idx, p) in params.iter().enumerate() {
+            let alt = p.name.replace('-', "_");
+            let raw = path_params
+                .get(&p.name)
+                .or_else(|| path_params.get(&alt))
+                .or_else(|| query_params.get(&p.name))
+                .or_else(|| query_params.get(&alt))
+                .or_else(|| path_values.get(idx).copied())
+                .ok_or_else(|| format!("missing required parameter '{}'", p.name))?;
+            out.push(coerce_str_to_val(raw, &p.type_name)?);
+        }
+        return Ok(out);
+    }
+
+    decode_json_args(&req.body, params)
 }
 
 fn decode_json_args(

@@ -38,7 +38,11 @@ clap = { version = "4", features = ["derive"] }
 sha2 = "0.10"
 minisign-verify = "0.2"
 ureq = { version = "2.10", features = ["json"] }
-tokio = { version = "1", features = ["rt", "signal"] }
+bytes = "1"
+http = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "net", "signal", "sync", "time", "io-util"] }
 
 [dev-dependencies]
 flate2 = "1.0"

@@ -1,21 +1,33 @@
-//! `wasma serve` subcommand implementation (`PLAN-003` / `INI-041` / `WI-030`).
+//! `wasma serve` subcommand implementation (`PLAN-003` / `INI-041` / `WI-030` / `WI-032` / `WI-034`).
 //!
-//! Serves a compiled Wasma component or `ApplicationManifest` over HTTP/1.1 with:
-//! - Bounded multi-threaded concurrency (`max_concurrency` + `503` backpressure)
+//! Serves a compiled Wasma component or `ApplicationManifest` over HTTP/1.1 (`hyper` + `tokio`) with:
+//! - Bounded connection acceptance and execution semaphores (zero unbounded OS thread spawning)
+//! - Strict HTTP/1.1 protocol validation (`400`/`408`/`413`/`431`/`503`) via `hyper` 1.x
+//! - `strictest-wins` limit precedence (`min(manifest, cli_flag)`)
+//! - Startup SHA-256 integrity verification against manifest and `.integrity.json`
+//! - Independent liveness (`/healthz`) and readiness (`/readyz` -> `503` during drain) probes
+//! - Dual-mode HTTP (`function` and native `wasi:http/incoming-handler@0.2.x`)
 //! - Per-request ephemeral `Store` isolation (`ADR-005`)
-//! - Explicit resource limits (fuel, linear memory, payload size, socket timeouts)
-//! - Host-level `/healthz` and `/readyz` readiness probes (zero fuel, no guest instantiation)
 //! - Graceful `SIGTERM`/`SIGINT` shutdown draining in-flight requests
 //! - Structured JSON access logs on `stderr`
 
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::collections::BTreeMap;
 use std::path::Path;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::task::{Context, Poll};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use bytes::Bytes;
 use clap::ValueEnum;
+use http_body_util::{BodyExt, Full, Limited};
+use hyper::body::Incoming;
+use hyper::server::conn::http1;
+use hyper::service::service_fn;
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, ReadBuf};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::Semaphore;
 use wasma_runtime::{
     ApplicationManifest, DEFAULT_MAX_HTTP_BODY_BYTES, DEFAULT_WASI_HTTP_TIMEOUT_MS, Engine,
     ExecutionLimits, HostPolicy, HttpAppHost, HttpMethod, HttpRequest, HttpResponse, HttpRouter,
@@ -23,13 +35,20 @@ use wasma_runtime::{
 };
 
 use crate::commands::exec::resolve_manifest_wasm;
+use crate::commands::run::compute_sha256_hex;
 use crate::output::{CliDiagnostic, CliExitCode, ErrorCategory, OutputFormat, emit_diagnostic};
 
 /// Default concurrent request limit when neither `--max-concurrency` nor manifest specifies one.
 pub const DEFAULT_SERVE_MAX_CONCURRENCY: usize = 4;
 
-/// Default per-connection socket read/write timeout in milliseconds.
+/// Default per-connection socket read/write/header timeout in milliseconds.
 pub const DEFAULT_SOCKET_TIMEOUT_MS: u64 = 5_000;
+
+/// Maximum allowed HTTP/1.1 header buffer size in bytes (16 KiB).
+pub const MAX_HTTP_HEADER_BYTES: usize = 16 * 1024;
+
+/// Maximum allowed number of HTTP/1.1 headers per request.
+pub const MAX_HTTP_HEADERS: usize = 64;
 
 /// HTTP serving modality for `wasma serve` (`ADR-020` / `WI-032`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
@@ -50,10 +69,10 @@ enum ServeHost {
 }
 
 impl ServeHost {
-    fn handle(&self, req: &HttpRequest) -> HttpResponse {
+    async fn handle(&self, req: &HttpRequest) -> HttpResponse {
         match self {
             Self::Function(host) => host.handle(req),
-            Self::WasiHttp(host) => host.handle(req),
+            Self::WasiHttp(host) => host.handle_async(req).await,
         }
     }
 
@@ -79,6 +98,18 @@ pub struct ServeOptions {
     pub max_requests: Option<u64>,
 }
 
+/// `strictest-wins` limit resolution (`WI-034` / `ADR-020`):
+/// CLI flags may tighten limits declared in `wasma.app.yaml`, never weaken them.
+#[must_use]
+pub fn strictest_opt<T: Ord>(manifest: Option<T>, flag: Option<T>) -> Option<T> {
+    match (manifest, flag) {
+        (Some(m), Some(f)) => Some(m.min(f)),
+        (Some(m), None) => Some(m),
+        (None, Some(f)) => Some(f),
+        (None, None) => None,
+    }
+}
+
 /// Resolves the HTTP bind address: explicit `--bind`, else `0.0.0.0:$PORT` when `PORT` is set,
 /// else `127.0.0.1:8080`.
 #[must_use]
@@ -95,61 +126,132 @@ pub fn resolve_bind_addr(explicit: Option<&str>) -> String {
     "127.0.0.1:8080".to_string()
 }
 
-struct InFlightGuard {
-    counter: Arc<AtomicUsize>,
-}
+/// Minimal `hyper::rt::{Read, Write}` adapter over `tokio::net::TcpStream` (no extra crate).
+struct TokioIo(TcpStream);
 
-impl Drop for InFlightGuard {
-    fn drop(&mut self) {
-        self.counter.fetch_sub(1, Ordering::SeqCst);
+impl hyper::rt::Read for TokioIo {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        mut buf: hyper::rt::ReadBufCursor<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        unsafe_free_read_poll(&mut self.0, cx, &mut buf)
     }
 }
 
-fn try_acquire_slot(in_flight: &Arc<AtomicUsize>, max_concurrency: usize) -> Option<InFlightGuard> {
-    loop {
-        let current = in_flight.load(Ordering::SeqCst);
-        if current >= max_concurrency {
-            return None;
+/// Safe `AsyncRead` bridge without `unsafe` (`workspace.lints.rust.unsafe_code = "deny"`).
+fn unsafe_free_read_poll(
+    stream: &mut TcpStream,
+    cx: &mut Context<'_>,
+    buf: &mut hyper::rt::ReadBufCursor<'_>,
+) -> Poll<std::io::Result<()>> {
+    let mut tmp = [0u8; 4096];
+    let max_len = buf.remaining().min(tmp.len());
+    let mut read_buf = ReadBuf::new(&mut tmp[..max_len]);
+    match Pin::new(stream).poll_read(cx, &mut read_buf) {
+        Poll::Ready(Ok(())) => {
+            let filled = read_buf.filled();
+            buf.put_slice(filled);
+            Poll::Ready(Ok(()))
         }
-        if in_flight
-            .compare_exchange(current, current + 1, Ordering::SeqCst, Ordering::SeqCst)
-            .is_ok()
-        {
-            return Some(InFlightGuard {
-                counter: Arc::clone(in_flight),
-            });
-        }
+        Poll::Ready(Err(e)) => Poll::Ready(Err(e)),
+        Poll::Pending => Poll::Pending,
     }
 }
 
-fn spawn_shutdown_signal_listener(shutdown: Arc<AtomicBool>) {
-    let _ = std::thread::Builder::new()
-        .name("wasma-serve-signal".to_string())
-        .spawn(move || {
-            let Ok(rt) = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-            else {
-                return;
-            };
-            rt.block_on(async move {
-                wait_for_shutdown_signal().await;
-                shutdown.store(true, Ordering::SeqCst);
-            });
-        });
+impl hyper::rt::Write for TokioIo {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        Pin::new(&mut self.0).poll_write(cx, buf)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.0).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.0).poll_shutdown(cx)
+    }
+}
+
+/// Verifies startup SHA-256 integrity of the loaded WASM artifact against:
+/// 1. Explicit `sha256` declared in `wasma.app.yaml` component entry, and
+/// 2. Adjacent `<manifest_name>.integrity.json` (emitted by `wasma build wasma.app.yaml`).
+fn verify_startup_integrity(
+    wasm_path: &Path,
+    bytes: &[u8],
+    expected_from_manifest: Option<&str>,
+    app_name: &str,
+    component_name: Option<&str>,
+) -> Result<String, String> {
+    let actual = compute_sha256_hex(bytes);
+
+    if let Some(expected) = expected_from_manifest {
+        if !actual.eq_ignore_ascii_case(expected.trim()) {
+            return Err(format!(
+                "Startup SHA-256 integrity mismatch for '{}': expected {}, computed {}",
+                wasm_path.display(),
+                expected.trim(),
+                actual
+            ));
+        }
+    }
+
+    // Check adjacent `<app_name>.integrity.json` in the same directory as the built `.wasm`.
+    if let (Some(parent), Some(comp_name)) = (wasm_path.parent(), component_name) {
+        let integrity_path = parent.join(format!("{app_name}.integrity.json"));
+        if integrity_path.is_file() {
+            let content = std::fs::read_to_string(&integrity_path).map_err(|e| {
+                format!(
+                    "Failed to read integrity manifest '{}': {e}",
+                    integrity_path.display()
+                )
+            })?;
+            let parsed: serde_json::Value = serde_json::from_str(&content).map_err(|e| {
+                format!(
+                    "Malformed integrity manifest '{}': {e}",
+                    integrity_path.display()
+                )
+            })?;
+            if let Some(components) = parsed.get("components").and_then(|v| v.as_array()) {
+                for entry in components {
+                    let name_matches = entry
+                        .get("name")
+                        .and_then(|n| n.as_str())
+                        .is_some_and(|n| n == comp_name);
+                    if name_matches {
+                        if let Some(expected_hash) = entry.get("sha256").and_then(|h| h.as_str()) {
+                            if !actual.eq_ignore_ascii_case(expected_hash.trim()) {
+                                return Err(format!(
+                                    "Startup integrity check failed against '{}': component '{}' expected sha256 {}, computed {}",
+                                    integrity_path.display(),
+                                    comp_name,
+                                    expected_hash.trim(),
+                                    actual
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(actual)
 }
 
 #[cfg(unix)]
 async fn wait_for_shutdown_signal() {
-    use std::pin::pin;
-    use std::task::Poll;
+    use std::future::poll_fn;
     use tokio::signal::unix::{SignalKind, signal};
-
-    let mut ctrl_c = pin!(tokio::signal::ctrl_c());
+    let ctrl_c = tokio::signal::ctrl_c();
     if let Ok(mut sigterm) = signal(SignalKind::terminate()) {
-        let mut sigterm_recv = pin!(sigterm.recv());
-        std::future::poll_fn(|cx| {
-            if ctrl_c.as_mut().poll(cx).is_ready() || sigterm_recv.as_mut().poll(cx).is_ready() {
+        let mut ctrl_c = std::pin::pin!(ctrl_c);
+        poll_fn(|cx| {
+            if ctrl_c.as_mut().poll(cx).is_ready() || sigterm.poll_recv(cx).is_ready() {
                 Poll::Ready(())
             } else {
                 Poll::Pending
@@ -164,6 +266,18 @@ async fn wait_for_shutdown_signal() {
 #[cfg(not(unix))]
 async fn wait_for_shutdown_signal() {
     let _ = tokio::signal::ctrl_c().await;
+}
+
+struct SharedServerState {
+    host: Arc<ServeHost>,
+    exec_semaphore: Arc<Semaphore>,
+    in_flight: Arc<AtomicUsize>,
+    req_seq: Arc<AtomicU64>,
+    shutting_down: Arc<AtomicBool>,
+    component_name: String,
+    max_concurrency: usize,
+    max_request_bytes: usize,
+    exec_timeout: Duration,
 }
 
 /// Executes `wasma serve <component.wasm | wasma.app.yaml> [flags]`.
@@ -190,11 +304,14 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
     let (
         wasm_path,
         app_label,
+        entry_comp_name,
+        expected_sha256,
         default_fn,
         manifest_fuel,
         manifest_max_mem,
         manifest_max_req,
         manifest_max_conc,
+        manifest_timeout_ms,
     ) = if is_yaml {
         let content = match std::fs::read_to_string(target_path) {
             Ok(c) => c,
@@ -264,11 +381,14 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
         (
             resolved_wasm,
             manifest.name,
+            Some(entry_comp.name.clone()),
+            entry_comp.sha256.clone(),
             manifest.entrypoint.function.clone(),
             manifest.limits.fuel,
             manifest.limits.max_memory_bytes,
             manifest.limits.max_input_bytes,
             manifest.limits.max_concurrency.map(|c| c as usize),
+            manifest.limits.timeout_ms,
         )
     } else {
         let label = target_path
@@ -279,6 +399,9 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
         (
             target_path.to_path_buf(),
             label,
+            None,
+            None,
+            None,
             None,
             None,
             None,
@@ -298,6 +421,28 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
                 CliExitCode::UsageOrIoError,
             );
             return emit_diagnostic(format, &diag, CliExitCode::UsageOrIoError);
+        }
+    };
+
+    // Startup SHA-256 integrity gate (AC-05): reject tampered artifacts before opening the port.
+    let artifact_sha256 = match verify_startup_integrity(
+        &wasm_path,
+        &bytes,
+        expected_sha256.as_deref(),
+        &app_label,
+        entry_comp_name.as_deref(),
+    ) {
+        Ok(hash) => hash,
+        Err(msg) => {
+            let diag = CliDiagnostic::new(
+                "serve",
+                "E_INTEGRITY_MISMATCH",
+                ErrorCategory::Validation,
+                msg,
+                CliExitCode::DomainFailure,
+            )
+            .with_artifact(wasm_path.display().to_string());
+            return emit_diagnostic(format, &diag, CliExitCode::DomainFailure);
         }
     };
 
@@ -329,27 +474,28 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
         }
     };
 
-    let max_concurrency = opts
-        .max_concurrency
-        .or(manifest_max_conc)
+    // Strictest-wins precedence (AC-03): CLI flags may tighten manifest limits, never weaken them.
+    let effective_fuel = strictest_opt(manifest_fuel, opts.fuel);
+    let effective_max_mem = strictest_opt(manifest_max_mem, opts.max_memory_bytes);
+    let max_concurrency = strictest_opt(manifest_max_conc, opts.max_concurrency)
         .unwrap_or(DEFAULT_SERVE_MAX_CONCURRENCY)
         .max(1);
-    let socket_timeout = Duration::from_millis(opts.socket_timeout_ms.max(100));
-
-    let limits = ExecutionLimits {
-        fuel_budget: opts.fuel.or(manifest_fuel),
-        instance_limits: opts
-            .max_memory_bytes
-            .or(manifest_max_mem)
-            .map(|max_mem| InstanceLimits {
-                max_memory_bytes: max_mem,
-                ..InstanceLimits::default()
-            }),
-        ..ExecutionLimits::default()
-    };
+    let effective_timeout_ms = strictest_opt(manifest_timeout_ms, Some(opts.socket_timeout_ms))
+        .unwrap_or(DEFAULT_SOCKET_TIMEOUT_MS)
+        .max(100);
+    let socket_timeout = Duration::from_millis(effective_timeout_ms);
     let max_req_bytes = manifest_max_req
         .map_or(opts.max_request_bytes, |m| m.min(opts.max_request_bytes))
         .min(DEFAULT_MAX_HTTP_BODY_BYTES);
+
+    let limits = ExecutionLimits {
+        fuel_budget: effective_fuel,
+        instance_limits: effective_max_mem.map(|max_mem| InstanceLimits {
+            max_memory_bytes: max_mem,
+            ..InstanceLimits::default()
+        }),
+        ..ExecutionLimits::default()
+    };
 
     let inspection = component.inspect();
     let use_wasi_http = match opts.mode {
@@ -365,7 +511,7 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
             limits,
             max_req_bytes,
             DEFAULT_MAX_HTTP_BODY_BYTES,
-            DEFAULT_WASI_HTTP_TIMEOUT_MS,
+            effective_timeout_ms.min(DEFAULT_WASI_HTTP_TIMEOUT_MS),
         ) {
             Ok(wasi_host) => Arc::new(ServeHost::WasiHttp(wasi_host)),
             Err(err) => {
@@ -419,168 +565,359 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
     };
 
     let bind_addr = resolve_bind_addr(opts.bind.as_deref());
-
-    let listener = match TcpListener::bind(&bind_addr) {
-        Ok(l) => l,
+    let worker_threads = max_concurrency.clamp(2, 8);
+    let rt = match tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(worker_threads)
+        .enable_all()
+        .build()
+    {
+        Ok(r) => r,
         Err(err) => {
+            let diag = CliDiagnostic::new(
+                "serve",
+                "E_RUNTIME_INIT_FAILED",
+                ErrorCategory::Runtime,
+                format!("Failed to start Tokio runtime: {err}"),
+                CliExitCode::DomainFailure,
+            );
+            return emit_diagnostic(format, &diag, CliExitCode::DomainFailure);
+        }
+    };
+
+    let max_requests = opts.max_requests;
+    let host_for_rt = Arc::clone(&host);
+    let res = rt.block_on(async move {
+        let host = host_for_rt;
+        let listener = TcpListener::bind(&bind_addr).await.map_err(|err| {
+            format!("Failed to bind HTTP listener on '{bind_addr}': {err}")
+        })?;
+
+        let bound_addr = listener
+            .local_addr()
+            .map_or_else(|_| bind_addr.clone(), |a| a.to_string());
+
+        let startup_log = serde_json::json!({
+            "event": "server_started",
+            "component": app_label,
+            "sha256": artifact_sha256,
+            "mode": host.mode_label(),
+            "bind": format!("http://{bound_addr}"),
+            "fuel_budget": effective_fuel,
+            "max_memory_bytes": effective_max_mem,
+            "max_request_bytes": max_req_bytes,
+            "max_concurrency": max_concurrency,
+            "socket_timeout_ms": effective_timeout_ms,
+        });
+        eprintln!("{startup_log}");
+
+        let shutting_down = Arc::new(AtomicBool::new(false));
+        let in_flight = Arc::new(AtomicUsize::new(0));
+        let active_conns = Arc::new(AtomicUsize::new(0));
+
+        // Bounded connection semaphore: prevents unbounded task/thread creation at accept().
+        let conn_limit = max_concurrency.saturating_mul(2).max(2);
+        let conn_semaphore = Arc::new(Semaphore::new(conn_limit));
+        let exec_semaphore = Arc::new(Semaphore::new(max_concurrency));
+
+        let shared = Arc::new(SharedServerState {
+            host,
+            exec_semaphore,
+            in_flight: Arc::clone(&in_flight),
+            req_seq: Arc::new(AtomicU64::new(0)),
+            shutting_down: Arc::clone(&shutting_down),
+            component_name: app_label.clone(),
+            max_concurrency,
+            max_request_bytes: max_req_bytes,
+            exec_timeout: socket_timeout,
+        });
+
+        let sig_flag = Arc::clone(&shutting_down);
+        tokio::spawn(async move {
+            wait_for_shutdown_signal().await;
+            sig_flag.store(true, Ordering::SeqCst);
+        });
+
+        let mut accepted: u64 = 0;
+
+        loop {
+            if shutting_down.load(Ordering::SeqCst) {
+                break;
+            }
+            let accept_res = tokio::time::timeout(Duration::from_millis(50), listener.accept()).await;
+            let Ok(Ok((mut stream, _peer))) = accept_res else {
+                continue;
+            };
+
+            accepted += 1;
+
+            // Enforce bounded connections right at accept() before spawning any task.
+            let Ok(conn_permit) = Arc::clone(&conn_semaphore).try_acquire_owned() else {
+                let body = serde_json::json!({
+                    "error": "E_CONCURRENCY_LIMIT_EXCEEDED",
+                    "max_concurrency": max_concurrency,
+                    "message": "Server connection budget saturated; retry later."
+                })
+                .to_string();
+                let resp_wire = format!(
+                    "HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(resp_wire.as_bytes()).await;
+                let _ = stream.shutdown().await;
+                if max_requests.is_some_and(|max| accepted >= max) {
+                    break;
+                }
+                continue;
+            };
+
+            active_conns.fetch_add(1, Ordering::SeqCst);
+            let active_ref = Arc::clone(&active_conns);
+            let shared_ref = Arc::clone(&shared);
+
+            tokio::spawn(async move {
+                let _permit = conn_permit;
+                let io = TokioIo(stream);
+                let svc = service_fn(move |req: http::Request<Incoming>| {
+                    let st = Arc::clone(&shared_ref);
+                    async move { handle_hyper_request(req, st).await }
+                });
+                let mut builder = http1::Builder::new();
+                builder
+                    .keep_alive(false)
+                    .max_buf_size(MAX_HTTP_HEADER_BYTES)
+                    .max_headers(MAX_HTTP_HEADERS);
+                let _ = tokio::time::timeout(
+                    socket_timeout.saturating_mul(2),
+                    builder.serve_connection(io, svc),
+                )
+                .await;
+                active_ref.fetch_sub(1, Ordering::SeqCst);
+            });
+
+            if max_requests.is_some_and(|max| accepted >= max) {
+                break;
+            }
+        }
+
+        // Mark readiness as draining so /readyz immediately returns 503 during shutdown.
+        shutting_down.store(true, Ordering::SeqCst);
+        let drain_deadline = Instant::now() + socket_timeout.min(Duration::from_secs(10));
+        while active_conns.load(Ordering::SeqCst) > 0 && Instant::now() < drain_deadline {
+            tokio::time::sleep(Duration::from_millis(15)).await;
+        }
+
+        let shutdown_log = serde_json::json!({
+            "event": "server_stopped",
+            "component": app_label,
+            "remaining_in_flight": active_conns.load(Ordering::SeqCst),
+        });
+        eprintln!("{shutdown_log}");
+        Ok::<(), String>(())
+    });
+
+    match res {
+        Ok(()) => CliExitCode::Success,
+        Err(msg) => {
             let diag = CliDiagnostic::new(
                 "serve",
                 "E_BIND_FAILED",
                 ErrorCategory::Io,
-                format!("Failed to bind HTTP listener on '{bind_addr}': {err}"),
+                msg,
                 CliExitCode::UsageOrIoError,
             );
-            return emit_diagnostic(format, &diag, CliExitCode::UsageOrIoError);
-        }
-    };
-
-    if let Err(err) = listener.set_nonblocking(true) {
-        let diag = CliDiagnostic::new(
-            "serve",
-            "E_BIND_FAILED",
-            ErrorCategory::Io,
-            format!("Failed to configure non-blocking HTTP listener: {err}"),
-            CliExitCode::UsageOrIoError,
-        );
-        return emit_diagnostic(format, &diag, CliExitCode::UsageOrIoError);
-    }
-
-    let bound_addr = listener
-        .local_addr()
-        .map_or_else(|_| bind_addr.clone(), |a| a.to_string());
-    let startup_log = serde_json::json!({
-        "event": "server_started",
-        "component": app_label,
-        "mode": host.mode_label(),
-        "bind": format!("http://{bound_addr}"),
-        "max_concurrency": max_concurrency,
-        "socket_timeout_ms": socket_timeout.as_millis(),
-    });
-    eprintln!("{startup_log}");
-
-    let shutdown = Arc::new(AtomicBool::new(false));
-    spawn_shutdown_signal_listener(Arc::clone(&shutdown));
-
-    let in_flight = Arc::new(AtomicUsize::new(0));
-    let active_connections = Arc::new(AtomicUsize::new(0));
-    let req_seq = Arc::new(AtomicU64::new(0));
-    let component_name = Arc::new(app_label);
-    let mut accepted: u64 = 0;
-
-    while !shutdown.load(Ordering::SeqCst) {
-        match listener.accept() {
-            Ok((stream, _peer)) => {
-                accepted += 1;
-                active_connections.fetch_add(1, Ordering::SeqCst);
-                let conn_guard = InFlightGuard {
-                    counter: Arc::clone(&active_connections),
-                };
-                let host_ref = Arc::clone(&host);
-                let in_flight_ref = Arc::clone(&in_flight);
-                let req_seq_ref = Arc::clone(&req_seq);
-                let comp_name_ref = Arc::clone(&component_name);
-
-                let _ = std::thread::spawn(move || {
-                    let _conn = conn_guard;
-                    handle_connection(
-                        stream,
-                        &host_ref,
-                        &in_flight_ref,
-                        &req_seq_ref,
-                        &comp_name_ref,
-                        max_concurrency,
-                        max_req_bytes,
-                        socket_timeout,
-                    );
-                });
-
-                if opts.max_requests.is_some_and(|max| accepted >= max) {
-                    break;
-                }
-            }
-            Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
-                std::thread::sleep(Duration::from_millis(15));
-            }
-            Err(_) => {
-                std::thread::sleep(Duration::from_millis(25));
-            }
+            emit_diagnostic(format, &diag, CliExitCode::UsageOrIoError)
         }
     }
-
-    // Graceful drain of all accepted connections up to min(socket_timeout, 10s).
-    let drain_deadline = Instant::now() + socket_timeout.min(Duration::from_secs(10));
-    while active_connections.load(Ordering::SeqCst) > 0 && Instant::now() < drain_deadline {
-        std::thread::sleep(Duration::from_millis(15));
-    }
-
-    let shutdown_log = serde_json::json!({
-        "event": "server_stopped",
-        "component": component_name.as_str(),
-        "remaining_in_flight": active_connections.load(Ordering::SeqCst),
-    });
-    eprintln!("{shutdown_log}");
-
-    CliExitCode::Success
 }
 
-#[allow(clippy::too_many_arguments)]
-fn handle_connection(
-    mut stream: TcpStream,
-    host: &Arc<ServeHost>,
-    in_flight: &Arc<AtomicUsize>,
-    req_seq: &Arc<AtomicU64>,
-    component_name: &str,
-    max_concurrency: usize,
-    max_req_bytes: usize,
-    socket_timeout: Duration,
-) {
+#[allow(clippy::too_many_lines)]
+async fn handle_hyper_request(
+    req: http::Request<Incoming>,
+    state: Arc<SharedServerState>,
+) -> Result<http::Response<Full<Bytes>>, std::convert::Infallible> {
     let started = Instant::now();
-    let _ = stream.set_nonblocking(false);
-    let _ = stream.set_read_timeout(Some(socket_timeout));
-    let _ = stream.set_write_timeout(Some(socket_timeout));
+    let method_str = req.method().as_str().to_string();
+    let path_str = req
+        .uri()
+        .path_and_query()
+        .map_or_else(|| "/".to_string(), |pq| pq.as_str().to_string());
+    let clean_path = req.uri().path().to_string();
 
-    let Ok(req) = read_http_request(&mut stream, max_req_bytes) else {
-        return;
-    };
+    let mut headers = BTreeMap::new();
+    for (k, v) in req.headers() {
+        if let Ok(val) = v.to_str() {
+            headers.insert(k.as_str().to_ascii_lowercase(), val.to_string());
+        }
+    }
 
-    let req_id = req.headers.get("x-request-id").cloned().unwrap_or_else(|| {
-        let id = req_seq.fetch_add(1, Ordering::Relaxed) + 1;
+    let req_id = headers.get("x-request-id").cloned().unwrap_or_else(|| {
+        let id = state.req_seq.fetch_add(1, Ordering::Relaxed) + 1;
         format!("req-{id}")
     });
 
-    let clean_path = req.path.split('?').next().unwrap_or(&req.path);
-    let resp =
-        if req.method == HttpMethod::Get && (clean_path == "/healthz" || clean_path == "/readyz") {
-            HttpResponse::json(
-                200,
-                &serde_json::json!({
-                    "status": "ok",
-                    "component": component_name,
-                    "in_flight": in_flight.load(Ordering::SeqCst),
-                    "max_concurrency": max_concurrency,
-                }),
-                None,
-            )
-        } else if let Some(_guard) = try_acquire_slot(in_flight, max_concurrency) {
-            host.handle(&req)
+    let Some(method) = HttpMethod::parse(&method_str) else {
+        let resp = HttpResponse::json(
+            405,
+            &serde_json::json!({
+                "error": "E_METHOD_NOT_ALLOWED",
+                "method": method_str
+            }),
+            None,
+        );
+        return Ok(finalize_http_response(
+            resp,
+            &req_id,
+            &method_str,
+            &path_str,
+            started,
+        ));
+    };
+
+    // Liveness probe (/healthz): always 200 OK while process is alive (zero fuel, no guest).
+    if method == HttpMethod::Get && clean_path == "/healthz" {
+        let resp = HttpResponse::json(
+            200,
+            &serde_json::json!({
+                "status": "ok",
+                "component": state.component_name,
+                "in_flight": state.in_flight.load(Ordering::SeqCst),
+                "max_concurrency": state.max_concurrency,
+            }),
+            None,
+        );
+        return Ok(finalize_http_response(
+            resp,
+            &req_id,
+            &method_str,
+            &path_str,
+            started,
+        ));
+    }
+
+    // Readiness probe (/readyz): 200 OK when ready, 503 Service Unavailable during shutdown/drain.
+    if method == HttpMethod::Get && clean_path == "/readyz" {
+        let draining = state.shutting_down.load(Ordering::SeqCst);
+        let (code, status_label) = if draining {
+            (503, "draining")
         } else {
-            HttpResponse::json(
-                503,
+            (200, "ready")
+        };
+        let resp = HttpResponse::json(
+            code,
+            &serde_json::json!({
+                "status": status_label,
+                "component": state.component_name,
+                "in_flight": state.in_flight.load(Ordering::SeqCst),
+                "max_concurrency": state.max_concurrency,
+            }),
+            None,
+        );
+        return Ok(finalize_http_response(
+            resp,
+            &req_id,
+            &method_str,
+            &path_str,
+            started,
+        ));
+    }
+
+    // Bounded body read using `http_body_util::Limited` -> 413 Payload Too Large.
+    let limited_body = Limited::new(req.into_body(), state.max_request_bytes);
+    let body_bytes = match tokio::time::timeout(state.exec_timeout, limited_body.collect()).await {
+        Ok(Ok(collected)) => collected.to_bytes().to_vec(),
+        Ok(Err(_)) => {
+            let resp = HttpResponse::json(
+                413,
                 &serde_json::json!({
-                    "error": "E_CONCURRENCY_LIMIT_EXCEEDED",
-                    "max_concurrency": max_concurrency,
-                    "message": "Server concurrency budget saturated; retry later."
+                    "error": "E_PAYLOAD_TOO_LARGE",
+                    "limit_bytes": state.max_request_bytes
                 }),
                 None,
-            )
-        };
+            );
+            return Ok(finalize_http_response(
+                resp,
+                &req_id,
+                &method_str,
+                &path_str,
+                started,
+            ));
+        }
+        Err(_) => {
+            let resp = HttpResponse::json(
+                408,
+                &serde_json::json!({
+                    "error": "E_REQUEST_TIMEOUT",
+                    "timeout_ms": state.exec_timeout.as_millis()
+                }),
+                None,
+            );
+            return Ok(finalize_http_response(
+                resp,
+                &req_id,
+                &method_str,
+                &path_str,
+                started,
+            ));
+        }
+    };
 
-    let mut resp_with_id = resp;
-    resp_with_id
-        .headers
-        .insert("x-request-id".to_string(), req_id.clone());
-    let _ = write_http_response(&mut stream, &resp_with_id);
+    // Bounded concurrent execution semaphore -> 503 Service Unavailable under saturation.
+    let Ok(_exec_permit) = Arc::clone(&state.exec_semaphore).try_acquire_owned() else {
+        let resp = HttpResponse::json(
+            503,
+            &serde_json::json!({
+                "error": "E_CONCURRENCY_LIMIT_EXCEEDED",
+                "max_concurrency": state.max_concurrency,
+                "message": "Server concurrency budget saturated; retry later."
+            }),
+            None,
+        );
+        return Ok(finalize_http_response(
+            resp,
+            &req_id,
+            &method_str,
+            &path_str,
+            started,
+        ));
+    };
 
+    state.in_flight.fetch_add(1, Ordering::SeqCst);
+    let http_req = HttpRequest {
+        method,
+        path: path_str.clone(),
+        headers,
+        body: body_bytes,
+    };
+
+    let resp = match tokio::time::timeout(state.exec_timeout, state.host.handle(&http_req)).await {
+        Ok(r) => r,
+        Err(_) => HttpResponse::json(
+            504,
+            &serde_json::json!({
+                "error": "E_EXECUTION_TIMEOUT",
+                "timeout_ms": state.exec_timeout.as_millis()
+            }),
+            None,
+        ),
+    };
+    state.in_flight.fetch_sub(1, Ordering::SeqCst);
+
+    Ok(finalize_http_response(
+        resp,
+        &req_id,
+        &method_str,
+        &path_str,
+        started,
+    ))
+}
+
+fn finalize_http_response(
+    resp: HttpResponse,
+    req_id: &str,
+    method: &str,
+    path: &str,
+    started: Instant,
+) -> http::Response<Full<Bytes>> {
     let duration_ms = started.elapsed().as_millis();
     let timestamp_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -588,13 +925,23 @@ fn handle_connection(
     let access_log = serde_json::json!({
         "timestamp_ms": timestamp_ms,
         "request_id": req_id,
-        "method": req.method.as_str(),
-        "path": req.path,
-        "status": resp_with_id.status,
+        "method": method,
+        "path": path,
+        "status": resp.status,
         "duration_ms": duration_ms,
-        "fuel_consumed": resp_with_id.fuel_consumed,
+        "fuel_consumed": resp.fuel_consumed,
     });
     eprintln!("{access_log}");
+
+    let mut builder = http::Response::builder()
+        .status(resp.status)
+        .header("x-request-id", req_id);
+    for (k, v) in &resp.headers {
+        builder = builder.header(k.as_str(), v.as_str());
+    }
+    builder
+        .body(Full::new(Bytes::from(resp.body)))
+        .unwrap_or_else(|_| http::Response::new(Full::new(Bytes::new())))
 }
 
 /// Parses `METHOD:/path=function` (e.g. `POST:/v1/discount=apply_discount`).
@@ -619,99 +966,20 @@ fn parse_route_spec(spec: &str) -> Result<(HttpMethod, String, String), String> 
     Ok((method, path.to_string(), func.trim().to_string()))
 }
 
-fn read_http_request(stream: &mut TcpStream, max_body_bytes: usize) -> Result<HttpRequest, String> {
-    let mut reader = BufReader::new(stream.try_clone().map_err(|e| e.to_string())?);
-    let mut request_line = String::new();
-    reader
-        .read_line(&mut request_line)
-        .map_err(|e| e.to_string())?;
-    let mut parts = request_line.split_whitespace();
-    let method_str = parts.next().ok_or("missing HTTP method")?;
-    let path = parts.next().ok_or("missing HTTP path")?.to_string();
-    let method = HttpMethod::parse(method_str).ok_or("unsupported HTTP method")?;
-
-    let mut headers = std::collections::BTreeMap::new();
-    let mut content_length: usize = 0;
-    loop {
-        let mut line = String::new();
-        reader.read_line(&mut line).map_err(|e| e.to_string())?;
-        let trimmed = line.trim_end_matches(['\r', '\n']);
-        if trimmed.is_empty() {
-            break;
-        }
-        if let Some((k, v)) = trimmed.split_once(':') {
-            let key = k.trim().to_ascii_lowercase();
-            let val = v.trim().to_string();
-            if key == "content-length" {
-                content_length = val.parse().unwrap_or(0);
-            }
-            headers.insert(key, val);
-        }
-    }
-
-    let read_len = content_length.min(max_body_bytes.saturating_add(1));
-    let mut body = vec![0u8; read_len];
-    if read_len > 0 {
-        reader.read_exact(&mut body).map_err(|e| e.to_string())?;
-    }
-
-    Ok(HttpRequest {
-        method,
-        path,
-        headers,
-        body,
-    })
-}
-
-fn write_http_response(stream: &mut TcpStream, resp: &HttpResponse) -> std::io::Result<()> {
-    let reason = match resp.status {
-        200 => "OK",
-        201 => "Created",
-        204 => "No Content",
-        400 => "Bad Request",
-        403 => "Forbidden",
-        404 => "Not Found",
-        405 => "Method Not Allowed",
-        413 => "Payload Too Large",
-        502 => "Bad Gateway",
-        503 => "Service Unavailable",
-        504 => "Gateway Timeout",
-        _ => "Internal Server Error",
-    };
-    write!(
-        stream,
-        "HTTP/1.1 {} {}\r\nContent-Length: {}\r\nConnection: close\r\n",
-        resp.status,
-        reason,
-        resp.body.len()
-    )?;
-    for (k, v) in &resp.headers {
-        write!(stream, "{k}: {v}\r\n")?;
-    }
-    write!(stream, "\r\n")?;
-    stream.write_all(&resp.body)?;
-    stream.flush()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn try_acquire_slot_enforces_max_concurrency_and_releases_on_drop() {
-        let in_flight = Arc::new(AtomicUsize::new(0));
-        let g1 = try_acquire_slot(&in_flight, 2).expect("slot 1");
-        let g2 = try_acquire_slot(&in_flight, 2).expect("slot 2");
-        assert!(
-            try_acquire_slot(&in_flight, 2).is_none(),
-            "3rd slot must be rejected when max_concurrency == 2"
+    fn strictest_opt_never_weakens_manifest_limit() {
+        assert_eq!(
+            strictest_opt(Some(100_000u64), Some(999_999)),
+            Some(100_000)
         );
-        drop(g1);
-        let g3 = try_acquire_slot(&in_flight, 2).expect("slot 3 after drop");
-        assert_eq!(in_flight.load(Ordering::SeqCst), 2);
-        drop(g2);
-        drop(g3);
-        assert_eq!(in_flight.load(Ordering::SeqCst), 0);
+        assert_eq!(strictest_opt(Some(100_000u64), Some(50_000)), Some(50_000));
+        assert_eq!(strictest_opt(Some(4usize), None), Some(4));
+        assert_eq!(strictest_opt(None, Some(8usize)), Some(8));
+        assert_eq!(strictest_opt::<u64>(None, None), None);
     }
 
     #[test]

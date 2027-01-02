@@ -2374,8 +2374,12 @@ dependencies = [
 name = "wasma-cli"
 version = "0.5.3"
 dependencies = [
+ "bytes",
  "clap",
  "flate2",
+ "http",
+ "http-body-util",
+ "hyper",
  "minisign",
  "minisign-verify",
  "serde",

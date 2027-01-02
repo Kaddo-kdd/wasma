@@ -143,3 +143,14 @@ jobs:
           cmp -s discount_rules.wasm "$TMP_WASM" || { echo "WASM regeneration mismatch"; exit 1; }
           rm -f "$TMP_WASM"
           cargo run --locked -p wasma-cli --bin wasma -- test --suite suite.yaml --component discount_rules.wasm
+
+  example-aws-container-smoke:
+    name: examples / aws-container-api real Docker smoke test (ubuntu-latest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Build and smoke-test real Docker container (WI-034 AC-07)
+        shell: bash
+        run: bash examples/aws-container-api/smoke-test.sh

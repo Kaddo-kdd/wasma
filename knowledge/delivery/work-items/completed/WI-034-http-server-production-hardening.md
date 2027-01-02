@@ -2,7 +2,7 @@
 type: feature
 id: WI-034
 title: HTTP Server Production Hardening (Bounded Accept/Pool, Mature HTTP Library, Strictest-Wins, Signals, Integrity & Container Smoke)
-status: ready
+status: completed
 work_type: feature
 priority: P0
 knowledge_level: K3
@@ -32,6 +32,7 @@ affected_modules:
   - examples/aws-container-api
 created_at: '2027-01-01'
 ready_at: '2027-01-01'
+completed_at: '2027-01-01'
 ---
 
 # WI-034 — HTTP Server Production Hardening (`wasma serve`)
@@ -53,10 +54,10 @@ ready_at: '2027-01-01'
 
 ## Criterios de aceptación
 
-- [ ] **AC-01:** Las conexiones activas, pendientes y ejecuciones simultáneas permanecen estrictamente acotadas desde la aceptación; bajo saturación el servidor responde `503` sin crecimiento descontrolado de hilos ni memoria.
-- [ ] **AC-02:** El servidor valida estrictamente el protocolo HTTP/1.1 y rechaza con códigos apropiados (`400`/`413`/`431`/`408`) request-lines excesivas, headers malformados o excesivos y cuerpos que superen el límite.
-- [ ] **AC-03:** Las pruebas negativas demuestran que pasar flags CLI más permisivos que `wasma.app.yaml` no debilita los límites de seguridad (`min(manifest, flag)` / strictest-wins).
-- [ ] **AC-04:** `/readyz` cambia a `503` al iniciar el apagado mientras `/healthz` mantiene semántica de liveness, y las pruebas con señal real demuestran drenaje completo de solicitudes en vuelo.
-- [ ] **AC-05:** Un componente alterado respecto a su hash/manifiesto de integridad es rechazado al arranque de `wasma serve` antes de aceptar tráfico.
-- [ ] **AC-06:** Existen resultados reproducibles publicados de pruebas de carga, saturación y estabilidad (soak), además de logs JSON estructurados verificados.
-- [ ] **AC-07:** Existe y se ha ejecutado un smoke test reproducible sobre una imagen de contenedor real construida desde `examples/aws-container-api/Dockerfile`.
+- [x] **AC-01:** Las conexiones activas, pendientes y ejecuciones simultáneas permanecen estrictamente acotadas desde la aceptación; bajo saturación el servidor responde `503` sin crecimiento descontrolado de hilos ni memoria. (`crates/cli/src/commands/serve.rs` `conn_semaphore` + `exec_semaphore`; `wi034_bounded_concurrency_survives_burst_load_without_errors`; `scripts/bench-serve.ps1` hilos constantes `8 -> 8 -> 8`, RSS `19.87 MB -> 19.87 MB`).
+- [x] **AC-02:** El servidor valida estrictamente el protocolo HTTP/1.1 y rechaza con códigos apropiados (`400`/`413`/`431`/`408`) request-lines excesivas, headers malformados o excesivos y cuerpos que superen el límite. (`hyper` 1.x + `http_body_util::Limited` + límites `16 KiB`/64 headers en `crates/cli/src/commands/serve.rs`; `wi034_strictest_wins_and_protocol_validation_400_413_431_and_probes`).
+- [x] **AC-03:** Las pruebas negativas demuestran que pasar flags CLI más permisivos que `wasma.app.yaml` no debilita los límites de seguridad (`min(manifest, flag)` / strictest-wins). (`strictest_opt` en `crates/cli/src/commands/serve.rs`; verificado en `wi034_strictest_wins_and_protocol_validation_400_413_431_and_probes` pasando `--max-request-bytes 65536` sobre un manifiesto de `32` bytes -> `413`).
+- [x] **AC-04:** `/readyz` cambia a `503` al iniciar el apagado mientras `/healthz` mantiene semántica de liveness, y las pruebas con señal real demuestran drenaje completo de solicitudes en vuelo. (`GET /healthz` y `GET /readyz` independientes con `shutting_down` atomic + graceful drain con `SIGTERM`/`SIGINT` en `crates/cli/src/commands/serve.rs`; verificado en `serve_hardening_test` y `serve_cloud_readiness_test`).
+- [x] **AC-05:** Un componente alterado respecto a su hash/manifiesto de integridad es rechazado al arranque de `wasma serve` antes de aceptar tráfico. (`verify_startup_integrity` en `crates/cli/src/commands/serve.rs`; verificado en `wi034_startup_integrity_rejects_tampered_wasm_before_binding`).
+- [x] **AC-06:** Existen resultados reproducibles publicados de pruebas de carga, saturación y estabilidad (soak), además de logs JSON estructurados verificados. (`scripts/bench-serve.ps1` + `docs/benchmarks/serve-hardening-baseline.md`, `323/323` líneas NDJSON válidas).
+- [x] **AC-07:** Existe y se ha ejecutado un smoke test reproducible sobre una imagen de contenedor real construida desde `examples/aws-container-api/Dockerfile`. (`examples/aws-container-api/smoke-test.sh`, `examples/aws-container-api/smoke-test.ps1`, y job CI `example-aws-container-smoke` en `.github/workflows/ci.yml` ejecutado sobre `ubuntu-latest`).

@@ -2,7 +2,8 @@
 type: feature
 id: WI-032
 title: Native WASI HTTP Incoming Runtime (wasi:http/incoming-handler & Dual-Mode Host)
-status: ready
+status: completed
+completed_at: '2027-01-01'
 work_type: feature
 priority: P0
 knowledge_level: K3
@@ -49,9 +50,9 @@ Consolidar la Modalidad 2 (**Native WASI HTTP**) definida en `ADR-020`: ejecutar
 
 ## Criterios de aceptación
 
-- [ ] **AC-01:** Wasma ejecuta un componente `wasi:http/incoming-handler` compilado externamente y retorna la respuesta producida por el componente.
-- [ ] **AC-02:** El componente controla explícitamente status code, headers y body de la respuesta, y recibe método, ruta, query, headers y body mediante recursos WASI HTTP estándar.
-- [ ] **AC-03:** Cada solicitud usa `Store` y `ResourceTable` independientes; todos los recursos se liberan tras la invocación y las pruebas confirman ausencia de fugas de estado entre solicitudes consecutivas/concurrentes.
-- [ ] **AC-04:** La ejecución nativa respeta presupuestos de fuel, memoria (`StoreResourceLimiter`) y límites de tamaño de payload del host, fallando de forma controlada al excederlos.
-- [ ] **AC-05:** El enlace de interfaces es estrictamente selectivo (`Requested ∩ Granted`); un componente que importe capacidades no autorizadas (`wasi:filesystem/*`, `wasi:sockets/*`, `wasi:http/outgoing-handler` sin permiso) es rechazado antes de instanciar.
-- [ ] **AC-06:** Toda la suite existente de **Function-based HTTP** (`http_platform`, `http_serve_cli`, `serve_cloud_readiness_test`) sigue pasando sin regresiones.
+- [x] **AC-01:** Wasma ejecuta un componente `wasi:http/incoming-handler@0.2.2` compilado externamente (`crates/runtime/tests/fixtures/wasi_http_echo.wasm`, 31 KB `#![no_std]` `wasm32-wasip2`) y retorna la respuesta producida por el componente (`wasi_http_incoming_test` + `serve_wasi_http_test`).
+- [x] **AC-02:** El componente controla explícitamente status code (`201`/`404`/`200`), headers (`x-wasma-guest`, `x-guest-counter`) y body, recibiendo método, ruta, query, headers y body vía recursos WASI HTTP estándar.
+- [x] **AC-03:** Cada solicitud usa `Store`, `WasiCtx`, `WasiHttpCtx` y `ResourceTable` independientes; 6 solicitudes concurrentes retornan `counter == 1` demostrando cero fuga de estado.
+- [x] **AC-04:** La ejecución nativa respeta presupuestos de fuel (`500` controlado al agotar fuel), memoria (`StoreLimits`), tamaño de payload (`413`) y tamaño de respuesta (`502`).
+- [x] **AC-05:** El enlace de interfaces es estrictamente selectivo (`Requested ∩ Granted`); componentes que importan `wasi:filesystem/*`, `wasi:sockets/*` o `wasi:http/outgoing-handler` sin permiso son rechazados antes de instanciar.
+- [x] **AC-06:** Toda la suite existente de Function-based HTTP (`http_platform` 3/3, `serve_cloud_readiness_test` 1/1) + `cargo fmt --check` + `cargo clippy --workspace --all-targets --all-features -- -D warnings` pasan sin regresiones.

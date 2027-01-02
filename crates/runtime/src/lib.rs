@@ -55,6 +55,9 @@ pub mod resolver;
 pub mod tenant;
 pub mod testing;
 pub mod wasi;
+/// Native WASI HTTP Preview 2 (`wasi:http/incoming-handler@0.2.x`) host runtime (`WI-032`).
+#[cfg(feature = "wasi-http")]
+pub mod wasi_http;
 /// Experimental bounded host-side concurrency with fresh instances per request.
 ///
 /// This API is opt-in and is not part of the default runtime surface.
@@ -102,5 +105,10 @@ pub use tenant::{Tenant, TenantConfig, TenantId};
 pub use wasi::{
     DEFAULT_MAX_OUTPUT_BYTES, WasiCommandReport, WasiInvocationReport, WasiIoConfig, WasiIoOutput,
     WasiPreopenedDir,
+};
+#[cfg(feature = "wasi-http")]
+pub use wasi_http::{
+    DEFAULT_FUEL_YIELD_INTERVAL, DEFAULT_WASI_HTTP_FUEL, DEFAULT_WASI_HTTP_TIMEOUT_MS,
+    WasiHttpHost, is_wasi_http_component,
 };
 pub use wasmtime::component::Val;

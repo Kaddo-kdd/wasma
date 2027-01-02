@@ -15,9 +15,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use clap::ValueEnum;
 use wasma_runtime::{
-    ApplicationManifest, DEFAULT_MAX_HTTP_BODY_BYTES, Engine, ExecutionLimits, HttpAppHost,
-    HttpMethod, HttpRequest, HttpResponse, HttpRouter, InstanceLimits,
+    ApplicationManifest, DEFAULT_MAX_HTTP_BODY_BYTES, DEFAULT_WASI_HTTP_TIMEOUT_MS, Engine,
+    ExecutionLimits, HostPolicy, HttpAppHost, HttpMethod, HttpRequest, HttpResponse, HttpRouter,
+    InstanceLimits, WasiHttpHost, is_wasi_http_component,
 };
 
 use crate::commands::exec::resolve_manifest_wasm;
@@ -29,10 +31,45 @@ pub const DEFAULT_SERVE_MAX_CONCURRENCY: usize = 4;
 /// Default per-connection socket read/write timeout in milliseconds.
 pub const DEFAULT_SOCKET_TIMEOUT_MS: u64 = 5_000;
 
+/// HTTP serving modality for `wasma serve` (`ADR-020` / `WI-032`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum ServeMode {
+    /// Automatically detect `wasi:http/incoming-handler@0.2.x` vs Function-based HTTP.
+    #[default]
+    Auto,
+    /// Modalidad 1: Function-based HTTP (JSON body mapped to exported Semantic IR function).
+    Function,
+    /// Modalidad 2: Native WASI HTTP (`wasi:http/incoming-handler@0.2.x`).
+    #[value(name = "wasi-http")]
+    WasiHttp,
+}
+
+enum ServeHost {
+    Function(HttpAppHost),
+    WasiHttp(WasiHttpHost),
+}
+
+impl ServeHost {
+    fn handle(&self, req: &HttpRequest) -> HttpResponse {
+        match self {
+            Self::Function(host) => host.handle(req),
+            Self::WasiHttp(host) => host.handle(req),
+        }
+    }
+
+    const fn mode_label(&self) -> &'static str {
+        match self {
+            Self::Function(_) => "function",
+            Self::WasiHttp(_) => "wasi-http",
+        }
+    }
+}
+
 /// Options controlling `wasma serve`.
 #[derive(Debug, Clone)]
 pub struct ServeOptions {
     pub bind: Option<String>,
+    pub mode: ServeMode,
     pub route: Vec<String>,
     pub fuel: Option<u64>,
     pub max_memory_bytes: Option<usize>,
@@ -292,37 +329,6 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
         }
     };
 
-    let mut router = HttpRouter::new();
-    if opts.route.is_empty() {
-        let inspection = component.inspect();
-        if let Some(ref ep_fn) = default_fn {
-            router.add_route(HttpMethod::Post, "/", ep_fn.clone());
-        }
-        for func in &inspection.functions {
-            router.add_route(
-                HttpMethod::Post,
-                format!("/{}", func.name),
-                func.full_name.clone(),
-            );
-        }
-    } else {
-        for spec in &opts.route {
-            match parse_route_spec(spec) {
-                Ok((method, path, func)) => router.add_route(method, path, func),
-                Err(msg) => {
-                    let diag = CliDiagnostic::new(
-                        "serve",
-                        "E_INVALID_ROUTE",
-                        ErrorCategory::Usage,
-                        msg,
-                        CliExitCode::UsageOrIoError,
-                    );
-                    return emit_diagnostic(format, &diag, CliExitCode::UsageOrIoError);
-                }
-            }
-        }
-    }
-
     let max_concurrency = opts
         .max_concurrency
         .or(manifest_max_conc)
@@ -345,7 +351,73 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
         .map_or(opts.max_request_bytes, |m| m.min(opts.max_request_bytes))
         .min(DEFAULT_MAX_HTTP_BODY_BYTES);
 
-    let host = Arc::new(HttpAppHost::new(component, router, limits, max_req_bytes));
+    let inspection = component.inspect();
+    let use_wasi_http = match opts.mode {
+        ServeMode::WasiHttp => true,
+        ServeMode::Function => false,
+        ServeMode::Auto => is_wasi_http_component(&inspection),
+    };
+
+    let host = if use_wasi_http {
+        match WasiHttpHost::from_bytes(
+            &bytes,
+            &HostPolicy::deny_all(),
+            limits,
+            max_req_bytes,
+            DEFAULT_MAX_HTTP_BODY_BYTES,
+            DEFAULT_WASI_HTTP_TIMEOUT_MS,
+        ) {
+            Ok(wasi_host) => Arc::new(ServeHost::WasiHttp(wasi_host)),
+            Err(err) => {
+                let diag = CliDiagnostic::new(
+                    "serve",
+                    "E_WASI_HTTP_INIT_FAILED",
+                    ErrorCategory::Validation,
+                    err.to_string(),
+                    CliExitCode::DomainFailure,
+                )
+                .with_artifact(wasm_path.display().to_string());
+                return emit_diagnostic(format, &diag, CliExitCode::DomainFailure);
+            }
+        }
+    } else {
+        let mut router = HttpRouter::new();
+        if opts.route.is_empty() {
+            if let Some(ref ep_fn) = default_fn {
+                router.add_route(HttpMethod::Post, "/", ep_fn.clone());
+            }
+            for func in &inspection.functions {
+                router.add_route(
+                    HttpMethod::Post,
+                    format!("/{}", func.name),
+                    func.full_name.clone(),
+                );
+            }
+        } else {
+            for spec in &opts.route {
+                match parse_route_spec(spec) {
+                    Ok((method, path, func)) => router.add_route(method, path, func),
+                    Err(msg) => {
+                        let diag = CliDiagnostic::new(
+                            "serve",
+                            "E_INVALID_ROUTE",
+                            ErrorCategory::Usage,
+                            msg,
+                            CliExitCode::UsageOrIoError,
+                        );
+                        return emit_diagnostic(format, &diag, CliExitCode::UsageOrIoError);
+                    }
+                }
+            }
+        }
+        Arc::new(ServeHost::Function(HttpAppHost::new(
+            component,
+            router,
+            limits,
+            max_req_bytes,
+        )))
+    };
+
     let bind_addr = resolve_bind_addr(opts.bind.as_deref());
 
     let listener = match TcpListener::bind(&bind_addr) {
@@ -379,6 +451,7 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
     let startup_log = serde_json::json!({
         "event": "server_started",
         "component": app_label,
+        "mode": host.mode_label(),
         "bind": format!("http://{bound_addr}"),
         "max_concurrency": max_concurrency,
         "socket_timeout_ms": socket_timeout.as_millis(),
@@ -453,7 +526,7 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
 #[allow(clippy::too_many_arguments)]
 fn handle_connection(
     mut stream: TcpStream,
-    host: &Arc<HttpAppHost>,
+    host: &Arc<ServeHost>,
     in_flight: &Arc<AtomicUsize>,
     req_seq: &Arc<AtomicU64>,
     component_name: &str,
@@ -593,10 +666,16 @@ fn read_http_request(stream: &mut TcpStream, max_body_bytes: usize) -> Result<Ht
 fn write_http_response(stream: &mut TcpStream, resp: &HttpResponse) -> std::io::Result<()> {
     let reason = match resp.status {
         200 => "OK",
+        201 => "Created",
+        204 => "No Content",
         400 => "Bad Request",
+        403 => "Forbidden",
         404 => "Not Found",
+        405 => "Method Not Allowed",
         413 => "Payload Too Large",
+        502 => "Bad Gateway",
         503 => "Service Unavailable",
+        504 => "Gateway Timeout",
         _ => "Internal Server Error",
     };
     write!(

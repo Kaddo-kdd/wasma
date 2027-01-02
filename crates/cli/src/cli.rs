@@ -10,9 +10,10 @@ use std::path::PathBuf;
 
 use crate::commands::{
     DEFAULT_FUEL_CEILING, DEFAULT_SAFETY_MARGIN, ExecOptions, InitTemplate, ProfileOptions,
-    RunExecutionLimits, RunVerificationOptions, ServeOptions, execute_build_with_options,
-    execute_exec, execute_init, execute_inspect, execute_profile, execute_publish,
-    execute_run_with_options, execute_serve, execute_test, execute_verify_with_options,
+    RunExecutionLimits, RunVerificationOptions, ServeMode, ServeOptions,
+    execute_build_with_options, execute_exec, execute_init, execute_inspect, execute_profile,
+    execute_publish, execute_run_with_options, execute_serve, execute_test,
+    execute_verify_with_options,
 };
 use crate::output::{CliExitCode, OutputFormat};
 
@@ -215,6 +216,15 @@ pub struct ServeArgs {
         help = "Socket read/write timeout in milliseconds per connection"
     )]
     pub socket_timeout_ms: u64,
+
+    /// HTTP serving modality: `auto` (detect), `function` (JSON-to-export), or `wasi-http` (native `wasi:http/incoming-handler`).
+    #[arg(
+        long,
+        value_enum,
+        default_value_t = ServeMode::Auto,
+        help = "HTTP serving modality: 'auto', 'function', or 'wasi-http'"
+    )]
+    pub mode: ServeMode,
 
     /// Optional maximum number of requests to serve before exiting cleanly.
     #[arg(
@@ -494,6 +504,7 @@ pub fn dispatch(cli: Cli) -> CliExitCode {
             &args.target,
             &ServeOptions {
                 bind: args.bind,
+                mode: args.mode,
                 route: args.route,
                 fuel: args.fuel,
                 max_memory_bytes: args.max_memory_bytes,

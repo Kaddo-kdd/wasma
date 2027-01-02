@@ -2,7 +2,11 @@
 type: epic
 id: EP-023
 title: Application Platform Consolidation
-status: in-progress
+status: completed
+completed_at: '2027-01-02'
+ci_evidence:
+  - "CI run 53323052135 (commit 9277e48, 9/9 jobs success across ubuntu-latest, windows-latest, macos-latest)"
+  - "Website run 53323052110 (commit 9277e48, 2/2 jobs success: website + documentation-smoke)"
 outcome: >-
   Consolidar la plataforma de aplicaciones Wasma v0.6.1 hacia aplicaciones
   reales con transporte HTTP/HTTPS saliente productivo, cancelación y

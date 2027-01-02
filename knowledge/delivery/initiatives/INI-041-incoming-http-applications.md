@@ -2,7 +2,8 @@
 type: initiative
 id: INI-041
 title: Incoming HTTP Applications
-status: in-progress
+status: completed
+completed_at: '2027-01-02'
 knowledge_level: K3
 domains:
   - http

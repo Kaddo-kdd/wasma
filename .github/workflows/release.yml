@@ -573,7 +573,7 @@ jobs:
                   throw "wasma.exe --version failed with exit code $LASTEXITCODE"
               }
               Write-Host ($VersionOut -join "`n")
-              if (-not ($VersionOut -match "0\.6\.1")) {
+              if (-not ($VersionOut -match "0\.7\.0")) {
                   throw "ERROR: wasma.exe --version output does not report 0.7.0"
               }
 

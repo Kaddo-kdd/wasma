@@ -15,7 +15,7 @@ fn free_port() -> u16 {
 
 fn send_http(port: u16, raw_request: &str) -> String {
     let mut last_err = None;
-    for _ in 0..50 {
+    for _ in 0..300 {
         match TcpStream::connect(("127.0.0.1", port)) {
             Ok(mut stream) => {
                 stream

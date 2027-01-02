@@ -497,7 +497,7 @@ jobs:
           echo "Executing standalone: wasma --version"
           VERSION_OUT=$("${SMOKE_DIR}/wasma" --version)
           echo "${VERSION_OUT}"
-          echo "${VERSION_OUT}" | grep -q "0.6.1" || { echo "ERROR: wasma --version output does not report 0.6.1" >&2; exit 1; }
+          echo "${VERSION_OUT}" | grep -q "0.7.0" || { echo "ERROR: wasma --version output does not report 0.7.0" >&2; exit 1; }
 
           # 8. Prueba negativa: paquete incompleto sin ejecutable debe ser detectado
           BAD_DIR=$(mktemp -d)
@@ -574,7 +574,7 @@ jobs:
               }
               Write-Host ($VersionOut -join "`n")
               if (-not ($VersionOut -match "0\.6\.1")) {
-                  throw "ERROR: wasma.exe --version output does not report 0.6.1"
+                  throw "ERROR: wasma.exe --version output does not report 0.7.0"
               }
 
               # 7. Prueba negativa: paquete incompleto sin ejecutable

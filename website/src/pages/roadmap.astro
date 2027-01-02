@@ -158,14 +158,14 @@ const historyDescriptions: Record<string, string> = {
     </header>
 
     <div class="notice">
-      <strong>Release actual: <a href="https://github.com/Kaddo-kdd/wasma/releases/tag/v0.5.3">Wasma v0.5.3</a> + <a href="/docs/semantic-ir/">Semantic IR v1.0 estable</a>.</strong>{" "}
-      Los bloques técnicos de <code>PLAN-003</code> (manifiesto de aplicación, proveedores de capacidades, <code>wasma exec</code>, <code>wasma serve</code> con concurrencia acotada, <code>/healthz</code>, logs JSON y ejemplo en contenedor AWS, composición multi-componente, <code>wasma init</code> y <strong>Semantic IR v1.0</strong>) ya están publicados en <code>v0.5.3</code>. Tras la reconciliación arquitectónica (<code>ADR-020</code>), <code>EP-019</code> (<code>INI-040</code>..<code>INI-043</code>) continúa en curso para completar <strong>Native WASI HTTP</strong> y endurecimiento productivo (<code>WI-031</code>..<code>WI-037</code>), junto con las validaciones externas (<code>INI-013</code> WinGet, <code>INI-026</code> y <code>INI-052</code>).
+      <strong>Release actual: <a href="https://github.com/Kaddo-kdd/wasma/releases/tag/v0.6.1">Wasma v0.6.1</a> + <a href="/docs/semantic-ir/">Semantic IR v1.0 estable</a>.</strong>{" "}
+      Todo el alcance técnico de <code>PLAN-003</code> —incluida la épica <code>EP-019</code> (<code>WI-031</code>..<code>WI-037</code> bajo <code>ADR-020</code>: <strong>Native WASI HTTP Preview 2</strong> entrante/saliente con guards SSRF/DNS, servidor <code>hyper+tokio</code> endurecido con <code>/healthz</code>, <code>/readyz</code>, <code>strictest-wins</code> e integridad SHA-256 al arranque, composición determinista de adaptadores HTTP/CLI e interoperabilidad verificada con <code>wasmtime serve</code>)— está <strong>completado y publicado en <code>v0.6.1</code></strong>. Solo permanecen abiertas las validaciones externas (<code>INI-013</code> WinGet, <code>INI-026</code> y <code>INI-052</code>).
     </div>
 
     <div class="roadmap-section-head">
       <h2>Plataforma de Aplicaciones &amp; Semantic IR v1.0 · PLAN-003</h2>
       <p>
-        8 épicas (EP-015..EP-022) · ✓ entregado en v0.5.0–v0.5.3 · ○ EP-019 (Native WASI HTTP / hardening) y validación externa (INI-052) en curso
+        8 épicas (EP-015..EP-022) · ✓ 100% del roadmap técnico entregado en v0.5.0–v0.6.1 (EP-015..EP-021 cerradas) · ○ validación externa (INI-052) abierta
       </p>
     </div>
 
@@ -183,7 +183,7 @@ const historyDescriptions: Record<string, string> = {
               <span class="rm-id">
                 {item.milestone} · {item.id}
               </span>
-              <span class="roadmap-release">v0.5.3 · PLAN-003</span>
+              <span class="roadmap-release">v0.6.1 · PLAN-003</span>
             </div>
             <div>
               <h2>{item.title}</h2>
@@ -222,7 +222,7 @@ const historyDescriptions: Record<string, string> = {
     <div class="roadmap-section-head">
       <h2>Experiencia de desarrollo y adopción · PLAN-002</h2>
       <p>
-        5 hitos · ✓ implementado en v0.3.0–v0.5.3 · ○ pendiente externo (WinGet / piloto AN-075)
+        5 hitos · ✓ implementado en v0.3.0–v0.6.1 · ○ pendiente externo (WinGet / piloto AN-075)
       </p>
     </div>
 

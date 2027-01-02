@@ -106,15 +106,33 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8080/discount -ContentType 
     reales del contrato tanto en `kebab-case` como en `snake_case` (por ejemplo
     `{"subtotal_cents": 2000, "discount_cents": 5}`).
 
-## 6. Comportamiento ante errores y límites
+## 6. Comportamiento ante errores, probes y límites (`v0.6.1+`)
 
-- **Body inválido o parámetros faltantes:** responde `400 Bad Request` con `E_INVALID_REQUEST_BODY`.
-- **Ruta no registrada:** responde `404 Not Found` con `E_ROUTE_NOT_FOUND`.
-- **Payload mayor que `max_input_bytes` / `--max-request-bytes`:** responde `413 Payload Too Large` antes de instanciar el componente.
-- **Agotamiento de `fuel` o memoria:** la invocación se detiene limpiamente y el servidor sigue atendiendo nuevas solicitudes en un `Store` fresco.
+- **Validación estricta HTTP/1.1 (`hyper` 1.x):** peticiones malformadas retornan `400 Bad Request`, headers excesivos `431 Request Header Fields Too Large`, payloads por encima de `max_input_bytes` `413 Payload Too Large`, y saturación de concurrencia `503 Service Unavailable`.
+- **Probes independientes:** `GET /healthz` (liveness) y `GET /readyz` (readiness que cambia a `503` durante drenaje tras `SIGTERM`/`SIGINT`).
+- **Precedencia `strictest-wins` e integridad SHA-256:** los flags CLI nunca debilitan los límites de `wasma.app.yaml`, y `wasma serve` verifica el hash SHA-256 contra `dist/<app>.integrity.json` antes de abrir el puerto.
+
+## 7. Native WASI HTTP (`http.mode: wasi-http`) e interoperabilidad con `wasmtime serve`
+
+Desde **Wasma `v0.6.1`**, puedes añadir `http: { mode: wasi-http }` en `wasma.app.yaml` para que `wasma build` componga deterministamente y offline un componente estándar **`wasi:http/incoming-handler@0.2.0`** reutilizando exactamente la misma lógica pura de negocio que también corre por CLI (`examples/wasi-http-reference-app/`):
+
+```sh
+# 1. Verificar, compilar (emite dist/pricing.wasm + dist/wasi-http-reference.wasi-http.wasm) y probar
+wasma verify examples/wasi-http-reference-app/wasma.app.yaml
+wasma build examples/wasi-http-reference-app/wasma.app.yaml --output examples/wasi-http-reference-app/dist
+wasma test --component examples/wasi-http-reference-app/dist/pricing.wasm --suite examples/wasi-http-reference-app/tests/suite.yaml
+
+# 2. Servir en Wasma (con fuel, strictest-wins, integridad SHA-256, /healthz y /readyz)
+wasma serve examples/wasi-http-reference-app/wasma.app.yaml --bind 127.0.0.1:8080
+
+# 3. O ejecutar el MISMO .wasi-http.wasm en un host externo (wasmtime serve)
+wasmtime serve -S common --addr 127.0.0.1:8081 examples/wasi-http-reference-app/dist/wasi-http-reference.wasi-http.wasm
+```
 
 ## Referencias
 
+- [Aplicación de referencia Native WASI HTTP + CLI en GitHub](https://github.com/Kaddo-kdd/wasma/tree/main/examples/wasi-http-reference-app)
+- [Matriz de interoperabilidad y garantías por runtime](https://github.com/Kaddo-kdd/wasma/blob/main/docs/architecture/wasi-http-interoperability-matrix.md)
 - [Desplegar esta API en AWS App Runner / ECS Fargate](/docs/examples/aws-container/)
 - [Aplicaciones CLI y HTTP (arquitectura)](/docs/applications/)
 - [Manifiesto de aplicación (`wasma.app.yaml`)](/docs/app-manifest/)

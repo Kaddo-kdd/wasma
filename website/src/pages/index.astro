@@ -20,15 +20,15 @@ const capabilities = [
   ],
   [
     "03",
-    "Permisos explícitos",
-    "Políticas Requested ∩ Granted, cuotas de fuel, límites de memoria, protección SSRF y verificación criptográfica Minisign.",
+    "Permisos explícitos y red segura",
+    "Políticas Requested ∩ Granted, cuotas de fuel, límites strictest-wins, protección SSRF/DNS/redirecciones e integridad SHA-256 al arranque.",
     "/docs/security/",
     "Leer sobre seguridad",
   ],
   [
     "04",
-    "Aplicaciones CLI y HTTP",
-    "Inicializa proyectos con wasma init, ejecútalos por CLI con wasma exec o sírvelos por HTTP con wasma serve con Store efímero.",
+    "Aplicaciones CLI y WASI HTTP",
+    "Compón adaptadores WASI HTTP (incoming/outgoing) y CLI de forma determinista sobre el mismo core puro, sírvelos con hyper+tokio o ejecútalos en wasmtime serve.",
     "/docs/applications/",
     "Explorar aplicaciones CLI y HTTP",
   ],
@@ -103,8 +103,7 @@ const agentPrompt = `Trabajarás en este proyecto siguiendo el ciclo completo de
           {releaseTag}
         </a>
         <p>
-          Un núcleo funcional. Una evolución abierta. Consulta el estado y los
-          límites de cada capacidad.
+          Native WASI HTTP Preview 2, servidor <code>hyper+tokio</code> endurecido y composición determinista HTTP/CLI sobre <code>Semantic IR v1.0</code>.
         </p>
         <a class="text-link" href="/roadmap/">
           Ver roadmap →
@@ -134,7 +133,7 @@ const agentPrompt = `Trabajarás en este proyecto siguiendo el ciclo completo de
       <figure class="flow-diagram">
         <img
           src="/images/wasma-flow-diagram.jpg"
-          alt="Diagrama del flujo de Wasma v0.5.3: Fase 1 de construcción con IA (Especificación Markdown, Agente IA + Wasma Skill, Semantic IR v1.0, Manifiesto wasma.app.yaml, Contratos WIT y Pruebas YAML) y Fase 2 determinista sin IA (wasma verify, wasma build, wasma test / inspect / profile, retroalimentación de Diagnósticos JSON y ejecución sin LLM en CLI wasma exec/run, HTTP wasma serve y Host embebido Rust SDK)"
+          alt="Diagrama del flujo de Wasma v0.6.1: Fase 1 de construcción con IA (Especificación Markdown, Agente IA + Wasma Skill, Semantic IR v1.0, Manifiesto wasma.app.yaml, Contratos WIT y Pruebas YAML) y Fase 2 determinista sin IA (wasma verify, wasma build con composición WASI HTTP/CLI, wasma test / inspect / profile, retroalimentación de Diagnósticos JSON y ejecución sin LLM en CLI wasma exec/run, HTTP wasma serve / wasmtime serve y Host embebido Rust SDK)"
           loading="lazy"
         />
       </figure>

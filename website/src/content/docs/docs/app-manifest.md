@@ -32,6 +32,7 @@ cerrada (*fail-closed*).
 | `version` | Sí | Versión SemVer de la aplicación (ej. `"0.1.0"`). |
 | `kind` | Sí | Modalidad: `cli`, `http` o `component`. |
 | `entrypoint` | Sí | Componente principal (`component`), `world` WIT opcional y `function` exportada opcional. |
+| `http` | No | Perfil HTTP aditivo (`v0.6.1+`): `mode` (`function` por defecto o `wasi-http`), `routes` con bindings declarativos (`body`, `path`, `query`, `header`) y `response` (`status`, `content_type`). |
 | `components` | Sí | Lista de componentes (`name`, `source`, `wit`, `sha256`, `depends_on`). |
 | `contracts` | No | Lista de contratos WIT expuestos o requeridos por la aplicación. |
 | `capabilities` | No | Capacidades solicitadas (`wit_interfaces`). Nunca auto-concedidas. |
@@ -42,30 +43,48 @@ cerrada (*fail-closed*).
 El parser aplica `deny_unknown_fields`: cualquier campo desconocido o mal escrito
 produce un diagnóstico accionable durante `wasma verify`.
 
-## Ejemplo de manifiesto HTTP
+## Ejemplo de manifiesto HTTP (Native WASI HTTP `v0.6.1+`)
 
 ```yaml
 manifest_version: "1.0"
-name: "pricing-api"
+name: "wasi-http-reference"
 version: "0.1.0"
 kind: http
 entrypoint:
-  component: "app"
+  component: "pricing"
   function: "compute_discount"
+http:
+  mode: wasi-http        # "function" (por defecto) o "wasi-http" (adaptador WASI HTTP determinista)
+  routes:
+    - method: POST
+      path: /discount
+      function: compute_discount
+      inputs:
+        - name: subtotal_cents
+          source: body   # body | path | query | header
+          type: i32
+        - name: discount_cents
+          source: body
+          type: i32
+      response:
+        status: 200
+        content_type: application/json
 components:
-  - name: "app"
+  - name: "pricing"
     source: "component.json"
 limits:
-  fuel: 100000
+  fuel: 2000000
   max_memory_bytes: 16777216
   timeout_ms: 5000
   max_external_calls: 0
   max_input_bytes: 65536
   max_output_bytes: 65536
-  max_concurrency: 4
+  max_concurrency: 16
 tests:
   - "tests/suite.yaml"
 ```
+
+Si omites el bloque `http:`, el manifiesto sigue funcionando en modo `function` con 100% de compatibilidad retroactiva.
 
 ## Ejemplo de manifiesto CLI
 
@@ -114,9 +133,14 @@ wasma serve wasma.app.yaml --bind 127.0.0.1:8080  # para kind: http
 ```
 
 Tanto `wasma exec` como `wasma serve` resuelven automáticamente el artefacto
-compilado en `dist/<component>.wasm` (o `<component>.wasm`) y aplican las cuotas
-de `limits` declaradas en el manifiesto salvo que se sobrescriban explícitamente
-por bandera (`--fuel`, `--max-memory-bytes`, etc.).
+compilado en `dist/<component>.wasm` (o `dist/<app>.wasi-http.wasm` cuando
+`http.mode: wasi-http`) y verifican su hash SHA-256 contra
+`dist/<app>.integrity.json` antes de aceptar tráfico.
+
+En `wasma serve` rige la precedencia **`strictest-wins` (`min(manifest, flag)`)**:
+los flags CLI (`--fuel`, `--max-memory-bytes`, `--max-request-bytes`,
+`--max-concurrency`, `--socket-timeout-ms`) pueden restringir los límites del
+manifiesto, pero **nunca debilitarlos**.
 
 ## Siguientes pasos
 

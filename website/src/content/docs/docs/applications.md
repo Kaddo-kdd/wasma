@@ -27,9 +27,11 @@ de comandos, Wasma separa la aplicación en tres capas:
 flowchart LR
     M["wasma.app.yaml<br/>(Manifiesto + Límites)"] --> B["wasma build"]
     IR["component.json<br/>(Semantic IR v1.0)"] --> B
-    B --> W["app.wasm<br/>(Artefacto verificable)"]
-    W --> CLI["wasma exec / run<br/>(Modalidad CLI)"]
-    W --> HTTP["wasma serve<br/>(Modalidad HTTP/1.1)"]
+    B --> W["pricing.wasm<br/>(Núcleo puro)"]
+    B --> WH["app.wasi-http.wasm<br/>(wasi:http/incoming-handler)"]
+    B --> WC["app.wasi-cli.wasm<br/>(wasi:cli/run)"]
+    WC --> CLI["wasma exec / wasmtime run<br/>(Modalidad CLI)"]
+    WH --> HTTP["wasma serve / wasmtime serve<br/>(Modalidad WASI HTTP)"]
     W --> HOST["Host Rust embebido<br/>(wasma-runtime)"]
 ```
 
@@ -41,9 +43,9 @@ embebido.
 
 | Modalidad | Manifiesto (`kind`) | Cómo se ejecuta | Aislamiento y frontera |
 | --- | --- | --- | --- |
-| **HTTP** | `http` | `wasma serve` (`HttpAppHost` + `HttpRouter`) | Un `Store` efímero de Wasmtime por solicitud HTTP; límites de `fuel`, memoria y tamaño de body; política SSRF *deny-by-default* para llamadas salientes. |
-| **CLI (contrato Semantic IR)** | `cli` | `wasma exec wasma.app.yaml -- <args>` o `wasma run` | Un `Store` efímero por invocación; argumentos tipados según contrato; sin acceso implícito a red, entorno ni disco. |
-| **CLI (WASI Command)** | `cli` | `wasma exec app.wasm [flags] -- <args>` | Ejecuta `wasi:cli/run@0.2.0` bajo política *deny-by-default*: `stdio`, `--env` y `--dir` (con protección anti-*path traversal*) se conceden solo si se autorizan explícitamente. |
+| **Native WASI HTTP (`v0.6.1+`)** | `http` (`http.mode: wasi-http`) | `wasma serve` (`hyper` 1.x + `tokio` + `WasiHttpHost`) o `wasmtime serve` | Compone deterministamente `dist/<app>.wasi-http.wasm` (`wasi:http/incoming-handler@0.2.0`) sobre el core puro; `Store` efímero por solicitud, verificación SHA-256 al arranque, `/healthz` vs `/readyz` y guards SSRF/DNS/redirecciones para llamadas salientes. |
+| **Function-based HTTP** | `http` (`http.mode: function`, defecto) | `wasma serve` (`HttpAppHost` + `HttpRouter`) | Un `Store` efímero por solicitud HTTP; bindings declarativos `body`, `path` (`:param`/`{param}`), `query` y `header`; límites `strictest-wins` (`min(manifest, flag)`). |
+| **CLI (contrato Semantic IR / WASI Command)** | `cli` | `wasma exec wasma.app.yaml -- <args>` o `wasma exec dist/<app>.wasi-cli.wasm --allow-stdio --allow-env -- <args>` | Compone `dist/<app>.wasi-cli.wasm` (`wasi:cli/run@0.2.0`) reutilizando el mismo core puro; política *deny-by-default* para `stdio`, `--env` y `--dir` (anti-*path traversal*). |
 
 ## Límites de recursos complementarios
 

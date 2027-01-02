@@ -1,0 +1,15 @@
+manifest_version: "1.0"
+name: "wasi-cli-reference"
+version: "0.1.0"
+kind: cli
+entrypoint:
+  component: "pricing"
+  function: "compute_discount"
+components:
+  - name: "pricing"
+    source: "component.json"
+limits:
+  fuel: 2000000
+  max_memory_bytes: 16777216
+tests:
+  - "tests/suite.yaml"

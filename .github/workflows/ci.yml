@@ -154,3 +154,57 @@ jobs:
       - name: Build and smoke-test real Docker container (WI-034 AC-07)
         shell: bash
         run: bash examples/aws-container-api/smoke-test.sh
+
+  example-wasi-http-interop:
+    name: examples / wasi-http-reference-app wasmtime serve + Docker interop (ubuntu-latest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust toolchain (per rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.85.0
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build wasma CLI binary
+        run: cargo build --locked -p wasma-cli --bin wasma --all-features
+
+      - name: Install external WASI HTTP host (wasmtime CLI v29.0.1)
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://github.com/bytecodealliance/wasmtime/releases/download/v29.0.1/wasmtime-v29.0.1-x86_64-linux.tar.xz" -o /tmp/wasmtime.tar.xz
+          tar -xJf /tmp/wasmtime.tar.xz -C /tmp
+          sudo install -m 0755 /tmp/wasmtime-v29.0.1-x86_64-linux/wasmtime /usr/local/bin/wasmtime
+          wasmtime --version
+
+      - name: Verify cross-host interoperability on external wasmtime serve (WI-037 AC-01)
+        shell: bash
+        run: |
+          set -euo pipefail
+          WASMA_BIN="${PWD}/target/debug/wasma"
+          WORK="$(mktemp -d)"
+          trap 'kill "${WT_PID:-}" 2>/dev/null || true; rm -rf "${WORK}"' EXIT
+          cp examples/wasi-http-reference-app/wasma.app.yaml examples/wasi-http-reference-app/component.json "${WORK}/"
+          cp -r examples/wasi-http-reference-app/tests "${WORK}/tests"
+          "${WASMA_BIN}" verify "${WORK}/wasma.app.yaml"
+          "${WASMA_BIN}" build "${WORK}/wasma.app.yaml" --output "${WORK}/dist"
+          "${WASMA_BIN}" test --component "${WORK}/dist/pricing.wasm" --suite "${WORK}/tests/suite.yaml"
+
+          wasmtime serve -S common --addr 127.0.0.1:18083 "${WORK}/dist/wasi-http-reference.wasi-http.wasm" &
+          WT_PID=$!
+          sleep 2
+          RESP="$(curl -fsS -X POST -H "Content-Type: application/json" -d '[2000,150]' http://127.0.0.1:18083/discount)"
+          echo "wasmtime serve POST /discount -> ${RESP}"
+          echo "${RESP}" | grep -q '{"result":1850}'
+          BAD_CODE="$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -d '[]' http://127.0.0.1:18083/discount)"
+          echo "wasmtime serve POST [] -> HTTP ${BAD_CODE}"
+          test "${BAD_CODE}" = "400"
+
+      - name: Build and smoke-test reference app real Docker container (WI-037 AC-05)
+        shell: bash
+        run: WASMA_BIN="${PWD}/target/debug/wasma" bash examples/wasi-http-reference-app/smoke-test.sh

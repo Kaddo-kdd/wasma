@@ -1,0 +1,28 @@
+suite: "wasi-http-reference-acceptance"
+spec_version: 1
+cases:
+  - id: "normal_discount"
+    requirement: "REQ-PRICE-01"
+    function: "compute_discount"
+    args: [2000, 150]
+    expected: 1850
+  - id: "exact_zero_balance"
+    requirement: "REQ-PRICE-01"
+    function: "compute_discount"
+    args: [500, 500]
+    expected: 0
+  - id: "discount_exceeds_subtotal_clamps_to_zero"
+    requirement: "REQ-PRICE-02"
+    function: "compute_discount"
+    args: [500, 900]
+    expected: 0
+  - id: "negative_subtotal_returns_zero"
+    requirement: "REQ-PRICE-03"
+    function: "compute_discount"
+    args: [-100, 50]
+    expected: 0
+  - id: "negative_discount_ignored"
+    requirement: "REQ-PRICE-04"
+    function: "compute_discount"
+    args: [1000, -50]
+    expected: 1000

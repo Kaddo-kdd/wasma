@@ -736,7 +736,7 @@ fn bind_route_args(
                         return Err((
                             400,
                             format!(
-                                "{{\"error\":\"E_MISSING_FIELD\",\"field\":\"{}\"}}",
+                                "{{\"error\":\"E_INVALID_REQUEST_ARGS\",\"field\":\"{}\"}}",
                                 inp.name
                             ),
                         ));

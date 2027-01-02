@@ -21,6 +21,19 @@ http:
       response:
         status: 200
         content_type: application/json
+    - method: GET
+      path: /discount/{subtotal_cents}/{discount_cents}
+      function: compute_discount
+      inputs:
+        - name: subtotal_cents
+          source: path
+          type: i32
+        - name: discount_cents
+          source: path
+          type: i32
+      response:
+        status: 200
+        content_type: application/json
 components:
   - name: "pricing"
     source: "component.json"

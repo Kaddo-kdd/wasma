@@ -65,9 +65,17 @@ adicionales en la frontera del host:
   `--max-output-bytes`, `--max-concurrency`, `--socket-timeout-ms`,
   `--max-external-calls`) pueden restringir aún más los
   límites declarados en `wasma.app.yaml`, pero **nunca debilitarlos**.
-- **Verificación SHA-256 al arranque:** antes de abrir el puerto de escucha,
-  `wasma serve` valida el digest SHA-256 del artefacto `.wasm` contra el
-  manifiesto y `dist/<app>.integrity.json`, rechazando binarios alterados.
+- **Perfil estricto de producción (`--strict`, `ADR-024`):** antes de abrir el
+  puerto de escucha, `wasma serve --strict` exige un `.integrity.json` válido (o
+  `--expected-sha256`), verifica el SHA-256 de **todos** los artefactos de la
+  aplicación (evitando TOCTOU al cargar desde el mismo buffer verificado),
+  prohíbe flags inseguros como `--allow-private-outbound` y admite verificación
+  opcional de autenticidad criptográfica Minisign (`--signature` + `--public-key`).
+- **Probes de ciclo de vida, drenaje y logs sanitizados:** separa `/healthz`
+  (liveness), `/startupz` (startup), `/readyz` (`503 draining` al recibir
+  `SIGTERM`/`SIGINT`) y `/metrics` (contadores JSON). Los logs JSON incluyen
+  `request_id` e `invocation_id` y redactan automáticamente parámetros sensibles
+  (`token`, `key`, `secret`, `password`) como `[REDACTED]`.
 - **Conexiones acotadas desde `accept()`:** semáforos explícitos de conexiones
   y ejecuciones sobre `hyper` 1.x + `tokio` devuelven `503` bajo saturación sin
   creación ilimitada de hilos OS.

@@ -280,6 +280,55 @@ pub struct ServeArgs {
     )]
     pub mode: ServeMode,
 
+    /// Strict production profile: require valid integrity manifest / SHA-256 verification of all
+    /// application artifacts and disallow insecure development overrides (`WI-041` / `ADR-024`).
+    #[arg(
+        long,
+        default_value_t = false,
+        help = "Strict production profile: require SHA-256 verification of all artifacts and reject unsafe flags"
+    )]
+    pub strict: bool,
+
+    /// Optional explicit SHA-256 hex digest for the served artifact (`WI-041`).
+    #[arg(
+        long,
+        value_name = "SHA256",
+        help = "Expected SHA-256 hex digest for the served component"
+    )]
+    pub expected_sha256: Option<String>,
+
+    /// Optional explicit path to an `.integrity.json` manifest (`WI-041`).
+    #[arg(
+        long,
+        value_name = "PATH",
+        help = "Explicit path to the application .integrity.json manifest"
+    )]
+    pub integrity_manifest: Option<PathBuf>,
+
+    /// Optional Minisign signature file (`.minisig`) for cryptographic origin authenticity (`WI-041`).
+    #[arg(
+        long,
+        value_name = "PATH",
+        help = "Path to Minisign signature (.minisig) verifying artifact origin authenticity"
+    )]
+    pub signature: Option<PathBuf>,
+
+    /// Minisign Ed25519 public key (base64 string or `.pub` file) used with `--signature` (`WI-041`).
+    #[arg(
+        long,
+        value_name = "KEY_OR_PATH",
+        help = "Minisign Ed25519 public key (base64 or .pub path) for --signature verification"
+    )]
+    pub public_key: Option<String>,
+
+    /// Graceful shutdown drain deadline in milliseconds after SIGTERM/SIGINT (`WI-041`).
+    #[arg(
+        long,
+        default_value_t = 10_000,
+        help = "Graceful shutdown drain deadline in milliseconds after SIGTERM/SIGINT"
+    )]
+    pub shutdown_grace_ms: u64,
+
     /// Optional maximum number of requests to serve before exiting cleanly.
     #[arg(
         long,
@@ -495,6 +544,7 @@ pub struct PublishArgs {
 }
 
 /// Dispatches parsed CLI commands to their respective implementations.
+#[allow(clippy::too_many_lines)]
 #[must_use]
 pub fn dispatch(cli: Cli) -> CliExitCode {
     match cli.command {
@@ -573,6 +623,12 @@ pub fn dispatch(cli: Cli) -> CliExitCode {
                 max_external_calls: args.max_external_calls,
                 allow_private_outbound: args.allow_private_outbound,
                 tls_ca_cert: args.tls_ca_cert,
+                strict: args.strict,
+                expected_sha256: args.expected_sha256,
+                integrity_manifest: args.integrity_manifest,
+                signature: args.signature,
+                public_key: args.public_key,
+                shutdown_grace_ms: args.shutdown_grace_ms,
             },
             cli.format,
         ),

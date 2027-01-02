@@ -19,9 +19,9 @@ decisions:
   - ADR-020
   - ADR-021
   - ADR-022
-candidate_adrs:
-  - ADR-023 (Typed multi-route adapter contract & minimal experimental IR extensions)
-  - ADR-024 (Strict production integrity profile & liveness/readiness/startup lifecycle)
+  - ADR-023
+  - ADR-024
+candidate_adrs: []
 related_initiatives:
   - INI-041
   - INI-042

@@ -82,5 +82,5 @@ INI-040 (`WI-032`), INI-041 (`WI-036`), INI-042 (`WI-033`), INI-036, WI-030, ADR
 - **WI-CANDIDATE-005** (`feature` / `K2` → **`WI-028`**, **`WI-030`**, `completed`, histórico): Línea base `run_http_test_suite` y `wasma serve` cloud-readiness inicial.
 - **Consolidación `M7` / `EP-023` (2027-01-02):**
   - **`WI-039`** (`feature` / `K4`, **`completed`**, P0, `ADR-022`): Runtime Cancellation & Resource Budget Enforcement — `AbortOnDrop`, `engine.increment_epoch()`, cancelación de tareas salientes al hacer drop del estado, límites en streaming (`http_body_util::Limited`), `max_output_bytes`, presupuestos acumulados y pruebas de cero tareas huérfanas (`wi039_cancellation_and_budgets_test`, `wi038_wi039_cli_e2e_test`).
-  - **`WI-041`** (`feature` / `K3`, `ready`, P1): Application Integrity & Production Lifecycle Hardening (dep: `WI-034`, `WI-039`).
+  - **`WI-041`** (`feature` / `K3`, **`completed`**, P1, `ADR-024`): Application Integrity & Production Lifecycle Hardening — perfil `--strict` verificando todos los artefactos en `.integrity.json`, soporte opcional Minisign, `/startupz`, `/readyz` (`503 draining`), `/metrics` y sanitización de logs (`wi041_strict_integrity_lifecycle_test`).
   - **`WI-042`** (`spike` / `K3`, `ready`, P1): Cross-Runtime Performance & Scalability Benchmarks — Wasma dual-mode vs Wasmtime, Fastify y Axum (dep: `WI-038`..`WI-041`).

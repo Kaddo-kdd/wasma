@@ -633,10 +633,13 @@ fn build_application_manifest(
 
         if comp.name == manifest.entrypoint.component {
             if let Some(expected_fn) = manifest.entrypoint.function.as_deref() {
-                let found = inspection
-                    .functions
-                    .iter()
-                    .any(|f| f.full_name == expected_fn || f.name == expected_fn);
+                let expected_kebab = expected_fn.replace('_', "-");
+                let found = inspection.functions.iter().any(|f| {
+                    f.full_name == expected_fn
+                        || f.name == expected_fn
+                        || f.full_name == expected_kebab
+                        || f.name == expected_kebab
+                });
                 if !found {
                     let diag = Diagnostic {
                         code: "E_ENTRYPOINT_FUNCTION_NOT_FOUND".to_string(),
@@ -682,18 +685,12 @@ fn build_application_manifest(
             exported_functions,
         });
 
-        // Deterministic WASI adapter composition (WI-036):
+        // Deterministic WASI adapter composition (WI-036 / WI-040 / ADR-023):
         // - For `kind: http` with `http.mode: wasi-http`, compose `dist/<app>.wasi-http.wasm`
-        //   exporting `wasi:http/incoming-handler@0.2.0` over this pure business component.
-        // - For `kind: cli` with `entrypoint.function`, compose `dist/<app>.wasi-cli.wasm`
-        //   exporting `wasi:cli/run@0.2.0` over this exact same pure business component.
+        //   supporting multi-route dispatch, typed inputs (body/path/query/header), and strict JSON.
+        // - For `kind: cli` with `cli.commands` or `entrypoint.function`, compose `dist/<app>.wasi-cli.wasm`
+        //   supporting subcommands, positional args, typed options, and `--help`.
         if comp.name == manifest.entrypoint.component {
-            let adapter_fn = manifest
-                .http
-                .as_ref()
-                .and_then(|h| h.routes.first().map(|r| r.function.as_str()))
-                .or(manifest.entrypoint.function.as_deref());
-
             let wants_wasi_http = manifest.kind == ApplicationKind::Http
                 && manifest
                     .http
@@ -701,24 +698,115 @@ fn build_application_manifest(
                     .is_some_and(|h| h.mode == HttpProfileMode::WasiHttp);
 
             if wants_wasi_http {
-                let Some(fn_name) = adapter_fn else {
-                    return emit_error(
-                        format,
-                        "http.mode 'wasi-http' requires either entrypoint.function or at least one route in http.routes",
-                        CliExitCode::DomainFailure,
-                    );
-                };
-                let composed = match wasma_compiler::compose_wasi_http_adapter(&wasm_bytes, fn_name)
-                {
-                    Ok(bytes) => bytes,
-                    Err(err) => {
+                let http_routes = manifest
+                    .http
+                    .as_ref()
+                    .map_or(&[][..], |h| h.routes.as_slice());
+
+                let composed = if http_routes.is_empty() {
+                    let Some(fn_name) = manifest.entrypoint.function.as_deref() else {
                         return emit_error(
                             format,
-                            &format!("Failed to compose WASI HTTP adapter for '{fn_name}': {err}"),
+                            "http.mode 'wasi-http' requires either entrypoint.function or at least one route in http.routes",
                             CliExitCode::DomainFailure,
                         );
+                    };
+                    match wasma_compiler::compose_wasi_http_adapter(&wasm_bytes, fn_name) {
+                        Ok(bytes) => bytes,
+                        Err(err) => {
+                            return emit_error(
+                                format,
+                                &format!(
+                                    "Failed to compose WASI HTTP adapter for '{fn_name}': {err}"
+                                ),
+                                CliExitCode::DomainFailure,
+                            );
+                        }
+                    }
+                } else {
+                    let mut adapter_routes = Vec::with_capacity(http_routes.len());
+                    for r in http_routes {
+                        let mut inputs = Vec::with_capacity(r.inputs.len());
+                        for inp in &r.inputs {
+                            let ty_str = inp.ty.as_deref().unwrap_or("i32");
+                            let ty = match wasma_compiler::AdapterScalarType::parse(ty_str) {
+                                Ok(t) => t,
+                                Err(err) => {
+                                    return emit_error(
+                                        format,
+                                        &format!(
+                                            "Route '{} {}' input '{}': {err}",
+                                            r.method, r.path, inp.name
+                                        ),
+                                        CliExitCode::DomainFailure,
+                                    );
+                                }
+                            };
+                            let src = match inp.source {
+                                wasma_runtime::HttpInputSource::Body => "body",
+                                wasma_runtime::HttpInputSource::Path => "path",
+                                wasma_runtime::HttpInputSource::Query => "query",
+                                wasma_runtime::HttpInputSource::Header => "header",
+                            };
+                            inputs.push(wasma_compiler::HttpAdapterInput {
+                                source: src.to_string(),
+                                name: inp.name.clone(),
+                                ty,
+                            });
+                        }
+                        let fn_kebab = r.function.replace('_', "-");
+                        let return_type = inspection
+                            .functions
+                            .iter()
+                            .find(|f| {
+                                f.name == r.function
+                                    || f.full_name == r.function
+                                    || f.name == fn_kebab
+                                    || f.full_name == fn_kebab
+                            })
+                            .and_then(|f| f.results.first().map(String::as_str))
+                            .and_then(|res| match res.trim() {
+                                "i32" | "s32" => Some(wasma_compiler::AdapterScalarType::I32),
+                                "i64" | "s64" => Some(wasma_compiler::AdapterScalarType::I64),
+                                "bool" => Some(wasma_compiler::AdapterScalarType::Bool),
+                                _ => None,
+                            });
+                        let status = r
+                            .response
+                            .as_ref()
+                            .and_then(|resp| resp.status)
+                            .unwrap_or(200);
+                        let content_type = r
+                            .response
+                            .as_ref()
+                            .and_then(|resp| resp.content_type.clone())
+                            .unwrap_or_else(|| "application/json".to_string());
+                        adapter_routes.push(wasma_compiler::HttpAdapterRoute {
+                            method: r.method.clone(),
+                            path: r.path.clone(),
+                            function: r.function.clone(),
+                            inputs,
+                            return_type,
+                            status,
+                            content_type,
+                            strict_body: r.strict_body.unwrap_or(true),
+                        });
+                    }
+                    match wasma_compiler::compose_wasi_http_routes_adapter(
+                        &wasm_bytes,
+                        &adapter_routes,
+                    ) {
+                        Ok(bytes) => bytes,
+                        Err(err) => {
+                            return emit_error(
+                                format,
+                                &format!("Failed to compose multi-route WASI HTTP adapter: {err}"),
+                                CliExitCode::DomainFailure,
+                            );
+                        }
                     }
                 };
+
                 let adapter_name = format!("{}.wasi-http", manifest.name);
                 let adapter_path = out_dir.join(format!("{adapter_name}.wasm"));
                 if let Err(err) = std::fs::write(&adapter_path, &composed) {
@@ -734,39 +822,119 @@ fn build_application_manifest(
                 let adapter_sha = wasma_compiler::sha256_hex(&composed);
                 built_components.push(BuiltComponentArtifact {
                     name: adapter_name,
-                    source: format!("adapter:wasi-http({}:{})", comp.name, fn_name),
+                    source: format!(
+                        "adapter:wasi-http({}:{} routes)",
+                        comp.name,
+                        http_routes.len().max(1)
+                    ),
                     artifact_path: adapter_path.display().to_string(),
                     size_bytes: composed.len(),
                     sha256: adapter_sha,
                     exported_functions: vec!["wasi:http/incoming-handler@0.2.0#handle".to_string()],
                 });
             } else if manifest.kind == ApplicationKind::Cli {
-                if let Some(fn_name) = manifest.entrypoint.function.as_deref() {
-                    if let Ok(composed) =
-                        wasma_compiler::compose_wasi_cli_adapter(&wasm_bytes, fn_name)
-                    {
-                        let adapter_name = format!("{}.wasi-cli", manifest.name);
-                        let adapter_path = out_dir.join(format!("{adapter_name}.wasm"));
-                        if let Err(err) = std::fs::write(&adapter_path, &composed) {
-                            return emit_error(
-                                format,
-                                &format!(
-                                    "Failed to write WASI CLI adapter '{}': {err}",
-                                    adapter_path.display()
-                                ),
-                                CliExitCode::UsageOrIoError,
-                            );
+                let cli_cmds = manifest
+                    .cli
+                    .as_ref()
+                    .map_or(&[][..], |c| c.commands.as_slice());
+
+                let composed_opt = if !cli_cmds.is_empty() {
+                    let mut adapter_cmds = Vec::with_capacity(cli_cmds.len());
+                    for c in cli_cmds {
+                        let mut args = Vec::with_capacity(c.args.len());
+                        for a in &c.args {
+                            let ty_str = a.ty.as_deref().unwrap_or("i32");
+                            let ty = match wasma_compiler::AdapterScalarType::parse(ty_str) {
+                                Ok(t) => t,
+                                Err(err) => {
+                                    return emit_error(
+                                        format,
+                                        &format!(
+                                            "CLI command '{}' arg '{}': {err}",
+                                            c.name, a.name
+                                        ),
+                                        CliExitCode::DomainFailure,
+                                    );
+                                }
+                            };
+                            let is_option = a.kind == wasma_runtime::CliArgKind::Option;
+                            let required = a.required.unwrap_or(!is_option && a.default.is_none());
+                            args.push(wasma_compiler::CliAdapterArg {
+                                is_option,
+                                name: a.name.clone(),
+                                ty,
+                                required,
+                                default: a.default.clone(),
+                            });
                         }
-                        let adapter_sha = wasma_compiler::sha256_hex(&composed);
-                        built_components.push(BuiltComponentArtifact {
-                            name: adapter_name,
-                            source: format!("adapter:wasi-cli({}:{})", comp.name, fn_name),
-                            artifact_path: adapter_path.display().to_string(),
-                            size_bytes: composed.len(),
-                            sha256: adapter_sha,
-                            exported_functions: vec!["wasi:cli/run@0.2.0#run".to_string()],
+                        let fn_kebab = c.function.replace('_', "-");
+                        let return_type = inspection
+                            .functions
+                            .iter()
+                            .find(|f| {
+                                f.name == c.function
+                                    || f.full_name == c.function
+                                    || f.name == fn_kebab
+                                    || f.full_name == fn_kebab
+                            })
+                            .and_then(|f| f.results.first().map(String::as_str))
+                            .and_then(|res| match res.trim() {
+                                "i32" | "s32" => Some(wasma_compiler::AdapterScalarType::I32),
+                                "i64" | "s64" => Some(wasma_compiler::AdapterScalarType::I64),
+                                "bool" => Some(wasma_compiler::AdapterScalarType::Bool),
+                                _ => None,
+                            });
+                        adapter_cmds.push(wasma_compiler::CliAdapterCommand {
+                            name: c.name.clone(),
+                            description: c.description.clone().unwrap_or_default(),
+                            function: c.function.clone(),
+                            args,
+                            return_type,
                         });
                     }
+                    match wasma_compiler::compose_wasi_cli_commands_adapter(
+                        &wasm_bytes,
+                        &adapter_cmds,
+                    ) {
+                        Ok(bytes) => Some((bytes, format!("{} commands", cli_cmds.len()))),
+                        Err(err) => {
+                            return emit_error(
+                                format,
+                                &format!("Failed to compose multi-command WASI CLI adapter: {err}"),
+                                CliExitCode::DomainFailure,
+                            );
+                        }
+                    }
+                } else if let Some(fn_name) = manifest.entrypoint.function.as_deref() {
+                    wasma_compiler::compose_wasi_cli_adapter(&wasm_bytes, fn_name)
+                        .ok()
+                        .map(|bytes| (bytes, fn_name.to_string()))
+                } else {
+                    None
+                };
+
+                if let Some((composed, label)) = composed_opt {
+                    let adapter_name = format!("{}.wasi-cli", manifest.name);
+                    let adapter_path = out_dir.join(format!("{adapter_name}.wasm"));
+                    if let Err(err) = std::fs::write(&adapter_path, &composed) {
+                        return emit_error(
+                            format,
+                            &format!(
+                                "Failed to write WASI CLI adapter '{}': {err}",
+                                adapter_path.display()
+                            ),
+                            CliExitCode::UsageOrIoError,
+                        );
+                    }
+                    let adapter_sha = wasma_compiler::sha256_hex(&composed);
+                    built_components.push(BuiltComponentArtifact {
+                        name: adapter_name,
+                        source: format!("adapter:wasi-cli({}:{label})", comp.name),
+                        artifact_path: adapter_path.display().to_string(),
+                        size_bytes: composed.len(),
+                        sha256: adapter_sha,
+                        exported_functions: vec!["wasi:cli/run@0.2.0#run".to_string()],
+                    });
                 }
             }
         }

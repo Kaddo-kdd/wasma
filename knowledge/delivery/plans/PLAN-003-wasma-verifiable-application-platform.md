@@ -125,6 +125,8 @@ references:
   - knowledge/tech/decisions/ADR-020-arquitectura-http-dual-y-reconciliacion-wasi-http.md
   - knowledge/tech/decisions/ADR-021-transporte-http-https-saliente-hyper-rustls.md
   - knowledge/tech/decisions/ADR-022-cancelacion-efectiva-y-presupuestos-runtime.md
+  - knowledge/tech/decisions/ADR-023-adaptadores-wasi-multiruta-y-cli-tipados.md
+  - knowledge/tech/decisions/ADR-024-perfil-estricto-integridad-ciclo-vida-produccion.md
   - knowledge/tech/application-ir-traceability-matrix.md
 ---
 

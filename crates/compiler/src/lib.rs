@@ -24,7 +24,11 @@ pub mod codegen;
 pub mod context;
 pub mod hash;
 
-pub use adapter::{compose_wasi_cli_adapter, compose_wasi_http_adapter};
+pub use adapter::{
+    AdapterScalarType, CliAdapterArg, CliAdapterCommand, HttpAdapterInput, HttpAdapterRoute,
+    compose_wasi_cli_adapter, compose_wasi_cli_commands_adapter, compose_wasi_http_adapter,
+    compose_wasi_http_routes_adapter,
+};
 pub use codegen::{
     compile_ir_to_wasm, compile_ir_to_wasm_with_context, print_wasm_to_wat, validate_wasm_bytes,
 };

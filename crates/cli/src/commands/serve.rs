@@ -37,7 +37,7 @@ use wasma_runtime::{
 };
 
 use crate::commands::exec::resolve_manifest_wasm;
-use crate::commands::run::compute_sha256_hex;
+use crate::commands::run::{compute_sha256_hex, load_minisign_public_key, load_minisign_signature};
 use crate::output::{CliDiagnostic, CliExitCode, ErrorCategory, OutputFormat, emit_diagnostic};
 
 /// Default concurrent request limit when neither `--max-concurrency` nor manifest specifies one.
@@ -153,6 +153,12 @@ pub struct ServeOptions {
     pub max_external_calls: Option<u32>,
     pub allow_private_outbound: bool,
     pub tls_ca_cert: Option<std::path::PathBuf>,
+    pub strict: bool,
+    pub expected_sha256: Option<String>,
+    pub integrity_manifest: Option<std::path::PathBuf>,
+    pub signature: Option<std::path::PathBuf>,
+    pub public_key: Option<String>,
+    pub shutdown_grace_ms: u64,
 }
 
 /// `strictest-wins` limit resolution (`WI-034` / `ADR-020`):
@@ -234,70 +240,336 @@ impl hyper::rt::Write for TokioIo {
     }
 }
 
-/// Verifies startup SHA-256 integrity of the loaded WASM artifact against:
-/// 1. Explicit `sha256` declared in `wasma.app.yaml` component entry, and
-/// 2. Adjacent `<manifest_name>.integrity.json` (emitted by `wasma build wasma.app.yaml`).
+/// Verifies startup SHA-256 integrity (and optional Minisign origin authenticity) of the loaded
+/// WASM artifact and — in `--strict` mode — ALL artifacts listed in `<app>.integrity.json`
+/// (`WI-034` / `WI-041` / `ADR-024`).
+///
+/// The served component bytes are verified directly from the in-memory `bytes` buffer to prevent
+/// TOCTOU drift between integrity verification and `Engine::load_component`.
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn verify_startup_integrity(
     wasm_path: &Path,
     bytes: &[u8],
     expected_from_manifest: Option<&str>,
+    explicit_expected_sha256: Option<&str>,
+    explicit_integrity_manifest: Option<&Path>,
     app_name: &str,
     component_name: Option<&str>,
-) -> Result<String, String> {
+    strict: bool,
+    signature_path: Option<&Path>,
+    public_key: Option<&str>,
+) -> Result<(String, bool), (&'static str, String)> {
     let actual = compute_sha256_hex(bytes);
 
     if let Some(expected) = expected_from_manifest {
         if !actual.eq_ignore_ascii_case(expected.trim()) {
-            return Err(format!(
-                "Startup SHA-256 integrity mismatch for '{}': expected {}, computed {}",
-                wasm_path.display(),
-                expected.trim(),
-                actual
+            return Err((
+                "E_INTEGRITY_MISMATCH",
+                format!(
+                    "Startup SHA-256 integrity mismatch for '{}': expected {}, computed {}",
+                    wasm_path.display(),
+                    expected.trim(),
+                    actual
+                ),
             ));
         }
     }
 
-    // Check adjacent `<app_name>.integrity.json` in the same directory as the built `.wasm`.
-    if let (Some(parent), Some(comp_name)) = (wasm_path.parent(), component_name) {
-        let integrity_path = parent.join(format!("{app_name}.integrity.json"));
-        if integrity_path.is_file() {
-            let content = std::fs::read_to_string(&integrity_path).map_err(|e| {
+    if let Some(expected) = explicit_expected_sha256 {
+        if !actual.eq_ignore_ascii_case(expected.trim()) {
+            return Err((
+                "E_INTEGRITY_MISMATCH",
                 format!(
-                    "Failed to read integrity manifest '{}': {e}",
-                    integrity_path.display()
-                )
-            })?;
-            let parsed: serde_json::Value = serde_json::from_str(&content).map_err(|e| {
-                format!(
-                    "Malformed integrity manifest '{}': {e}",
-                    integrity_path.display()
-                )
-            })?;
-            if let Some(components) = parsed.get("components").and_then(|v| v.as_array()) {
-                for entry in components {
-                    let name_matches = entry
-                        .get("name")
-                        .and_then(|n| n.as_str())
-                        .is_some_and(|n| n == comp_name);
-                    if name_matches {
-                        if let Some(expected_hash) = entry.get("sha256").and_then(|h| h.as_str()) {
-                            if !actual.eq_ignore_ascii_case(expected_hash.trim()) {
-                                return Err(format!(
-                                    "Startup integrity check failed against '{}': component '{}' expected sha256 {}, computed {}",
-                                    integrity_path.display(),
-                                    comp_name,
-                                    expected_hash.trim(),
-                                    actual
-                                ));
-                            }
-                        }
-                    }
-                }
-            }
+                    "Startup SHA-256 mismatch against --expected-sha256 for '{}': expected {}, computed {}",
+                    wasm_path.display(),
+                    expected.trim(),
+                    actual
+                ),
+            ));
         }
     }
 
-    Ok(actual)
+    // Resolve integrity manifest path: explicit `--integrity-manifest` or adjacent `<app>.integrity.json`.
+    let integrity_path_opt = explicit_integrity_manifest
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            wasm_path
+                .parent()
+                .map(|p| p.join(format!("{app_name}.integrity.json")))
+        });
+
+    let mut verified_against_integrity_manifest = false;
+    if let Some(integrity_path) = integrity_path_opt {
+        if integrity_path.is_file() {
+            let content = std::fs::read_to_string(&integrity_path).map_err(|e| {
+                (
+                    "E_INTEGRITY_MANIFEST_INVALID",
+                    format!(
+                        "Failed to read integrity manifest '{}': {e}",
+                        integrity_path.display()
+                    ),
+                )
+            })?;
+            let parsed: serde_json::Value = serde_json::from_str(&content).map_err(|e| {
+                (
+                    "E_INTEGRITY_MANIFEST_INVALID",
+                    format!(
+                        "Malformed integrity manifest '{}': {e}",
+                        integrity_path.display()
+                    ),
+                )
+            })?;
+            let Some(components) = parsed.get("components").and_then(|v| v.as_array()) else {
+                return Err((
+                    "E_INTEGRITY_MANIFEST_INVALID",
+                    format!(
+                        "Integrity manifest '{}' is missing a valid 'components' array",
+                        integrity_path.display()
+                    ),
+                ));
+            };
+            if strict && components.is_empty() {
+                return Err((
+                    "E_INTEGRITY_MANIFEST_INVALID",
+                    format!(
+                        "Strict mode rejected empty 'components' array in '{}'",
+                        integrity_path.display()
+                    ),
+                ));
+            }
+
+            let mut matched_served_component = false;
+            for entry in components {
+                let Some(entry_name) = entry.get("name").and_then(|n| n.as_str()) else {
+                    if strict {
+                        return Err((
+                            "E_INTEGRITY_MANIFEST_INVALID",
+                            format!(
+                                "Integrity manifest '{}' contains a component entry without 'name'",
+                                integrity_path.display()
+                            ),
+                        ));
+                    }
+                    continue;
+                };
+                let Some(expected_hash) = entry.get("sha256").and_then(|h| h.as_str()) else {
+                    if strict {
+                        return Err((
+                            "E_INTEGRITY_MANIFEST_INVALID",
+                            format!(
+                                "Integrity manifest '{}' entry '{entry_name}' is missing 'sha256'",
+                                integrity_path.display()
+                            ),
+                        ));
+                    }
+                    continue;
+                };
+
+                let is_served = component_name.is_some_and(|cn| cn == entry_name)
+                    || wasm_path
+                        .file_stem()
+                        .and_then(|s| s.to_str())
+                        .is_some_and(|s| s == entry_name);
+
+                if is_served {
+                    matched_served_component = true;
+                    if !actual.eq_ignore_ascii_case(expected_hash.trim()) {
+                        return Err((
+                            "E_INTEGRITY_MISMATCH",
+                            format!(
+                                "Startup integrity check failed against '{}': component '{entry_name}' expected sha256 {}, computed {}",
+                                integrity_path.display(),
+                                expected_hash.trim(),
+                                actual
+                            ),
+                        ));
+                    }
+                } else if strict {
+                    // WI-041 AC-03: In strict mode, verify EVERY artifact listed in the integrity
+                    // manifest (including pure business core + sibling components), not only the entrypoint.
+                    let Some(art_path_str) = entry.get("artifact_path").and_then(|p| p.as_str())
+                    else {
+                        return Err((
+                            "E_INTEGRITY_MANIFEST_INVALID",
+                            format!(
+                                "Strict mode: integrity entry '{entry_name}' is missing 'artifact_path'"
+                            ),
+                        ));
+                    };
+                    let art_path = Path::new(art_path_str);
+                    let sibling_bytes = std::fs::read(art_path).map_err(|e| {
+                        (
+                            "E_INTEGRITY_MISMATCH",
+                            format!(
+                                "Strict mode: failed to read artifact '{}' for component '{entry_name}': {e}",
+                                art_path.display()
+                            ),
+                        )
+                    })?;
+                    let sibling_actual = compute_sha256_hex(&sibling_bytes);
+                    if !sibling_actual.eq_ignore_ascii_case(expected_hash.trim()) {
+                        return Err((
+                            "E_INTEGRITY_MISMATCH",
+                            format!(
+                                "Strict mode: integrity mismatch for component '{entry_name}' ('{}'): expected {}, computed {}",
+                                art_path.display(),
+                                expected_hash.trim(),
+                                sibling_actual
+                            ),
+                        ));
+                    }
+                }
+            }
+
+            if strict && !matched_served_component {
+                return Err((
+                    "E_INTEGRITY_MANIFEST_INVALID",
+                    format!(
+                        "Strict mode: served artifact '{}' is not listed in integrity manifest '{}'",
+                        wasm_path.display(),
+                        integrity_path.display()
+                    ),
+                ));
+            }
+            verified_against_integrity_manifest = matched_served_component;
+        } else if strict && explicit_expected_sha256.is_none() && expected_from_manifest.is_none() {
+            return Err((
+                "E_STRICT_INTEGRITY_REQUIRED",
+                format!(
+                    "Strict mode requires an integrity manifest ('{}') or explicit --expected-sha256 digest",
+                    integrity_path.display()
+                ),
+            ));
+        }
+    } else if strict && explicit_expected_sha256.is_none() && expected_from_manifest.is_none() {
+        return Err((
+            "E_STRICT_INTEGRITY_REQUIRED",
+            "Strict mode requires an integrity manifest or explicit --expected-sha256 digest"
+                .to_string(),
+        ));
+    }
+
+    if strict
+        && !verified_against_integrity_manifest
+        && explicit_expected_sha256.is_none()
+        && expected_from_manifest.is_none()
+    {
+        return Err((
+            "E_STRICT_INTEGRITY_REQUIRED",
+            "Strict mode requires verified SHA-256 integrity before accepting traffic".to_string(),
+        ));
+    }
+
+    // Optional cryptographic origin authenticity check via Minisign (distinct from SHA-256 integrity).
+    let signature_verified = match (signature_path, public_key) {
+        (Some(sig_p), Some(pk_str)) => {
+            let pk = load_minisign_public_key(pk_str).map_err(|e| ("E_SIGNATURE_INVALID", e))?;
+            let sig = load_minisign_signature(sig_p).map_err(|e| ("E_SIGNATURE_INVALID", e))?;
+            pk.verify(bytes, &sig, false).map_err(|e| {
+                (
+                    "E_SIGNATURE_INVALID",
+                    format!(
+                        "Minisign origin authenticity verification failed for '{}': {e}",
+                        wasm_path.display()
+                    ),
+                )
+            })?;
+            true
+        }
+        (Some(_), None) | (None, Some(_)) => {
+            return Err((
+                "E_SIGNATURE_CONFIG_INCOMPLETE",
+                "Both --signature and --public-key must be provided together for Minisign verification"
+                    .to_string(),
+            ));
+        }
+        (None, None) => false,
+    };
+
+    Ok((actual, signature_verified))
+}
+
+/// Sanitizes sensitive query parameters (tokens, keys, secrets, passwords) before logging (`WI-041`).
+#[must_use]
+pub fn sanitize_log_path(path: &str) -> String {
+    let Some((base, qs)) = path.split_once('?') else {
+        return path.to_string();
+    };
+    let sanitized_pairs: Vec<String> = qs
+        .split('&')
+        .map(|pair| {
+            let Some((k, v)) = pair.split_once('=') else {
+                return pair.to_string();
+            };
+            let lower = k.to_ascii_lowercase();
+            let is_sensitive = matches!(
+                lower.as_str(),
+                "token"
+                    | "access_token"
+                    | "id_token"
+                    | "api_key"
+                    | "apikey"
+                    | "key"
+                    | "secret"
+                    | "password"
+                    | "passwd"
+                    | "auth"
+                    | "authorization"
+                    | "session"
+                    | "cookie"
+            ) || lower.contains("secret")
+                || lower.contains("token")
+                || lower.contains("password");
+            if is_sensitive {
+                format!("{k}=[REDACTED]")
+            } else {
+                format!("{k}={v}")
+            }
+        })
+        .collect();
+    format!("{base}?{}", sanitized_pairs.join("&"))
+}
+
+struct ServerMetrics {
+    started_at: Instant,
+    requests_total: AtomicU64,
+    requests_rejected: AtomicU64,
+    requests_timeout: AtomicU64,
+    requests_error: AtomicU64,
+    fuel_consumed_total: AtomicU64,
+    max_latency_ms: AtomicU64,
+}
+
+impl ServerMetrics {
+    fn new() -> Self {
+        Self {
+            started_at: Instant::now(),
+            requests_total: AtomicU64::new(0),
+            requests_rejected: AtomicU64::new(0),
+            requests_timeout: AtomicU64::new(0),
+            requests_error: AtomicU64::new(0),
+            fuel_consumed_total: AtomicU64::new(0),
+            max_latency_ms: AtomicU64::new(0),
+        }
+    }
+
+    fn record(&self, status: u16, duration_ms: u64, fuel: Option<u64>) {
+        self.requests_total.fetch_add(1, Ordering::Relaxed);
+        if status == 503 || status == 413 || status == 429 {
+            self.requests_rejected.fetch_add(1, Ordering::Relaxed);
+        }
+        if status == 408 || status == 504 {
+            self.requests_timeout.fetch_add(1, Ordering::Relaxed);
+        }
+        if status >= 500 {
+            self.requests_error.fetch_add(1, Ordering::Relaxed);
+        }
+        if let Some(f) = fuel {
+            self.fuel_consumed_total.fetch_add(f, Ordering::Relaxed);
+        }
+        self.max_latency_ms
+            .fetch_max(duration_ms, Ordering::Relaxed);
+    }
 }
 
 #[cfg(unix)]
@@ -330,8 +602,11 @@ struct SharedServerState {
     exec_semaphore: Arc<Semaphore>,
     in_flight: Arc<AtomicUsize>,
     req_seq: Arc<AtomicU64>,
+    startup_complete: Arc<AtomicBool>,
     shutting_down: Arc<AtomicBool>,
+    metrics: Arc<ServerMetrics>,
     component_name: String,
+    strict_mode: bool,
     max_concurrency: usize,
     max_request_bytes: usize,
     exec_timeout: Duration,
@@ -341,6 +616,16 @@ struct SharedServerState {
 #[allow(clippy::too_many_lines)]
 #[must_use]
 pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputFormat) -> CliExitCode {
+    if opts.strict && opts.allow_private_outbound {
+        let diag = CliDiagnostic::new(
+            "serve",
+            "E_STRICT_POLICY_VIOLATION",
+            ErrorCategory::Validation,
+            "Strict production profile (--strict) forbids --allow-private-outbound",
+            CliExitCode::DomainFailure,
+        );
+        return emit_diagnostic(format, &diag, CliExitCode::DomainFailure);
+    }
     if !target_path.exists() {
         let diag = CliDiagnostic::new(
             "serve",
@@ -517,19 +802,25 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
         }
     };
 
-    // Startup SHA-256 integrity gate (AC-05): reject tampered artifacts before opening the port.
-    let artifact_sha256 = match verify_startup_integrity(
+    // Startup SHA-256 integrity & optional Minisign authenticity gate (WI-034 / WI-041 / ADR-024):
+    // rejects tampered artifacts (and missing/invalid manifests in --strict mode) before opening the port.
+    let (artifact_sha256, signature_verified) = match verify_startup_integrity(
         &wasm_path,
         &bytes,
         expected_sha256.as_deref(),
+        opts.expected_sha256.as_deref(),
+        opts.integrity_manifest.as_deref(),
         &app_label,
         entry_comp_name.as_deref(),
+        opts.strict,
+        opts.signature.as_deref(),
+        opts.public_key.as_deref(),
     ) {
-        Ok(hash) => hash,
-        Err(msg) => {
+        Ok(res) => res,
+        Err((code, msg)) => {
             let diag = CliDiagnostic::new(
                 "serve",
-                "E_INTEGRITY_MISMATCH",
+                code,
                 ErrorCategory::Validation,
                 msg,
                 CliExitCode::DomainFailure,
@@ -798,6 +1089,8 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
     };
 
     let max_requests = opts.max_requests;
+    let strict_mode = opts.strict;
+    let shutdown_grace = Duration::from_millis(opts.shutdown_grace_ms.max(100));
     let host_for_rt = Arc::clone(&host);
     let res = rt.block_on(async move {
         let host = host_for_rt;
@@ -809,23 +1102,29 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
             .local_addr()
             .map_or_else(|_| bind_addr.clone(), |a| a.to_string());
 
+        let startup_complete = Arc::new(AtomicBool::new(true));
+        let shutting_down = Arc::new(AtomicBool::new(false));
+        let in_flight = Arc::new(AtomicUsize::new(0));
+        let active_conns = Arc::new(AtomicUsize::new(0));
+        let metrics = Arc::new(ServerMetrics::new());
+
         let startup_log = serde_json::json!({
             "event": "server_started",
             "component": app_label,
             "sha256": artifact_sha256,
+            "signature_verified": signature_verified,
+            "strict_mode": strict_mode,
             "mode": host.mode_label(),
             "bind": format!("http://{bound_addr}"),
             "fuel_budget": effective_fuel,
             "max_memory_bytes": effective_max_mem,
             "max_request_bytes": max_req_bytes,
+            "max_output_bytes": max_output_bytes,
             "max_concurrency": max_concurrency,
             "socket_timeout_ms": effective_timeout_ms,
+            "shutdown_grace_ms": shutdown_grace.as_millis(),
         });
         eprintln!("{startup_log}");
-
-        let shutting_down = Arc::new(AtomicBool::new(false));
-        let in_flight = Arc::new(AtomicUsize::new(0));
-        let active_conns = Arc::new(AtomicUsize::new(0));
 
         // Bounded connection semaphore: prevents unbounded task/thread creation at accept().
         let conn_limit = max_concurrency.saturating_mul(2).max(2);
@@ -837,8 +1136,11 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
             exec_semaphore,
             in_flight: Arc::clone(&in_flight),
             req_seq: Arc::new(AtomicU64::new(0)),
+            startup_complete: Arc::clone(&startup_complete),
             shutting_down: Arc::clone(&shutting_down),
+            metrics: Arc::clone(&metrics),
             component_name: app_label.clone(),
+            strict_mode,
             max_concurrency,
             max_request_bytes: max_req_bytes,
             exec_timeout: socket_timeout,
@@ -851,12 +1153,23 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
         });
 
         let mut accepted: u64 = 0;
+        let mut conn_handles: Vec<tokio::task::JoinHandle<()>> = Vec::new();
+        let mut drain_deadline: Option<Instant> = None;
 
         loop {
+            conn_handles.retain(|h| !h.is_finished());
+
             if shutting_down.load(Ordering::SeqCst) {
-                break;
+                let deadline = *drain_deadline.get_or_insert_with(|| Instant::now() + shutdown_grace);
+                if in_flight.load(Ordering::SeqCst) == 0 && active_conns.load(Ordering::SeqCst) == 0 {
+                    break;
+                }
+                if Instant::now() >= deadline {
+                    break;
+                }
             }
-            let accept_res = tokio::time::timeout(Duration::from_millis(50), listener.accept()).await;
+
+            let accept_res = tokio::time::timeout(Duration::from_millis(25), listener.accept()).await;
             let Ok(Ok((mut stream, _peer))) = accept_res else {
                 continue;
             };
@@ -865,6 +1178,7 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
 
             // Enforce bounded connections right at accept() before spawning any task.
             let Ok(conn_permit) = Arc::clone(&conn_semaphore).try_acquire_owned() else {
+                metrics.record(503, 0, None);
                 let body = serde_json::json!({
                     "error": "E_CONCURRENCY_LIMIT_EXCEEDED",
                     "max_concurrency": max_concurrency,
@@ -878,7 +1192,7 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
                 let _ = stream.write_all(resp_wire.as_bytes()).await;
                 let _ = stream.shutdown().await;
                 if max_requests.is_some_and(|max| accepted >= max) {
-                    break;
+                    shutting_down.store(true, Ordering::SeqCst);
                 }
                 continue;
             };
@@ -887,12 +1201,13 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
             let active_ref = Arc::clone(&active_conns);
             let shared_ref = Arc::clone(&shared);
 
-            tokio::spawn(async move {
+            let accepted_during_drain = shutting_down.load(Ordering::SeqCst);
+            let handle = tokio::spawn(async move {
                 let _permit = conn_permit;
                 let io = TokioIo(stream);
                 let svc = service_fn(move |req: http::Request<Incoming>| {
                     let st = Arc::clone(&shared_ref);
-                    async move { handle_hyper_request(req, st).await }
+                    async move { handle_hyper_request(req, st, accepted_during_drain).await }
                 });
                 let mut builder = http1::Builder::new();
                 builder
@@ -906,23 +1221,33 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
                 .await;
                 active_ref.fetch_sub(1, Ordering::SeqCst);
             });
+            conn_handles.push(handle);
 
             if max_requests.is_some_and(|max| accepted >= max) {
                 break;
             }
         }
 
-        // Mark readiness as draining so /readyz immediately returns 503 during shutdown.
+        // Mark readiness as draining and cancel any remaining tasks past drain deadline.
         shutting_down.store(true, Ordering::SeqCst);
-        let drain_deadline = Instant::now() + socket_timeout.min(Duration::from_secs(10));
-        while active_conns.load(Ordering::SeqCst) > 0 && Instant::now() < drain_deadline {
+        let final_deadline = drain_deadline.unwrap_or_else(|| Instant::now() + shutdown_grace);
+        while active_conns.load(Ordering::SeqCst) > 0 && Instant::now() < final_deadline {
             tokio::time::sleep(Duration::from_millis(15)).await;
+        }
+        for h in conn_handles {
+            if !h.is_finished() {
+                h.abort();
+            }
         }
 
         let shutdown_log = serde_json::json!({
             "event": "server_stopped",
             "component": app_label,
             "remaining_in_flight": active_conns.load(Ordering::SeqCst),
+            "requests_total": metrics.requests_total.load(Ordering::Relaxed),
+            "requests_rejected": metrics.requests_rejected.load(Ordering::Relaxed),
+            "requests_timeout": metrics.requests_timeout.load(Ordering::Relaxed),
+            "fuel_consumed_total": metrics.fuel_consumed_total.load(Ordering::Relaxed),
         });
         eprintln!("{shutdown_log}");
         Ok::<(), String>(())
@@ -947,6 +1272,7 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
 async fn handle_hyper_request(
     req: http::Request<Incoming>,
     state: Arc<SharedServerState>,
+    accepted_during_drain: bool,
 ) -> Result<http::Response<Full<Bytes>>, std::convert::Infallible> {
     let started = Instant::now();
     let method_str = req.method().as_str().to_string();
@@ -963,10 +1289,12 @@ async fn handle_hyper_request(
         }
     }
 
-    let req_id = headers.get("x-request-id").cloned().unwrap_or_else(|| {
-        let id = state.req_seq.fetch_add(1, Ordering::Relaxed) + 1;
-        format!("req-{id}")
-    });
+    let seq = state.req_seq.fetch_add(1, Ordering::Relaxed) + 1;
+    let req_id = headers
+        .get("x-request-id")
+        .cloned()
+        .unwrap_or_else(|| format!("req-{seq}"));
+    let invocation_id = format!("inv-{seq}");
 
     let Some(method) = HttpMethod::parse(&method_str) else {
         let resp = HttpResponse::json(
@@ -980,9 +1308,11 @@ async fn handle_hyper_request(
         return Ok(finalize_http_response(
             resp,
             &req_id,
+            &invocation_id,
             &method_str,
             &path_str,
             started,
+            &state.metrics,
         ));
     };
 
@@ -1001,19 +1331,50 @@ async fn handle_hyper_request(
         return Ok(finalize_http_response(
             resp,
             &req_id,
+            &invocation_id,
             &method_str,
             &path_str,
             started,
+            &state.metrics,
         ));
     }
 
-    // Readiness probe (/readyz): 200 OK when ready, 503 Service Unavailable during shutdown/drain.
-    if method == HttpMethod::Get && clean_path == "/readyz" {
-        let draining = state.shutting_down.load(Ordering::SeqCst);
-        let (code, status_label) = if draining {
-            (503, "draining")
+    // Startup probe (/startupz): 503 until startup/integrity verification completes, then 200 OK.
+    if method == HttpMethod::Get && clean_path == "/startupz" {
+        let started_ok = state.startup_complete.load(Ordering::SeqCst);
+        let (code, label) = if started_ok {
+            (200, "started")
         } else {
+            (503, "starting")
+        };
+        let resp = HttpResponse::json(
+            code,
+            &serde_json::json!({
+                "status": label,
+                "component": state.component_name,
+                "strict_mode": state.strict_mode,
+            }),
+            None,
+        );
+        return Ok(finalize_http_response(
+            resp,
+            &req_id,
+            &invocation_id,
+            &method_str,
+            &path_str,
+            started,
+            &state.metrics,
+        ));
+    }
+
+    // Readiness probe (/readyz): 200 OK when started & ready, 503 Service Unavailable during shutdown/drain.
+    if method == HttpMethod::Get && clean_path == "/readyz" {
+        let ready = state.startup_complete.load(Ordering::SeqCst)
+            && !state.shutting_down.load(Ordering::SeqCst);
+        let (code, status_label) = if ready {
             (200, "ready")
+        } else {
+            (503, "draining")
         };
         let resp = HttpResponse::json(
             code,
@@ -1028,9 +1389,61 @@ async fn handle_hyper_request(
         return Ok(finalize_http_response(
             resp,
             &req_id,
+            &invocation_id,
             &method_str,
             &path_str,
             started,
+            &state.metrics,
+        ));
+    }
+
+    // Observability metrics endpoint (/metrics): structured JSON counters without sensitive data.
+    if method == HttpMethod::Get && clean_path == "/metrics" {
+        let resp = HttpResponse::json(
+            200,
+            &serde_json::json!({
+                "component": state.component_name,
+                "strict_mode": state.strict_mode,
+                "uptime_ms": state.metrics.started_at.elapsed().as_millis(),
+                "requests_total": state.metrics.requests_total.load(Ordering::Relaxed),
+                "requests_active": state.in_flight.load(Ordering::SeqCst),
+                "requests_rejected": state.metrics.requests_rejected.load(Ordering::Relaxed),
+                "requests_timeout": state.metrics.requests_timeout.load(Ordering::Relaxed),
+                "requests_error": state.metrics.requests_error.load(Ordering::Relaxed),
+                "fuel_consumed_total": state.metrics.fuel_consumed_total.load(Ordering::Relaxed),
+                "latency_ms_max": state.metrics.max_latency_ms.load(Ordering::Relaxed),
+            }),
+            None,
+        );
+        return Ok(finalize_http_response(
+            resp,
+            &req_id,
+            &invocation_id,
+            &method_str,
+            &path_str,
+            started,
+            &state.metrics,
+        ));
+    }
+
+    // Reject new business requests accepted while draining during graceful shutdown (WI-041).
+    if accepted_during_drain {
+        let resp = HttpResponse::json(
+            503,
+            &serde_json::json!({
+                "error": "E_SERVER_DRAINING",
+                "message": "Server is shutting down and draining in-flight requests."
+            }),
+            None,
+        );
+        return Ok(finalize_http_response(
+            resp,
+            &req_id,
+            &invocation_id,
+            &method_str,
+            &path_str,
+            started,
+            &state.metrics,
         ));
     }
 
@@ -1050,9 +1463,11 @@ async fn handle_hyper_request(
             return Ok(finalize_http_response(
                 resp,
                 &req_id,
+                &invocation_id,
                 &method_str,
                 &path_str,
                 started,
+                &state.metrics,
             ));
         }
         Err(_) => {
@@ -1067,9 +1482,11 @@ async fn handle_hyper_request(
             return Ok(finalize_http_response(
                 resp,
                 &req_id,
+                &invocation_id,
                 &method_str,
                 &path_str,
                 started,
+                &state.metrics,
             ));
         }
     };
@@ -1088,9 +1505,11 @@ async fn handle_hyper_request(
         return Ok(finalize_http_response(
             resp,
             &req_id,
+            &invocation_id,
             &method_str,
             &path_str,
             started,
+            &state.metrics,
         ));
     };
 
@@ -1118,28 +1537,35 @@ async fn handle_hyper_request(
     Ok(finalize_http_response(
         resp,
         &req_id,
+        &invocation_id,
         &method_str,
         &path_str,
         started,
+        &state.metrics,
     ))
 }
 
 fn finalize_http_response(
     resp: HttpResponse,
     req_id: &str,
+    invocation_id: &str,
     method: &str,
     path: &str,
     started: Instant,
+    metrics: &ServerMetrics,
 ) -> http::Response<Full<Bytes>> {
-    let duration_ms = started.elapsed().as_millis();
+    let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    metrics.record(resp.status, duration_ms, resp.fuel_consumed);
     let timestamp_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis());
+    let safe_path = sanitize_log_path(path);
     let access_log = serde_json::json!({
         "timestamp_ms": timestamp_ms,
         "request_id": req_id,
+        "invocation_id": invocation_id,
         "method": method,
-        "path": path,
+        "path": safe_path,
         "status": resp.status,
         "duration_ms": duration_ms,
         "fuel_consumed": resp.fuel_consumed,
@@ -1148,7 +1574,8 @@ fn finalize_http_response(
 
     let mut builder = http::Response::builder()
         .status(resp.status)
-        .header("x-request-id", req_id);
+        .header("x-request-id", req_id)
+        .header("x-invocation-id", invocation_id);
     for (k, v) in &resp.headers {
         builder = builder.header(k.as_str(), v.as_str());
     }

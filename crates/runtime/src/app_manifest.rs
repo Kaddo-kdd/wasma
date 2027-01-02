@@ -240,12 +240,15 @@ pub struct HttpRouteSpec {
     /// Optional explicit parameter bindings (`body`, `path`, `query`, `header`).
     #[serde(default)]
     pub inputs: Vec<HttpInputBinding>,
+    /// When `true` (default for typed routes), reject unknown extra JSON body fields (`WI-040`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strict_body: Option<bool>,
     /// Optional response status and content-type.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub response: Option<HttpResponseSpec>,
 }
 
-/// Optional additive HTTP application profile (`WI-035` / `WI-036`).
+/// Optional additive HTTP application profile (`WI-035` / `WI-036` / `WI-040`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HttpProfile {
@@ -255,6 +258,78 @@ pub struct HttpProfile {
     /// Declarative routes bound to pure business functions.
     #[serde(default)]
     pub routes: Vec<HttpRouteSpec>,
+}
+
+/// CLI argument kind (`WI-040`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CliArgKind {
+    /// Positional argument.
+    #[default]
+    Positional,
+    /// Named `--flag value` / `--flag=value` option.
+    Option,
+}
+
+impl<'de> Deserialize<'de> for CliArgKind {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let raw = String::deserialize(deserializer)?;
+        match raw.trim() {
+            "positional" | "pos" => Ok(Self::Positional),
+            "option" | "flag" | "opt" => Ok(Self::Option),
+            other => Err(serde::de::Error::custom(format!(
+                "invalid cli arg kind '{other}'; expected 'positional' or 'option'"
+            ))),
+        }
+    }
+}
+
+/// Declarative CLI argument or option binding (`WI-040`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CliArgSpec {
+    /// Argument or flag name (`kebab-case` or `snake_case`).
+    pub name: String,
+    /// Positional or named option.
+    #[serde(default)]
+    pub kind: CliArgKind,
+    /// Expected type (`i32`, `i64`, `bool`).
+    #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
+    pub ty: Option<String>,
+    /// Whether this argument is required (default `true` for positional, `false` for option with default).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub required: Option<bool>,
+    /// Optional default value when omitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<String>,
+}
+
+/// Declarative CLI subcommand mapping in `wasma.app.yaml` (`WI-040`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CliCommandSpec {
+    /// Subcommand name (e.g. `discount`, `tax`).
+    pub name: String,
+    /// Human-readable description for auto-generated `--help`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Exported business function name.
+    pub function: String,
+    /// Typed positional arguments and options.
+    #[serde(default)]
+    pub args: Vec<CliArgSpec>,
+}
+
+/// Optional additive CLI application profile (`WI-040`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CliProfile {
+    /// Subcommands bound to pure business functions.
+    #[serde(default)]
+    pub commands: Vec<CliCommandSpec>,
 }
 
 /// Declarative, versioned Wasma application manifest (`manifest_version: "1.0"`).
@@ -274,6 +349,9 @@ pub struct ApplicationManifest {
     /// Optional additive HTTP profile (routes, input bindings, and `function` vs `wasi-http` mode).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub http: Option<HttpProfile>,
+    /// Optional additive CLI profile (subcommands, positional args, and typed options — `WI-040`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cli: Option<CliProfile>,
     /// Components belonging to this application.
     pub components: Vec<ApplicationComponent>,
     /// Optional list of WIT contracts exposed or required by this application.
@@ -616,9 +694,14 @@ impl ApplicationManifest {
         // Resource limit checks (reject zero budgets where positive values are required).
         validate_limits(&self.limits, &mut diags);
 
-        // Optional additive HTTP profile validation (WI-036).
+        // Optional additive HTTP profile validation (WI-036 / WI-040).
         if let Some(http) = &self.http {
             validate_http_profile(http, &mut diags);
+        }
+
+        // Optional additive CLI profile validation (WI-040).
+        if let Some(cli) = &self.cli {
+            validate_cli_profile(cli, &mut diags);
         }
 
         // Test suite references.
@@ -640,8 +723,31 @@ impl ApplicationManifest {
     }
 }
 
+fn normalize_route_pattern(path: &str) -> String {
+    path.split('/')
+        .map(|seg| {
+            if (seg.starts_with('{') && seg.ends_with('}') && seg.len() > 2)
+                || (seg.starts_with(':') && seg.len() > 1)
+            {
+                "{*}"
+            } else {
+                seg
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+fn is_supported_manifest_type(ty: &str) -> bool {
+    matches!(
+        ty.trim(),
+        "i32" | "i64" | "bool" | "string" | "record" | "list" | "option" | "result"
+    )
+}
+
 fn validate_http_profile(http: &HttpProfile, diags: &mut Vec<AppManifestDiagnostic>) {
     let mut seen_routes = HashSet::new();
+    let mut seen_normalized = HashSet::new();
     for (idx, route) in http.routes.iter().enumerate() {
         let method_upper = route.method.trim().to_ascii_uppercase();
         let valid_method = matches!(
@@ -669,13 +775,26 @@ fn validate_http_profile(http: &HttpProfile, diags: &mut Vec<AppManifestDiagnost
                 "HTTP route function name cannot be empty",
             ));
         }
-        if valid_method && !seen_routes.insert((method_upper, route.path.clone())) {
+        if valid_method && !seen_routes.insert((method_upper.clone(), route.path.clone())) {
             diags.push(AppManifestDiagnostic::new(
                 "E_DUPLICATE_HTTP_ROUTE",
                 format!("/http/routes/{idx}"),
                 format!("duplicate HTTP route '{} {}'", route.method, route.path),
             ));
+        } else if valid_method {
+            let norm = normalize_route_pattern(&route.path);
+            if !seen_normalized.insert((method_upper, norm)) {
+                diags.push(AppManifestDiagnostic::new(
+                    "E_AMBIGUOUS_HTTP_ROUTE",
+                    format!("/http/routes/{idx}/path"),
+                    format!(
+                        "ambiguous HTTP route '{} {}' collides with an existing parameterized route",
+                        route.method, route.path
+                    ),
+                ));
+            }
         }
+        let mut seen_inputs = HashSet::new();
         for (i_idx, input) in route.inputs.iter().enumerate() {
             if input.name.trim().is_empty() {
                 diags.push(AppManifestDiagnostic::new(
@@ -683,6 +802,23 @@ fn validate_http_profile(http: &HttpProfile, diags: &mut Vec<AppManifestDiagnost
                     format!("/http/routes/{idx}/inputs/{i_idx}/name"),
                     "HTTP input binding name cannot be empty",
                 ));
+            } else if !seen_inputs.insert(input.name.clone()) {
+                diags.push(AppManifestDiagnostic::new(
+                    "E_DUPLICATE_HTTP_INPUT",
+                    format!("/http/routes/{idx}/inputs/{i_idx}/name"),
+                    format!("duplicate HTTP input binding '{}'", input.name),
+                ));
+            }
+            if let Some(ty) = input.ty.as_deref() {
+                if !is_supported_manifest_type(ty) {
+                    diags.push(AppManifestDiagnostic::new(
+                        "E_UNSUPPORTED_HTTP_INPUT_TYPE",
+                        format!("/http/routes/{idx}/inputs/{i_idx}/type"),
+                        format!(
+                            "unsupported HTTP input type '{ty}'; expected i32, i64, bool, string, record, list, option, or result"
+                        ),
+                    ));
+                }
             }
         }
         if let Some(resp) = &route.response {
@@ -692,6 +828,60 @@ fn validate_http_profile(http: &HttpProfile, diags: &mut Vec<AppManifestDiagnost
                         "E_INVALID_HTTP_STATUS",
                         format!("/http/routes/{idx}/response/status"),
                         format!("HTTP status code {status} must be between 100 and 599"),
+                    ));
+                }
+            }
+        }
+    }
+}
+
+fn validate_cli_profile(cli: &CliProfile, diags: &mut Vec<AppManifestDiagnostic>) {
+    let mut seen_cmds = HashSet::new();
+    for (idx, cmd) in cli.commands.iter().enumerate() {
+        if cmd.name.trim().is_empty() {
+            diags.push(AppManifestDiagnostic::new(
+                "E_EMPTY_CLI_COMMAND",
+                format!("/cli/commands/{idx}/name"),
+                "CLI command name cannot be empty",
+            ));
+        } else if !seen_cmds.insert(cmd.name.trim().to_string()) {
+            diags.push(AppManifestDiagnostic::new(
+                "E_DUPLICATE_CLI_COMMAND",
+                format!("/cli/commands/{idx}/name"),
+                format!("duplicate CLI command '{}'", cmd.name),
+            ));
+        }
+        if cmd.function.trim().is_empty() {
+            diags.push(AppManifestDiagnostic::new(
+                "E_EMPTY_CLI_FUNCTION",
+                format!("/cli/commands/{idx}/function"),
+                "CLI command function name cannot be empty",
+            ));
+        }
+        let mut seen_args = HashSet::new();
+        for (a_idx, arg) in cmd.args.iter().enumerate() {
+            if arg.name.trim().is_empty() {
+                diags.push(AppManifestDiagnostic::new(
+                    "E_EMPTY_CLI_ARG_NAME",
+                    format!("/cli/commands/{idx}/args/{a_idx}/name"),
+                    "CLI argument name cannot be empty",
+                ));
+            } else if !seen_args.insert(arg.name.trim().to_string()) {
+                diags.push(AppManifestDiagnostic::new(
+                    "E_DUPLICATE_CLI_ARG",
+                    format!("/cli/commands/{idx}/args/{a_idx}/name"),
+                    format!(
+                        "duplicate CLI argument '{}' in command '{}'",
+                        arg.name, cmd.name
+                    ),
+                ));
+            }
+            if let Some(ty) = arg.ty.as_deref() {
+                if !matches!(ty.trim(), "i32" | "i64" | "bool") {
+                    diags.push(AppManifestDiagnostic::new(
+                        "E_UNSUPPORTED_CLI_ARG_TYPE",
+                        format!("/cli/commands/{idx}/args/{a_idx}/type"),
+                        format!("unsupported CLI argument type '{ty}'; expected i32, i64, or bool"),
                     ));
                 }
             }

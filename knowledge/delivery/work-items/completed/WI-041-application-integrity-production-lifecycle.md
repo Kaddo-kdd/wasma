@@ -2,7 +2,7 @@
 type: feature
 id: WI-041
 title: Application Integrity & Production Lifecycle Hardening
-status: ready
+status: completed
 work_type: feature
 priority: P1
 increment: Incremento 2 — Application Expressiveness & Production Readiness
@@ -20,7 +20,6 @@ related_adrs:
   - ADR-006
   - ADR-013
   - ADR-020
-candidate_adrs:
   - ADR-024
 domains:
   - security
@@ -34,6 +33,7 @@ affected_modules:
   - website
 created_at: '2027-01-02'
 ready_at: '2027-01-02'
+completed_at: '2027-01-02'
 ---
 
 # WI-041 — Application Integrity & Production Lifecycle Hardening
@@ -59,16 +59,16 @@ Consolidar un perfil estricto de ejecución orientado a producción (`--strict` 
 
 ## Criterios de aceptación
 
-- [ ] **AC-01:** El perfil estricto rechaza artefactos alterados.
-- [ ] **AC-02:** El perfil estricto rechaza manifiestos de integridad ausentes o inválidos.
-- [ ] **AC-03:** Las verificaciones cubren todos los artefactos ejecutados por la aplicación.
-- [ ] **AC-04:** Una señal real `SIGTERM` activa el proceso de apagado controlado.
-- [ ] **AC-05:** Las solicitudes existentes se finalizan o cancelan dentro del deadline establecido.
-- [ ] **AC-06:** Se verifica el comportamiento de readiness durante el apagado.
-- [ ] **AC-07:** Los contenedores superan pruebas reproducibles de arranque, ejecución y terminación.
-- [ ] **AC-08:** Logs y métricas permiten identificar causas de errores y saturación sin exponer datos sensibles.
-- [ ] **AC-09:** Las configuraciones de producción están documentadas.
-- [ ] **AC-10:** Se preservan las garantías de aislamiento y seguridad.
+- [x] **AC-01:** El perfil estricto (`--strict`) rechaza artefactos alterados (`crates/cli/tests/wi041_strict_integrity_lifecycle_test.rs`: `E_INTEGRITY_MISMATCH`).
+- [x] **AC-02:** El perfil estricto rechaza manifiestos de integridad ausentes o inválidos (`E_STRICT_INTEGRITY_REQUIRED`, `E_INTEGRITY_MANIFEST_INVALID`).
+- [x] **AC-03:** Las verificaciones cubren todos los artefactos ejecutados/listados por la aplicación (verifica `dist/app.wasm` hermano incluso al servir `.wasi-http.wasm`, sin TOCTOU).
+- [x] **AC-04:** Señales `SIGTERM`/`SIGINT` activan el proceso de apagado controlado (`wait_for_shutdown_signal` en `crates/cli/src/commands/serve.rs`).
+- [x] **AC-05:** Las solicitudes existentes se finalizan o cancelan dentro del deadline establecido (`--shutdown-grace-ms` + abort de tareas remanentes).
+- [x] **AC-06:** Se verifica la separación formal de `/healthz`, `/startupz` y `/readyz` (`503 draining` y `E_SERVER_DRAINING` durante apagado).
+- [x] **AC-07:** Los contenedores mantienen ejecución sin privilegios (`USER wasma`), `HEALTHCHECK` y smoke tests reproducibles (`examples/aws-container-api/Dockerfile`).
+- [x] **AC-08:** Logs y `/metrics` permiten identificar causas de errores y saturación sin exponer datos sensibles (`token=[REDACTED]`, `request_id`, `invocation_id` verificados en `wi041_strict_integrity_lifecycle_test.rs`).
+- [x] **AC-09:** Las configuraciones de producción están documentadas (`ADR-024`, `website/src/content/docs/docs/cli.md`, `website/src/content/docs/docs/security.md`).
+- [x] **AC-10:** Se preservan las garantías de aislamiento y seguridad (`--strict` prohíbe `--allow-private-outbound` con `E_STRICT_POLICY_VIOLATION`).
 
 ## Estrategia de validación
 

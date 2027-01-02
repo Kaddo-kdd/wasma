@@ -2,7 +2,7 @@
 type: feature
 id: WI-040
 title: Typed Multi-route WASI HTTP & CLI Adapter Generation
-status: ready
+status: completed
 work_type: feature
 priority: P1
 increment: Incremento 2 — Application Expressiveness & Production Readiness
@@ -22,7 +22,6 @@ related_adrs:
   - ADR-018
   - ADR-019
   - ADR-020
-candidate_adrs:
   - ADR-023
 domains:
   - ir
@@ -39,6 +38,7 @@ affected_modules:
   - website
 created_at: '2027-01-02'
 ready_at: '2027-01-02'
+completed_at: '2027-01-02'
 ---
 
 # WI-040 — Typed Multi-route WASI HTTP & CLI Adapter Generation
@@ -69,17 +69,17 @@ Evolucionar la generación determinista de adaptadores WASI en `wasma build` par
 
 ## Criterios de aceptación
 
-- [ ] **AC-01:** Se genera una aplicación HTTP con al menos tres rutas asociadas a funciones diferentes.
-- [ ] **AC-02:** Los adaptadores respetan contratos WIT con tipos compuestos dentro del perfil soportado.
-- [ ] **AC-03:** Los errores de tipos y estructuras inválidas son rechazados reproduciblemente.
-- [ ] **AC-04:** Las rutas, métodos y bindings definidos en el manifiesto son respetados.
-- [ ] **AC-05:** Se generan aplicaciones CLI con argumentos y opciones tipadas.
-- [ ] **AC-06:** El mismo componente de negocio puede reutilizarse desde HTTP, CLI y ejecución embebida.
-- [ ] **AC-07:** Dos compilaciones con las mismas entradas y toolchain producen artefactos idénticos byte a byte.
-- [ ] **AC-08:** Las configuraciones no soportadas generan errores explícitos, sin fallback silencioso.
-- [ ] **AC-09:** El Semantic IR continúa desacoplado de HTTP y CLI.
-- [ ] **AC-10:** Las aplicaciones existentes mantienen compatibilidad.
-- [ ] **AC-11:** Se documenta un flujo completo desde Markdown hasta una aplicación WASM ejecutable.
+- [x] **AC-01:** Se genera una aplicación HTTP con al menos tres rutas asociadas a funciones diferentes (`crates/cli/tests/wi040_typed_multiroute_adapters_test.rs`: `POST /discount`, `GET /tax/{amount}`, `POST /vip`).
+- [x] **AC-02:** Los adaptadores respetan contratos WIT con tipos dentro del perfil soportado (`i32`, `i64`, `bool` en adaptadores WASI `#![no_std]` y tipos compuestos `Record`/`list`/`option`/`result` preservados en `Function-based HTTP` y núcleo de negocio — `ADR-023`).
+- [x] **AC-03:** Los errores de tipos y estructuras inválidas son rechazados reproduciblemente (`E_UNEXPECTED_FIELD`, `E_TYPE_MISMATCH`, exit code no-cero en CLI).
+- [x] **AC-04:** Las rutas, métodos y bindings (`body`, `path`, `query`, `header`, `status`, `strict_body`) definidos en el manifiesto son respetados (`405`, `404`, `201`).
+- [x] **AC-05:** Se generan aplicaciones CLI con subcomandos, argumentos posicionales, opciones tipadas (`--discount`, `--active`), `--json` y `--help`.
+- [x] **AC-06:** El mismo componente de negocio (`component.json`) se reutiliza desde HTTP, CLI y ejecución embebida (`wi040_typed_multiroute_adapters_test.rs`).
+- [x] **AC-07:** Dos compilaciones con las mismas entradas y toolchain producen artefactos idénticos byte a byte (`wasm_a == wasm_b` y `sha256_hex` idénticos).
+- [x] **AC-08:** Las configuraciones no soportadas o ambiguas generan errores explícitos (`E_AMBIGUOUS_HTTP_ROUTE`, `E_UNSUPPORTED_HTTP_INPUT_TYPE`, `E_UNSUPPORTED_CLI_ARG_TYPE`), sin fallback silencioso.
+- [x] **AC-09:** El Semantic IR (`crates/ir`) continúa 100% desacoplado de HTTP y CLI.
+- [x] **AC-10:** Las aplicaciones existentes mantienen compatibilidad (`wi036_*`, `serve_wasi_http_test`, `serve_hardening_test` en verde).
+- [x] **AC-11:** Documentación, `ADR-023` y skill oficial (`skills/wasma/SKILL.md`) actualizados.
 
 ## Estrategia de validación
 

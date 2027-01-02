@@ -92,7 +92,7 @@ Si prefieres seguir paso a paso desde tu terminal:
 ## Artículos y lecturas técnicas
 
 - **[Wasma v0.6.1: Native WASI HTTP Preview 2, servidor hyper+tokio endurecido y composición determinista HTTP/CLI](/blog/wasma-v0-6-1-wasi-http-hyper-adaptadores-deterministas/)** — resumen completo de `v0.6.1` y cierre del roadmap técnico (`EP-019`).
-- **[Wasma v0.5.1: aplicaciones CLI y HTTP desde wasma.app.yaml, firma oficial Minisign y releases 100% automatizados](/blog/wasma-v0-5-1-apps-cli-http-manifiesto-releases-automatizados/)** — manifiesto unificado y pipeline de release firmado.
+- **[Wasma v0.5.1: aplicaciones CLI y HTTP desde wasma.app.yaml, firma oficial Minisign y releases 100% automatizados](/blog/wasma-v0-5-1-apps-cli-http-manifiesto-releases-automaticos/)** — manifiesto unificado y pipeline de release firmado.
 - **[Wasma v0.3.0: CLI lista para agentes, inspección WIT, fuel profiling e integración Node.js/TypeScript](/blog/wasma-v0-3-0-cli-agentes-integracion/)** — resumen visual de las novedades de `v0.3.0`.
 - **[Cómo construir componentes WebAssembly verificables con agentes de IA y Wasma](/blog/especificacion-a-webassembly-con-agentes-ia/)** — explicación paso a paso del ciclo de verificación y recuperación de errores.
 - **[Reporte de compatibilidad multi-agente (`INI-020`)](https://github.com/Kaddo-kdd/wasma/blob/main/docs/agent-evaluation/compatibility-report.md)** — evidencia independiente en Antigravity, Claude Code y OpenAI Codex (`10/10`).

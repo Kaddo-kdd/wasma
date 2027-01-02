@@ -143,13 +143,11 @@ fn serve_healthz_concurrent_requests_and_structured_json_logs() {
         "expected startup JSON log in stderr: {stderr}"
     );
     assert!(
-        stderr.contains("\"request_id\":\"probe-1\"")
-            && stderr.contains("\"path\":\"/healthz\""),
+        stderr.contains("\"request_id\":\"probe-1\"") && stderr.contains("\"path\":\"/healthz\""),
         "expected /healthz access log in stderr: {stderr}"
     );
     assert!(
-        stderr.contains("\"request_id\":\"calc-0\"")
-            && stderr.contains("\"fuel_consumed\":"),
+        stderr.contains("\"request_id\":\"calc-0\"") && stderr.contains("\"fuel_consumed\":"),
         "expected /discount access log with fuel_consumed in stderr: {stderr}"
     );
     assert!(

@@ -476,32 +476,31 @@ fn handle_connection(
     });
 
     let clean_path = req.path.split('?').next().unwrap_or(&req.path);
-    let resp = if req.method == HttpMethod::Get
-        && (clean_path == "/healthz" || clean_path == "/readyz")
-    {
-        HttpResponse::json(
-            200,
-            &serde_json::json!({
-                "status": "ok",
-                "component": component_name,
-                "in_flight": in_flight.load(Ordering::SeqCst),
-                "max_concurrency": max_concurrency,
-            }),
-            None,
-        )
-    } else if let Some(_guard) = try_acquire_slot(in_flight, max_concurrency) {
-        host.handle(&req)
-    } else {
-        HttpResponse::json(
-            503,
-            &serde_json::json!({
-                "error": "E_CONCURRENCY_LIMIT_EXCEEDED",
-                "max_concurrency": max_concurrency,
-                "message": "Server concurrency budget saturated; retry later."
-            }),
-            None,
-        )
-    };
+    let resp =
+        if req.method == HttpMethod::Get && (clean_path == "/healthz" || clean_path == "/readyz") {
+            HttpResponse::json(
+                200,
+                &serde_json::json!({
+                    "status": "ok",
+                    "component": component_name,
+                    "in_flight": in_flight.load(Ordering::SeqCst),
+                    "max_concurrency": max_concurrency,
+                }),
+                None,
+            )
+        } else if let Some(_guard) = try_acquire_slot(in_flight, max_concurrency) {
+            host.handle(&req)
+        } else {
+            HttpResponse::json(
+                503,
+                &serde_json::json!({
+                    "error": "E_CONCURRENCY_LIMIT_EXCEEDED",
+                    "max_concurrency": max_concurrency,
+                    "message": "Server concurrency budget saturated; retry later."
+                }),
+                None,
+            )
+        };
 
     let mut resp_with_id = resp;
     resp_with_id
@@ -547,10 +546,7 @@ fn parse_route_spec(spec: &str) -> Result<(HttpMethod, String, String), String> 
     Ok((method, path.to_string(), func.trim().to_string()))
 }
 
-fn read_http_request(
-    stream: &mut TcpStream,
-    max_body_bytes: usize,
-) -> Result<HttpRequest, String> {
+fn read_http_request(stream: &mut TcpStream, max_body_bytes: usize) -> Result<HttpRequest, String> {
     let mut reader = BufReader::new(stream.try_clone().map_err(|e| e.to_string())?);
     let mut request_line = String::new();
     reader

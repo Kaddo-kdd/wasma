@@ -14,9 +14,7 @@ use wasma_runtime::{
     WASI_IO_POLL_0_2_0, WASI_IO_STREAMS_0_2_0, WasiIoConfig, WasiPreopenedDir,
 };
 
-use crate::commands::run::{
-    RunExecutionLimits, RunVerificationOptions, execute_run_with_options,
-};
+use crate::commands::run::{RunExecutionLimits, RunVerificationOptions, execute_run_with_options};
 use crate::output::{
     CliDiagnostic, CliExitCode, ErrorCategory, OutputFormat, emit_diagnostic, emit_result,
 };

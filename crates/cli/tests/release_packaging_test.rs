@@ -849,7 +849,9 @@ fn test_release_signing_key_placeholder_status() {
     );
     let key_line = content
         .lines()
-        .find(|l| !l.trim().is_empty() && !l.starts_with("untrusted comment:") && !l.starts_with('#'))
+        .find(|l| {
+            !l.trim().is_empty() && !l.starts_with("untrusted comment:") && !l.starts_with('#')
+        })
         .expect("public key base64 line");
     minisign_verify::PublicKey::from_base64(key_line.trim())
         .expect("release-signing-key.pub must decode as a valid Ed25519 Minisign public key");

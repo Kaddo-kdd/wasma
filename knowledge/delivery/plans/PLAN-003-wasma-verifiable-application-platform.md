@@ -123,6 +123,8 @@ references:
   - knowledge/tech/decisions/ADR-018-composicion-multicomponente-observabilidad.md
   - knowledge/tech/decisions/ADR-019-promocion-semantic-ir-v1-0-estable.md
   - knowledge/tech/decisions/ADR-020-arquitectura-http-dual-y-reconciliacion-wasi-http.md
+  - knowledge/tech/decisions/ADR-021-transporte-http-https-saliente-hyper-rustls.md
+  - knowledge/tech/decisions/ADR-022-cancelacion-efectiva-y-presupuestos-runtime.md
   - knowledge/tech/application-ir-traceability-matrix.md
 ---
 

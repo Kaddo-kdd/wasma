@@ -111,6 +111,6 @@ pub use wasi::{
 #[cfg(feature = "wasi-http")]
 pub use wasi_http::{
     DEFAULT_FUEL_YIELD_INTERVAL, DEFAULT_WASI_HTTP_FUEL, DEFAULT_WASI_HTTP_TIMEOUT_MS,
-    OutgoingHttpBackend, WasiHttpHost, is_wasi_http_component,
+    OutgoingHttpBackend, OutgoingTlsConfig, WasiHttpHost, is_wasi_http_component,
 };
 pub use wasmtime::component::Val;

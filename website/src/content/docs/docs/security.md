@@ -12,11 +12,20 @@ Imports no autorizados deben fallar antes de ejecutar el guest.
 La garantía es concreta al alcance implementado, no una certificación de seguridad de
 cualquier artefacto externo. El ejemplo `identity` no necesita imports host.
 
-## Fuel
+## Fuel y presupuestos complementarios
 
-`--fuel` limita trabajo abstracto ejecutado por la VM. No expresa segundos ni milisegundos.
-El ejemplo usa `100000` como presupuesto; no se publica como consumo exacto.
-Agotar el presupuesto produce un error, no una salida de éxito parcial.
+`--fuel` limita exclusivamente instrucciones abstractas ejecutadas por el guest dentro de la VM. **No controla tiempo real (wall-clock), operaciones de red salientes, memoria host ni tamaño de payloads.** Agotar el presupuesto produce un error determinista, no una salida de éxito parcial.
+
+Para proteger al host de forma completa, Wasma aplica presupuestos independientes y complementarios al `fuel` (`ADR-022`):
+
+| Recurso | Mecanismo de control | Efecto al exceder |
+| --- | --- | --- |
+| Cómputo guest | `--fuel` / `limits.fuel` | Trap determinista `FuelExhausted` |
+| Memoria lineal y tablas | `--max-memory-bytes`, `--max-table-elements` | Fallo de asignación en el `Store` |
+| Tiempo total y operaciones bloqueadas | `--socket-timeout-ms` / `limits.timeout_ms` + `engine.increment_epoch()` + `AbortOnDrop` | Cancelación efectiva (`504`), sin tareas Tokio huérfanas |
+| Payloads en streaming (entrada/salida) | `--max-request-bytes`, `--max-output-bytes` / `limits.max_output_bytes` (`http_body_util::Limited`) | Rechazo en streaming (`413` / `502`) sin buffering completo |
+| Llamadas externas salientes | `--max-external-calls`, `CapabilityBudget` acumulado (llamadas, bytes entrada/salida, tiempo y concurrencia) | Rechazo antes de abrir nuevas conexiones |
+| Concurrencia de servidor | `--max-concurrency` (semáforos RAII en `accept()` y ejecución) | Backpressure `503` y liberación garantizada al cancelar |
 
 ## Memoria
 
@@ -49,16 +58,12 @@ operativo, procesos host o servicios externos no cubiertos.
 En aplicaciones HTTP (`wasma serve` y `WasiHttpHost`), Wasma aplica controles
 adicionales en la frontera del host:
 
-- **HTTP saliente *deny-by-default* y guards SSRF (`wasi:http/outgoing-handler@0.2.0`):**
-  toda solicitud saliente se rechaza salvo que el destino esté explícitamente
-  autorizado en `OutgoingHttpPolicy`. Se bloquean por defecto redes privadas
-  RFC1918, *loopback* (`127.0.0.0/8`, `::1`), *link-local*, endpoints de
-  metadatos cloud (`169.254.169.254`), resolución DNS hacia IPs privadas
-  (*DNS rebinding*) y redirecciones no autorizadas, junto con cuotas de
-  `CapabilityBudget` (número de llamadas, tamaño y timeout).
+- **HTTP y HTTPS saliente *deny-by-default* con TLS verificado y guards SSRF (`wasi:http/outgoing-handler@0.2.0`, `ADR-021`):**
+  toda solicitud saliente se rechaza antes de abrir sockets salvo intersección explícita `Requested ∩ Granted` entre `wasma.app.yaml` y los flags del operador (`--allow-http-host`, `--allow-http-scheme`, `--allow-http-method`, `--max-external-calls`). El transporte utiliza `hyper` 1.x + `tokio-rustls` (`webpki-roots` y opcionalmente `--tls-ca-cert`) con validación estricta de certificados TLS y SNI/hostname, IP pinning post-DNS contra *DNS rebinding*, bloqueo de redes privadas RFC1918, *loopback*, *link-local* y metadatos cloud (`169.254.169.254`), framing HTTP/1.1 completo (`Content-Length`, `Transfer-Encoding: chunked`, `204` sin cuerpo) y stripping automático de `Authorization`, `Proxy-Authorization` y `Cookie` en redirecciones *cross-origin*.
 - **Precedencia `strictest-wins` (`min(manifest, flag)`):** en `wasma serve`,
   los flags CLI (`--fuel`, `--max-memory-bytes`, `--max-request-bytes`,
-  `--max-concurrency`, `--socket-timeout-ms`) pueden restringir aún más los
+  `--max-output-bytes`, `--max-concurrency`, `--socket-timeout-ms`,
+  `--max-external-calls`) pueden restringir aún más los
   límites declarados en `wasma.app.yaml`, pero **nunca debilitarlos**.
 - **Verificación SHA-256 al arranque:** antes de abrir el puerto de escucha,
   `wasma serve` valida el digest SHA-256 del artefacto `.wasm` contra el

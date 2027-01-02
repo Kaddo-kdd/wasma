@@ -80,7 +80,7 @@ INI-040 (`WI-032`), INI-041 (`WI-036`), INI-042 (`WI-033`), INI-036, WI-030, ADR
 - **WI-CANDIDATE-004** (`feature` / `K3` → **`WI-034`**, `completed`, `EP-019` / `v0.6.1`): HTTP Server Production Hardening (`hyper+tokio`, `strictest-wins`, integridad SHA-256 y Docker smoke).
 - **WI-CANDIDATE-001 / 002 / 003 / 006** (`chore` / `K3` → **`WI-037`**, `completed`, `EP-019` / `v0.6.1`): Reference WASI HTTP Application & Multi-Host Interoperability Conformance (`wasma` + `wasmtime serve`).
 - **WI-CANDIDATE-005** (`feature` / `K2` → **`WI-028`**, **`WI-030`**, `completed`, histórico): Línea base `run_http_test_suite` y `wasma serve` cloud-readiness inicial.
-- **Consolidación `M7` / `EP-023` (2027-01-02, sin iniciar):**
-  - **`WI-039`** (`feature` / `K4`, `ready`, P0): Runtime Cancellation & Resource Budget Enforcement (dep: `WI-032`, `WI-033`, `WI-034`).
+- **Consolidación `M7` / `EP-023` (2027-01-02):**
+  - **`WI-039`** (`feature` / `K4`, **`completed`**, P0, `ADR-022`): Runtime Cancellation & Resource Budget Enforcement — `AbortOnDrop`, `engine.increment_epoch()`, cancelación de tareas salientes al hacer drop del estado, límites en streaming (`http_body_util::Limited`), `max_output_bytes`, presupuestos acumulados y pruebas de cero tareas huérfanas (`wi039_cancellation_and_budgets_test`, `wi038_wi039_cli_e2e_test`).
   - **`WI-041`** (`feature` / `K3`, `ready`, P1): Application Integrity & Production Lifecycle Hardening (dep: `WI-034`, `WI-039`).
   - **`WI-042`** (`spike` / `K3`, `ready`, P1): Cross-Runtime Performance & Scalability Benchmarks — Wasma dual-mode vs Wasmtime, Fastify y Axum (dep: `WI-038`..`WI-041`).

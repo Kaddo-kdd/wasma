@@ -29,9 +29,11 @@ use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Semaphore;
 use wasma_runtime::{
-    ApplicationManifest, DEFAULT_MAX_HTTP_BODY_BYTES, DEFAULT_WASI_HTTP_TIMEOUT_MS, Engine,
-    ExecutionLimits, HostPolicy, HttpAppHost, HttpMethod, HttpProfile, HttpProfileMode,
-    HttpRequest, HttpResponse, HttpRouter, InstanceLimits, WasiHttpHost, is_wasi_http_component,
+    ApplicationManifest, CapabilityBudget, DEFAULT_MAX_HTTP_BODY_BYTES,
+    DEFAULT_WASI_HTTP_TIMEOUT_MS, Engine, ExecutionLimits, HostPolicy, HttpAppHost, HttpMethod,
+    HttpProfile, HttpProfileMode, HttpRequest, HttpResponse, HttpRouter, InstanceLimits,
+    OutgoingHttpBackend, OutgoingHttpPolicy, OutgoingTlsConfig, WASI_HTTP_OUTGOING_HANDLER_0_2_0,
+    WasiHttpHost, is_wasi_http_component,
 };
 
 use crate::commands::exec::resolve_manifest_wasm;
@@ -64,21 +66,69 @@ pub enum ServeMode {
 }
 
 enum ServeHost {
-    Function(HttpAppHost),
+    Function {
+        host: Arc<HttpAppHost>,
+        max_output_bytes: usize,
+        timeout: Duration,
+    },
     WasiHttp(WasiHttpHost),
 }
 
 impl ServeHost {
     async fn handle(&self, req: &HttpRequest) -> HttpResponse {
         match self {
-            Self::Function(host) => host.handle(req),
+            Self::Function {
+                host,
+                max_output_bytes,
+                timeout,
+            } => {
+                let host_ref = Arc::clone(host);
+                let req_owned = req.clone();
+                let limit = *max_output_bytes;
+                let outcome = tokio::time::timeout(
+                    *timeout,
+                    tokio::task::spawn_blocking(move || host_ref.handle(&req_owned)),
+                )
+                .await;
+                match outcome {
+                    Ok(Ok(resp)) if resp.body.len() > limit => HttpResponse::json(
+                        502,
+                        &serde_json::json!({
+                            "error": "E_RESPONSE_TOO_LARGE",
+                            "limit_bytes": limit,
+                            "actual_bytes": resp.body.len(),
+                            "termination_reason": "output_limit"
+                        }),
+                        resp.fuel_consumed,
+                    ),
+                    Ok(Ok(resp)) => resp,
+                    Ok(Err(join_err)) => HttpResponse::json(
+                        500,
+                        &serde_json::json!({
+                            "error": "E_WORKER_EXECUTION_FAILED",
+                            "message": join_err.to_string(),
+                            "termination_reason": "worker_error"
+                        }),
+                        None,
+                    ),
+                    Err(_) => HttpResponse::json(
+                        504,
+                        &serde_json::json!({
+                            "error": "E_EXECUTION_TIMEOUT",
+                            "timeout_ms": timeout.as_millis(),
+                            "termination_reason": "timeout"
+                        }),
+                        None,
+                    ),
+                }
+            }
             Self::WasiHttp(host) => host.handle_async(req).await,
         }
     }
 
     const fn mode_label(&self) -> &'static str {
         match self {
-            Self::Function(_) => "function",
+            Self::Function { .. } => "function",
             Self::WasiHttp(_) => "wasi-http",
         }
     }
@@ -93,9 +143,16 @@ pub struct ServeOptions {
     pub fuel: Option<u64>,
     pub max_memory_bytes: Option<usize>,
     pub max_request_bytes: usize,
+    pub max_output_bytes: Option<usize>,
     pub max_concurrency: Option<usize>,
     pub socket_timeout_ms: u64,
     pub max_requests: Option<u64>,
+    pub allow_http_host: Vec<String>,
+    pub allow_http_scheme: Vec<String>,
+    pub allow_http_method: Vec<String>,
+    pub max_external_calls: Option<u32>,
+    pub allow_private_outbound: bool,
+    pub tls_ca_cert: Option<std::path::PathBuf>,
 }
 
 /// `strictest-wins` limit resolution (`WI-034` / `ADR-020`):
@@ -310,8 +367,11 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
         manifest_fuel,
         manifest_max_mem,
         manifest_max_req,
+        manifest_max_output,
         manifest_max_conc,
+        manifest_max_ext_calls,
         manifest_timeout_ms,
+        manifest_requests_outgoing,
         manifest_http,
     ) = if is_yaml {
         let content = match std::fs::read_to_string(target_path) {
@@ -406,8 +466,17 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
             manifest.limits.fuel,
             manifest.limits.max_memory_bytes,
             manifest.limits.max_input_bytes,
+            manifest.limits.max_output_bytes,
             manifest.limits.max_concurrency.map(|c| c as usize),
+            manifest.limits.max_external_calls,
             manifest.limits.timeout_ms,
+            Some(
+                manifest
+                    .capabilities
+                    .wit_interfaces
+                    .iter()
+                    .any(|c| c.starts_with("wasi:http/outgoing-handler")),
+            ),
             manifest.http,
         )
     } else {
@@ -419,6 +488,9 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
         (
             target_path.to_path_buf(),
             label,
+            None,
+            None,
+            None,
             None,
             None,
             None,
@@ -508,6 +580,11 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
     let max_req_bytes = manifest_max_req
         .map_or(opts.max_request_bytes, |m| m.min(opts.max_request_bytes))
         .min(DEFAULT_MAX_HTTP_BODY_BYTES);
+    let max_output_bytes = strictest_opt(manifest_max_output, opts.max_output_bytes)
+        .unwrap_or(DEFAULT_MAX_HTTP_BODY_BYTES)
+        .min(DEFAULT_MAX_HTTP_BODY_BYTES);
+    let effective_max_ext_calls =
+        strictest_opt(manifest_max_ext_calls, opts.max_external_calls).unwrap_or(0);
 
     let limits = ExecutionLimits {
         fuel_budget: effective_fuel,
@@ -531,12 +608,102 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
     };
 
     let host = if use_wasi_http {
-        match WasiHttpHost::from_bytes(
+        let component_imports_outgoing = inspection
+            .imports
+            .iter()
+            .any(|i| i.name.starts_with("wasi:http/outgoing-handler"));
+        let requested_outgoing = manifest_requests_outgoing.unwrap_or(component_imports_outgoing);
+        let operator_granted_outgoing =
+            !opts.allow_http_host.is_empty() && effective_max_ext_calls > 0;
+
+        let mut wasi_policy = HostPolicy::deny_all();
+        let outgoing_backend = if requested_outgoing && operator_granted_outgoing {
+            wasi_policy.allow_wit_interface(WASI_HTTP_OUTGOING_HANDLER_0_2_0);
+            let mut out_policy = OutgoingHttpPolicy {
+                allowed_schemes: if opts.allow_http_scheme.is_empty() {
+                    vec!["https".to_string()]
+                } else {
+                    opts.allow_http_scheme.clone()
+                },
+                allowed_methods: if opts.allow_http_method.is_empty() {
+                    vec![HttpMethod::Get, HttpMethod::Post]
+                } else {
+                    let mut methods = Vec::new();
+                    for raw_m in &opts.allow_http_method {
+                        let Some(m) = HttpMethod::parse(raw_m) else {
+                            let diag = CliDiagnostic::new(
+                                "serve",
+                                "E_INVALID_OUTBOUND_METHOD",
+                                ErrorCategory::Usage,
+                                format!("Unsupported --allow-http-method '{raw_m}'"),
+                                CliExitCode::UsageOrIoError,
+                            );
+                            return emit_diagnostic(format, &diag, CliExitCode::UsageOrIoError);
+                        };
+                        methods.push(m);
+                    }
+                    methods
+                },
+                timeout_ms: effective_timeout_ms,
+                max_response_bytes: max_output_bytes,
+                block_private_networks: !opts.allow_private_outbound,
+                ..OutgoingHttpPolicy::default()
+            };
+            for raw_dest in &opts.allow_http_host {
+                if let Some((h, p_str)) = raw_dest.rsplit_once(':') {
+                    if let Ok(port) = p_str.parse::<u16>() {
+                        out_policy.allow_destination(h, Some(port));
+                        continue;
+                    }
+                }
+                out_policy.allow_destination(raw_dest, None);
+            }
+
+            let mut tls_cfg = OutgoingTlsConfig::webpki_default();
+            if let Some(ref ca_path) = opts.tls_ca_cert {
+                let ca_bytes = match std::fs::read(ca_path) {
+                    Ok(b) => b,
+                    Err(err) => {
+                        let diag = CliDiagnostic::new(
+                            "serve",
+                            "E_TLS_CA_READ_FAILED",
+                            ErrorCategory::Io,
+                            format!(
+                                "Failed to read --tls-ca-cert '{}': {err}",
+                                ca_path.display()
+                            ),
+                            CliExitCode::UsageOrIoError,
+                        );
+                        return emit_diagnostic(format, &diag, CliExitCode::UsageOrIoError);
+                    }
+                };
+                tls_cfg = tls_cfg.with_extra_ca_der(ca_bytes);
+            }
+
+            let budget = CapabilityBudget {
+                timeout_ms: effective_timeout_ms,
+                max_external_calls: effective_max_ext_calls,
+                max_input_bytes: max_req_bytes,
+                max_output_bytes,
+                max_open_handles: 16,
+                max_concurrency: u32::try_from(max_concurrency).unwrap_or(u32::MAX),
+            };
+            OutgoingHttpBackend::RealWithTls {
+                policy: out_policy,
+                budget,
+                tls: tls_cfg,
+            }
+        } else {
+            OutgoingHttpBackend::Denied
+        };
+
+        match WasiHttpHost::from_bytes_with_outgoing(
             &bytes,
-            &HostPolicy::deny_all(),
+            &wasi_policy,
+            outgoing_backend,
             limits,
             max_req_bytes,
-            DEFAULT_MAX_HTTP_BODY_BYTES,
+            max_output_bytes,
             effective_timeout_ms.min(DEFAULT_WASI_HTTP_TIMEOUT_MS),
         ) {
             Ok(wasi_host) => Arc::new(ServeHost::WasiHttp(wasi_host)),
@@ -603,12 +770,11 @@ pub fn execute_serve(target_path: &Path, opts: &ServeOptions, format: OutputForm
                 }
             }
         }
-        Arc::new(ServeHost::Function(HttpAppHost::new(
-            component,
-            router,
-            limits,
-            max_req_bytes,
-        )))
+        Arc::new(ServeHost::Function {
+            host: Arc::new(HttpAppHost::new(component, router, limits, max_req_bytes)),
+            max_output_bytes,
+            timeout: socket_timeout,
+        })
     };
 
     let bind_addr = resolve_bind_addr(opts.bind.as_deref());

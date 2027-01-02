@@ -2,7 +2,7 @@
 type: feature
 id: WI-038
 title: Production Outbound HTTP & HTTPS Capability Integration
-status: ready
+status: completed
 work_type: feature
 priority: P0
 increment: Incremento 1 — Runtime Reliability
@@ -20,7 +20,6 @@ related_adrs:
   - ADR-013
   - ADR-015
   - ADR-020
-candidate_adrs:
   - ADR-021
 domains:
   - http
@@ -35,6 +34,7 @@ affected_modules:
   - website
 created_at: '2027-01-02'
 ready_at: '2027-01-02'
+completed_at: '2027-01-02'
 ---
 
 # WI-038 — Production Outbound HTTP & HTTPS Capability Integration
@@ -55,16 +55,16 @@ Consolidar HTTP saliente como una capacidad estándar WASI (`wasi:http/outgoing-
 
 ## Criterios de aceptación
 
-- [ ] **AC-01:** Una aplicación ejecutada mediante `wasma serve` puede realizar una solicitud HTTPS autorizada usando `wasi:http/outgoing-handler`.
-- [ ] **AC-02:** Los certificados inválidos y nombres de servidor incorrectos son rechazados.
-- [ ] **AC-03:** Solicitudes sin permisos explícitos son rechazadas antes de establecer conexiones.
-- [ ] **AC-04:** Las pruebas negativas verifican controles SSRF, DNS rebinding, redirecciones (incluido stripping de credenciales cross-origin) y destinos no autorizados.
-- [ ] **AC-05:** El transporte interpreta correctamente respuestas HTTP con distintos mecanismos de framing (`Content-Length`, `chunked`, respuestas sin cuerpo).
-- [ ] **AC-06:** Se aplican límites de tiempo, tamaño, concurrencia y cantidad de solicitudes externas.
-- [ ] **AC-07:** El mismo componente puede utilizar proveedores reales y mock sin modificar su lógica de negocio.
-- [ ] **AC-08:** Existen pruebas E2E reproducibles desde el CLI (`wasma serve` + servidor TLS/HTTP de prueba local).
-- [ ] **AC-09:** Se actualizan documentación técnica/pública, ejemplos y skill oficial (`skills/wasma/`).
-- [ ] **AC-10:** No se introducen regresiones en Function-based HTTP ni Native WASI HTTP entrante.
+- [x] **AC-01:** Una aplicación ejecutada mediante `wasma serve` puede realizar una solicitud HTTPS autorizada usando `wasi:http/outgoing-handler` (`crates/runtime/tests/wi038_outbound_https_test.rs::wi038_real_https_with_verified_tls_and_cert_and_hostname_rejection`, `crates/cli/tests/wi038_wi039_cli_e2e_test.rs::wi038_cli_serve_enforces_operator_outbound_http_grant_and_denial`).
+- [x] **AC-02:** Los certificados inválidos y nombres de servidor incorrectos son rechazados (`wi038_real_https_with_verified_tls_and_cert_and_hostname_rejection`: CA no confiable y hostname mismatch).
+- [x] **AC-03:** Solicitudes sin permisos explícitos son rechazadas antes de establecer conexiones (`wi038_cli_serve_enforces_operator_outbound_http_grant_and_denial`, `crates/runtime/tests/wasi_http_outgoing_test.rs`).
+- [x] **AC-04:** Las pruebas negativas verifican controles SSRF, DNS rebinding, redirecciones (incluido stripping de credenciales cross-origin) y destinos no autorizados (`wi038_cross_origin_redirect_strips_sensitive_credentials`, `wasi_http_outgoing_test.rs`).
+- [x] **AC-05:** El transporte interpreta correctamente respuestas HTTP con distintos mecanismos de framing (`Content-Length`, `chunked`, respuestas sin cuerpo `204`) (`wi038_http_framing_chunked_and_204_no_body`).
+- [x] **AC-06:** Se aplican límites de tiempo, tamaño, concurrencia y cantidad de solicitudes externas (`crates/runtime/src/wasi_http.rs`, `crates/cli/src/commands/serve.rs`).
+- [x] **AC-07:** El mismo componente puede utilizar proveedores reales y mock sin modificar su lógica de negocio (`OutgoingHttpBackend::Mock` vs `OutgoingHttpBackend::RealWithTls` sobre `wasi_http_outbound.wasm`).
+- [x] **AC-08:** Existen pruebas E2E reproducibles desde el CLI (`crates/cli/tests/wi038_wi039_cli_e2e_test.rs`).
+- [x] **AC-09:** Se actualizan documentación técnica/pública (`website/src/content/docs/docs/cli.md`, `website/src/content/docs/docs/security.md`), `ADR-021` y skill oficial (`skills/wasma/SKILL.md`).
+- [x] **AC-10:** No se introducen regresiones en Function-based HTTP ni Native WASI HTTP entrante (`cargo test --locked --workspace` en verde).
 
 ## Estrategia de validación
 

@@ -77,5 +77,5 @@ INI-040 (`WI-031`), INI-034, INI-035, ADR-020.
 
 - **WI-CANDIDATE-001..005** (`feature` / `K3` → **`WI-033`**, `completed`, `EP-019` / `v0.6.1`): Real Outgoing HTTP Provider (`wasi:http/outgoing-handler`), DNS/Redirect SSRF Guards & External Budgets.
 - **WI-CANDIDATE-006** (`feature` / `K2` → **`WI-028`**, `completed`, histórico): `OutgoingHttpPolicy` sintáctica y `MockHttpProvider` offline.
-- **Consolidación `M7` / `EP-023` (2027-01-02, sin iniciar):**
-  - **`WI-038`** (`feature` / `K3`, `ready`, P0): Production Outbound HTTP & HTTPS Capability Integration — biblioteca HTTP/HTTPS cliente madura, TLS verificado, `wasma serve`/manifiestos, framing completo y stripping de credenciales en redirecciones (dep: `WI-032`, `WI-033`).
+- **Consolidación `M7` / `EP-023` (2027-01-02):**
+  - **`WI-038`** (`feature` / `K3`, **`completed`**, P0, `ADR-021`): Production Outbound HTTP & HTTPS Capability Integration — transporte `hyper` 1.x + `tokio-rustls` (`webpki-roots`), validación TLS/SNI, IP pinning post-DNS, stripping de credenciales cross-origin, framing completo (`Content-Length`, `chunked`, `204`), flags CLI de operador en `wasma serve` (`Requested ∩ Granted`) y pruebas E2E (`wi038_outbound_https_test`, `wi038_wi039_cli_e2e_test`).

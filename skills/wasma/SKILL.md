@@ -141,6 +141,7 @@ Wasma keeps business logic **100% pure** inside Semantic IR (`component.json`) s
    wasma --format json test --suite tests/suite.yaml --component dist/app.wasm
    ```
 4. **Serve HTTP or execute CLI (no LLM in runtime):**
-   - **HTTP:** `wasma serve wasma.app.yaml --bind 127.0.0.1:8080` (auto-detects `wasi-http` vs `function`, enforces `strictest-wins` limits, verifies startup SHA-256 integrity, and exposes `/healthz` + `/readyz`).
+   - **HTTP:** `wasma serve wasma.app.yaml --bind 127.0.0.1:8080` (auto-detects `wasi-http` vs `function`, enforces `strictest-wins` limits including `--max-output-bytes` and streaming body caps, verifies startup SHA-256 integrity, cancels stalled invocations without orphan tasks, and exposes `/healthz` + `/readyz`).
+   - **Outbound HTTP/HTTPS (`wasi:http/outgoing-handler@0.2.0`, deny-by-default):** Grant outbound access explicitly at runtime with operator flags (`--allow-http-host api.example.com --allow-http-scheme https --allow-http-method GET --max-external-calls 2`, plus `--tls-ca-cert <pem>` for custom CAs). Effective access is always `Requested ∩ Granted` with TLS certificate/hostname verification, post-DNS IP pinning, SSRF blocking, and cross-origin credential stripping.
    - **CLI:** `wasma exec dist/<app>.wasi-cli.wasm --allow-stdio --allow-env -- 2000 5` (or `wasma exec wasma.app.yaml -- 2000 5`).
    - **Reusing the same business core across HTTP and CLI:** Reference the exact same `component.json` (or `dist/app.wasm`) from both an HTTP `wasma.app.yaml` and a CLI `wasma.app.yaml`.

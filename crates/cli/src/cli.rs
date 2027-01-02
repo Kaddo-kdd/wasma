@@ -202,6 +202,60 @@ pub struct ServeArgs {
     )]
     pub max_request_bytes: usize,
 
+    /// Maximum outgoing HTTP response body size in bytes (strictest-wins with manifest `max_output_bytes`).
+    #[arg(
+        long,
+        help = "Maximum HTTP response body size in bytes (defaults to manifest limits.max_output_bytes or 1 MiB)"
+    )]
+    pub max_output_bytes: Option<usize>,
+
+    /// Explicitly authorized outbound HTTP/HTTPS destination (`HOST` or `HOST:PORT`). Repeatable (`WI-038`).
+    #[arg(
+        long = "allow-http-host",
+        value_name = "HOST[:PORT]",
+        help = "Authorize outbound WASI HTTP destination (deny-by-default; repeatable)"
+    )]
+    pub allow_http_host: Vec<String>,
+
+    /// Allowed outbound URL schemes (defaults to `https`; repeatable).
+    #[arg(
+        long = "allow-http-scheme",
+        value_name = "SCHEME",
+        help = "Allowed outbound HTTP scheme (default: https; repeatable)"
+    )]
+    pub allow_http_scheme: Vec<String>,
+
+    /// Allowed outbound HTTP methods (defaults to `GET`, `POST`; repeatable).
+    #[arg(
+        long = "allow-http-method",
+        value_name = "METHOD",
+        help = "Allowed outbound HTTP method (default: GET, POST; repeatable)"
+    )]
+    pub allow_http_method: Vec<String>,
+
+    /// Maximum outbound HTTP calls per invocation (`Requested ∩ Granted`, default `0`).
+    #[arg(
+        long,
+        help = "Maximum outbound HTTP calls per invocation (strictest-wins with manifest limits.max_external_calls)"
+    )]
+    pub max_external_calls: Option<u32>,
+
+    /// Opt-in flag allowing private/loopback outbound destinations (strictly for local test servers).
+    #[arg(
+        long,
+        default_value_t = false,
+        help = "Allow outbound requests to private/loopback networks (for local test servers only)"
+    )]
+    pub allow_private_outbound: bool,
+
+    /// Optional DER-encoded CA certificate file trusted for outbound HTTPS (`WI-038`).
+    #[arg(
+        long,
+        value_name = "PATH",
+        help = "Additional DER-encoded CA certificate file for outbound HTTPS verification"
+    )]
+    pub tls_ca_cert: Option<PathBuf>,
+
     /// Maximum concurrent in-flight HTTP requests before returning 503 Service Unavailable.
     #[arg(
         long,
@@ -509,9 +563,16 @@ pub fn dispatch(cli: Cli) -> CliExitCode {
                 fuel: args.fuel,
                 max_memory_bytes: args.max_memory_bytes,
                 max_request_bytes: args.max_request_bytes,
+                max_output_bytes: args.max_output_bytes,
                 max_concurrency: args.max_concurrency,
                 socket_timeout_ms: args.socket_timeout_ms,
                 max_requests: args.max_requests,
+                allow_http_host: args.allow_http_host,
+                allow_http_scheme: args.allow_http_scheme,
+                allow_http_method: args.allow_http_method,
+                max_external_calls: args.max_external_calls,
+                allow_private_outbound: args.allow_private_outbound,
+                tls_ca_cert: args.tls_ca_cert,
             },
             cli.format,
         ),

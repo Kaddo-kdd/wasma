@@ -2,7 +2,7 @@
 type: feature
 id: WI-039
 title: Runtime Cancellation & Resource Budget Enforcement
-status: ready
+status: completed
 work_type: feature
 priority: P0
 increment: Incremento 1 — Runtime Reliability
@@ -21,7 +21,6 @@ related_adrs:
   - ADR-013
   - ADR-015
   - ADR-020
-candidate_adrs:
   - ADR-022
 domains:
   - runtime
@@ -34,6 +33,7 @@ affected_modules:
   - website
 created_at: '2027-01-02'
 ready_at: '2027-01-02'
+completed_at: '2027-01-02'
 ---
 
 # WI-039 — Runtime Cancellation & Resource Budget Enforcement
@@ -58,16 +58,16 @@ Fuel · memoria lineal · tiempo de ejecución guest · tiempo de operaciones ex
 
 ## Criterios de aceptación
 
-- [ ] **AC-01:** Una invocación que supera su deadline termina efectivamente y libera sus recursos.
-- [ ] **AC-02:** No quedan tareas huérfanas después de responder con un error de timeout o ante desconexión del cliente.
-- [ ] **AC-03:** Una operación externa lenta o bloqueada puede cancelarse efectivamente.
-- [ ] **AC-04:** Los límites de payload se aplican durante el procesamiento de streams y no únicamente al finalizar.
-- [ ] **AC-05:** `max_output_bytes` se aplica efectivamente en Function-based HTTP, Native WASI HTTP y CLI.
-- [ ] **AC-06:** Los permisos de concurrencia se liberan tras éxito, error o cancelación.
-- [ ] **AC-07:** Los presupuestos externos acumulados no pueden eludirse distribuyendo operaciones entre varias llamadas.
-- [ ] **AC-08:** Se demuestra estabilidad mediante pruebas repetidas de saturación, timeout y cancelación.
-- [ ] **AC-09:** Se documenta explícitamente qué recursos controla `fuel` y cuáles requieren presupuestos adicionales.
-- [ ] **AC-10:** Las pruebas existentes continúan pasando sin regresiones.
+- [x] **AC-01:** Una invocación que supera su deadline termina efectivamente y libera sus recursos (`AbortOnDrop` + `engine.increment_epoch()` en `crates/runtime/src/wasi_http.rs`; `spawn_blocking` + `tokio::time::timeout` en `crates/cli/src/commands/serve.rs`).
+- [x] **AC-02:** No quedan tareas huérfanas después de responder con un error de timeout o ante desconexión del cliente (`crates/runtime/tests/wi039_cancellation_and_budgets_test.rs::wi039_timeout_cancels_stalled_external_call_with_zero_orphan_tasks_or_leaked_conns` verifica `active_tasks() == 0` y `active_outgoing_connections() == 0`).
+- [x] **AC-03:** Una operación externa lenta o bloqueada puede cancelarse efectivamente (`Drop for WasiHttpRequestState` aborta todas las tareas salientes en curso).
+- [x] **AC-04:** Los límites de payload se aplican durante el procesamiento de streams y no únicamente al finalizar (`http_body_util::Limited` en cuerpos salientes y respuestas guest).
+- [x] **AC-05:** `max_output_bytes` se aplica efectivamente en Function-based HTTP (`crates/cli/tests/wi038_wi039_cli_e2e_test.rs::wi039_cli_serve_enforces_max_output_bytes_on_function_mode`) y Native WASI HTTP (`wi039_streaming_max_output_bytes_rejects_oversized_response`).
+- [x] **AC-06:** Los permisos de concurrencia se liberan tras éxito, error o cancelación (guards RAII verificados en `wi039_cancellation_and_budgets_test.rs` y `serve_hardening_test.rs`).
+- [x] **AC-07:** Los presupuestos externos acumulados no pueden eludirse distribuyendo operaciones entre varias llamadas (`CumulativeOutgoingUsage` en `crates/runtime/src/wasi_http.rs`).
+- [x] **AC-08:** Se demuestra estabilidad mediante pruebas repetidas de saturación, timeout y cancelación (`wi039_cancellation_and_budgets_test.rs` + `serve_hardening_test.rs`).
+- [x] **AC-09:** Se documenta explícitamente qué recursos controla `fuel` y cuáles requieren presupuestos adicionales (`ADR-022`, `website/src/content/docs/docs/security.md`).
+- [x] **AC-10:** Las pruebas existentes continúan pasando sin regresiones (`cargo test --locked --workspace` en verde).
 
 ## Estrategia de validación
 

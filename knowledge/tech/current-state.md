@@ -67,7 +67,7 @@ Especificación Markdown ──▶ Agente IA / Proveedor LLM (build-time) ──
 ### `crates/cli` (`wasma-cli` → binario `wasma`)
 - **Estado:** Implementado (versión **`0.6.1`** publicada en `origin/main`).
 - **Responsabilidad:** Subcomandos `init`, `build` (con composición determinista de adaptadores WASI HTTP/CLI), `verify`, `test`, `run`, `exec`, `serve`, `inspect`, `profile`, `publish`, salida `--format json` e integración HTTP real de LLM (`--mode real`, sin fallback silencioso).
-- **Estado HTTP en `v0.6.1` (`EP-019` cerrado / `EP-023` planificado):** `wasma serve` implementa arquitectura HTTP dual (`function` + `wasi-http`) sobre `hyper+tokio`, `wasi:http/incoming-handler` y `wasi:http/outgoing-handler` (`WI-031`..`WI-037`), `strictest-wins`, `/healthz` vs `/readyz`, integridad SHA-256 al arranque e interoperabilidad verificada con `wasmtime serve`. La siguiente fase de consolidación (**`PLAN-003` M7 / `EP-023`**, **`WI-038`..`WI-043`** en `ready`) aborda cliente HTTP/HTTPS maduro con TLS (`WI-038`), cancelación y presupuestos en streaming (`WI-039`), adaptadores multi-ruta/CLI tipados (`WI-040`), perfil estricto de integridad/ciclo de vida (`WI-041`), benchmarks multi-runtime (`WI-042`) y 4 aplicaciones de referencia reales (`WI-043`).
+- **Estado HTTP (`EP-019` cerrado / `EP-023` Incremento 1 completado):** `wasma serve` implementa arquitectura HTTP dual (`function` + `wasi-http`) sobre `hyper+tokio`, `wasi:http/incoming-handler` y `wasi:http/outgoing-handler` (`WI-031`..`WI-037`), transporte saliente HTTP/HTTPS sobre `hyper` 1.x + `tokio-rustls` con TLS verificado, DNS IP pinning, stripping cross-origin de credenciales y flags de operador `Requested ∩ Granted` (`WI-038`, `ADR-021`), cancelación efectiva (`AbortOnDrop` + `engine.increment_epoch()`), límites en streaming (`http_body_util::Limited`), `max_output_bytes` y presupuestos externos acumulados (`WI-039`, `ADR-022`), `strictest-wins`, `/healthz` vs `/readyz`, integridad SHA-256 al arranque e interoperabilidad verificada con `wasmtime serve`. Permanecen en `ready/` para los siguientes incrementos de **`PLAN-003` M7 / `EP-023`**: adaptadores multi-ruta/CLI tipados (`WI-040`), perfil estricto de integridad/ciclo de vida (`WI-041`), benchmarks multi-runtime (`WI-042`) y 4 aplicaciones de referencia reales (`WI-043`).
 
 ### `website/` (`wasma-website` → `wasma.org`)
 - **Estado:** Implementado (versión `0.2.0` en `website/package.json`), desplegado en Astro + Starlight.
@@ -92,6 +92,8 @@ Todas las decisiones arquitectónicas están materializadas en `knowledge/tech/d
 - **ADR-008:** Identidad técnica y migración de `agent-native` a `wasma`.
 - **ADR-013..ADR-019:** Arquitectura WASI-first (`ADR-013`), manifiesto declarativo (`ADR-014`), proveedores de capacidades y presupuestos externos (`ADR-015`), estabilización IR `v0.7`–`v0.9` (`ADR-016`, `ADR-017`), composición multicomponente (`ADR-018`) y promoción de `Semantic IR v1.0` estable (`ADR-019`).
 - **ADR-020:** Arquitectura HTTP dual (Function-based HTTP preservada + Native WASI HTTP) y reconciliación de `EP-019` (`INI-040`..`INI-043`, `WI-031`..`WI-037`).
+- **ADR-021:** Transporte HTTP/HTTPS saliente productivo sobre `hyper` 1.x + `tokio-rustls` (`webpki-roots`), IP pinning post-DNS y stripping de credenciales cross-origin (`WI-038`).
+- **ADR-022:** Cancelación efectiva de invocaciones (`AbortOnDrop` + `engine.increment_epoch()`), límites en streaming (`http_body_util::Limited`) y presupuestos externos acumulados (`WI-039`).
 
 ## Infrastructure & Release Governance
 

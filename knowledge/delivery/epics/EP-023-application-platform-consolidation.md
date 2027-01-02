@@ -2,7 +2,7 @@
 type: epic
 id: EP-023
 title: Application Platform Consolidation
-status: planned
+status: in-progress
 outcome: >-
   Consolidar la plataforma de aplicaciones Wasma v0.6.1 hacia aplicaciones
   reales con transporte HTTP/HTTPS saliente productivo, cancelación y
@@ -17,9 +17,9 @@ decisions:
   - ADR-015
   - ADR-019
   - ADR-020
+  - ADR-021
+  - ADR-022
 candidate_adrs:
-  - ADR-021 (Outbound HTTP/HTTPS transport, TLS, DNS pinning & redirect credential policy)
-  - ADR-022 (Runtime cancellation model, epoch interruption & multi-tier budgets)
   - ADR-023 (Typed multi-route adapter contract & minimal experimental IR extensions)
   - ADR-024 (Strict production integrity profile & liveness/readiness/startup lifecycle)
 related_initiatives:

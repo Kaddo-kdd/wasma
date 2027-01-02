@@ -181,13 +181,24 @@ limits:
         .spawn()
         .expect("spawn strict server");
 
-    // Wait for server to bind.
-    for _ in 0..40 {
-        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-            break;
+    // Wait for server to bind and answer /healthz (up to 15s for loaded debug CI runners).
+    let mut ready = false;
+    for _ in 0..300 {
+        if let Ok(mut s) = TcpStream::connect(("127.0.0.1", port)) {
+            let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
+            let _ = s.write_all(
+                b"GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+            );
+            let mut buf = String::new();
+            let _ = s.read_to_string(&mut buf);
+            if buf.starts_with("HTTP/1.1 200") {
+                ready = true;
+                break;
+            }
         }
         std::thread::sleep(Duration::from_millis(50));
     }
+    assert!(ready, "strict server did not become ready on port {port}");
 
     let r_startup = send_raw_http(
         port,

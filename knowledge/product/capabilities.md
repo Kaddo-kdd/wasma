@@ -3,8 +3,8 @@ type: capabilities
 project_state: active
 generated_by: kaddo-bootstrap
 refined_by: capability-agent
-reconciled_at: 2027-01-01
-reconciled_by: ADR-020
+reconciled_at: 2027-01-02
+reconciled_by: EP-023-planning
 template_version: 1
 ---
 
@@ -71,20 +71,21 @@ Wasma separa construcción asistida por IA de verificación, compilación y ejec
 - **Description:** Posicionamiento por casos de uso en `wasma.org`, piloto externo (`AN-075`), *Wasma Community Challenge*, ciclo de feedback basado en evidencia y recursos educativos.
 - **Initiatives:** `INI-025`..`INI-029` (`EP-014`).
 
-### Function-based HTTP Serving (`[implemented — WI-028 / WI-030, hardening pending in WI-034]`)
-- **Description:** Modalidad HTTP 1 (`ADR-020`): exposición de funciones puras WebAssembly vía `HttpAppHost` + `HttpRouter` + `wasma serve` con `Store` efímero por solicitud, límites de fuel/memoria/payload, `max_concurrency` (`503`), `/healthz`/`/readyz`, `PORT`, `X-Request-Id`, logs JSON estructurados y `run_http_test_suite` offline.
+### Function-based HTTP Serving (`[implemented — v0.6.1; consolidation planned in WI-039 / WI-041]`)
+- **Description:** Modalidad HTTP 1 (`ADR-020`): exposición de funciones puras WebAssembly vía `HttpAppHost` + `HttpRouter` + `wasma serve` sobre `hyper+tokio`, con concurrencia acotada desde `accept()`, `strictest-wins`, `/healthz` vs `/readyz`, integridad SHA-256 al arranque, logs JSON estructurados y smoke test Docker real (`WI-028`, `WI-030`, `WI-034`).
 - **Modules:** `crates/runtime/src/http.rs`, `crates/cli/src/commands/serve.rs`, `examples/aws-container-api/`
-- **Evidence:** `http_platform` (3/3), `http_serve_cli` (1/1), `serve_cloud_readiness_test` (1/1), `commands::serve::tests` (2/2). Brechas de endurecimiento productivo (aceptación/pool acotado, biblioteca HTTP madura, strictest-wins, señales OS reales, integridad al arranque, carga/soak y smoke Docker real) en `WI-034` (`INI-043`).
+- **Evidence:** `http_platform`, `http_serve_cli`, `serve_cloud_readiness_test`, `serve_hardening_test` y Docker smoke en CI (`v0.6.1`). Consolidación de cancelación/streaming/perfil estricto planificada en `WI-039` y `WI-041`.
 
-### Native WASI HTTP Runtime (`[planned / in-progress — INI-040, WI-031, WI-032]`)
-- **Description:** Modalidad HTTP 2 (`ADR-020`): ejecución nativa de componentes `wasi:http/incoming-handler@0.2.x` mediante `wasmtime-wasi-http` con ciclo de vida completo de recursos WIT, `Store`/`ResourceTable` efímeros, enlace selectivo `Requested ∩ Granted` e interoperabilidad con componentes externos.
-- **Initiatives / WIs:** `INI-040` (`WI-031` spike, `WI-032` runtime nativo).
+### Native WASI HTTP Runtime (`[implemented — v0.6.1, WI-031 / WI-032 / WI-037]`)
+- **Description:** Modalidad HTTP 2 (`ADR-020`): ejecución nativa de componentes `wasi:http/incoming-handler@0.2.x` sobre `wasmtime-wasi-http = "=29.0.1"` con `Store`/`ResourceTable` efímeros, enlace selectivo `Requested ∩ Granted` e interoperabilidad verificada con `wasmtime serve` (`WI-032`, `WI-037`).
+- **Modules:** `crates/runtime/src/wasi_http.rs`, `crates/cli/src/commands/serve.rs`
+- **Evidence:** `wasi_http_incoming_test`, `serve_wasi_http_test`, `wasi_http_conformance_test` y job CI `example-wasi-http-interop` (`v0.6.1`).
 
-### Authorized Outgoing HTTP Capability (`[partial — policy/mock implemented in WI-028; real provider planned in WI-033]`)
-- **Description:** `OutgoingHttpPolicy` (allowlist sintáctica + bloqueo estático SSRF) y `MockHttpProvider` offline implementados; pendiente proveedor real `wasi:http/outgoing-handler` con verificación post-DNS, validación de redirecciones y presupuestos externos independientes del fuel.
-- **Modules:** `crates/runtime/src/http.rs`
-- **Initiatives / WIs:** `INI-042` (`WI-033`).
+### Authorized Outgoing HTTP Capability (`[implemented HTTP — v0.6.1 WI-033; HTTPS & mature client planned in WI-038]`)
+- **Description:** Proveedor real `wasi:http/outgoing-handler` con `OutgoingHttpPolicy`, validación post-DNS SSRF, bloqueo de redirecciones, `CapabilityBudget` y paridad offline con `MockHttpProvider` (`WI-033`). Pendiente en `WI-038` (`EP-023`): cliente HTTP/HTTPS maduro con TLS verificado, integración en `wasma serve`/manifiestos, framing completo y stripping de credenciales en redirecciones.
+- **Modules:** `crates/runtime/src/http.rs`, `crates/runtime/src/wasi_http.rs`
+- **Initiatives / WIs:** `INI-042` (`WI-033` completado; `WI-038` en `ready`).
 
-### WASI Application Adapter Generation & Multi-Host Conformance (`[planned — INI-041 / INI-043, WI-035..WI-037]`)
-- **Description:** Generación determinista/composición de adaptadores `wasi:http/incoming-handler` y CLI reutilizando componentes de negocio puros sin romper `Semantic IR v1.0`, actualización de la skill oficial de Wasma y validación E2E multi-host (Wasma + segundo host WASI HTTP).
-- **Initiatives / WIs:** `INI-041` (`WI-035`, `WI-036`), `INI-043` (`WI-037`).
+### WASI Application Adapter Generation & Multi-Host Conformance (`[implemented baseline — v0.6.1 WI-035..WI-037; typed multi-route & reference apps planned in WI-040 / WI-043]`)
+- **Description:** Composición determinista offline de adaptadores WASI HTTP/CLI reutilizando el mismo núcleo Semantic IR `v1.0`, perfil HTTP en manifiesto, skill `v0.3.0` e interoperabilidad con `wasmtime serve` (`WI-035`..`WI-037`). Evolución hacia adaptadores multi-ruta/CLI tipados (`WI-040`), benchmarks comparativos (`WI-042`) y 4 aplicaciones de referencia reales (`WI-043`) planificada en `M7` (`EP-023`).
+- **Initiatives / WIs:** `INI-041` (`WI-040`, `WI-043`), `INI-043` (`WI-039`, `WI-041`, `WI-042`).

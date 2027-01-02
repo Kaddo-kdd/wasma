@@ -11,7 +11,7 @@ domains:
 related_capabilities:
   - Authorized Outgoing HTTP Capability
 created_at: '2027-01-01'
-reconciled_at: '2027-01-01'
+reconciled_at: '2027-01-02'
 external_links: []
 horizon: M3 (3-4 weeks)
 priority: P0
@@ -75,5 +75,7 @@ INI-040 (`WI-031`), INI-034, INI-035, ADR-020.
 
 ## Work Item Candidates & Materialized Work Items
 
-- **WI-CANDIDATE-001..005** (`feature` / `K3` → **`WI-033`**, `ready`, P0): Real Outgoing HTTP Provider (`wasi:http/outgoing-handler`), DNS/Redirect SSRF Guards & External Budgets.
-- **WI-CANDIDATE-006** (`feature` / `K2` → **`WI-028`**, `completed`, histórico): `OutgoingHttpPolicy` sintáctica y `MockHttpProvider` offline (sustituibilidad real/mock completada en `WI-033`).
+- **WI-CANDIDATE-001..005** (`feature` / `K3` → **`WI-033`**, `completed`, `EP-019` / `v0.6.1`): Real Outgoing HTTP Provider (`wasi:http/outgoing-handler`), DNS/Redirect SSRF Guards & External Budgets.
+- **WI-CANDIDATE-006** (`feature` / `K2` → **`WI-028`**, `completed`, histórico): `OutgoingHttpPolicy` sintáctica y `MockHttpProvider` offline.
+- **Consolidación `M7` / `EP-023` (2027-01-02, sin iniciar):**
+  - **`WI-038`** (`feature` / `K3`, `ready`, P0): Production Outbound HTTP & HTTPS Capability Integration — biblioteca HTTP/HTTPS cliente madura, TLS verificado, `wasma serve`/manifiestos, framing completo y stripping de credenciales en redirecciones (dep: `WI-032`, `WI-033`).

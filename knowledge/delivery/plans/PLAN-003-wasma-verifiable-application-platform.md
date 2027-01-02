@@ -84,6 +84,16 @@ milestones:
       - Existen aplicaciones de referencia CLI y HTTP completas y reproducibles reutilizando componentes de negocio.
       - Los agentes IA construyen y verifican aplicaciones sobre pruebas independientes.
       - Existe evidencia real de adopción por desarrolladores externos bajo la metodología de INI-026 / AN-075.
+  - id: M7
+    title: Application Platform Consolidation & Production Readiness
+    priority: P0
+    estimated_duration: 4-6 weeks
+    exit_criteria:
+      - HTTP y HTTPS salientes operan sobre cliente HTTP maduro con TLS verificado, Requested ∩ Granted, DNS pinning, política de redirecciones segura y paridad real/mock desde CLI (WI-038).
+      - Cancelación efectiva, cero tareas huérfanas, límites en streaming, max_output_bytes y presupuestos acumulados verificados en todos los modos de ejecución (WI-039).
+      - Generación determinista de adaptadores WASI HTTP multi-ruta y CLI tipados reutilizando el mismo componente de negocio puro sin acoplar HTTP/CLI al Semantic IR v1.0 (WI-040).
+      - Perfil estricto de producción con verificación de integridad de todos los artefactos, probes liveness/readiness/startup separados, graceful shutdown probado con SIGTERM real y observabilidad sanitizada (WI-041).
+      - Benchmarks comparativos reproducibles (Wasma dual-mode, Wasmtime, Fastify, Axum) y 4 aplicaciones de referencia reales verificadas sin LLM y con corrida empírica de agente (WI-042, WI-043).
 risks:
   - "R-01 IR overengineering: mitigado mediante evolución impulsada exclusivamente por casos de referencia, spikes y criterios verificables."
   - "R-02 WASI compatibility: mitigado mediante inventarios explícitos de versiones, pruebas de interoperabilidad con componentes externos y ADRs."
@@ -146,7 +156,7 @@ Las brechas candidatas se gestionan en `INI-030` (`WI-CANDIDATE-005..011`) y se 
 
 ## 4. Mapa de releases (reconciliado con `v0.4.0` publicada)
 
-> **Reconciliación M3 / `EP-019` (`ADR-020`, 2027-01-01):** Tras auditar `WI-028` y `WI-030` en `v0.5.3`, se formaliza la arquitectura HTTP dual (**Function-based HTTP** ya implementada + **Native WASI HTTP** pendiente) y se reabren `EP-019` e `INI-040`..`INI-043` en estado `in-progress` con los Work Items incrementales `WI-031`..`WI-037` (sin duplicar iniciativas ni perder trazabilidad). Los criterios de salida de `M3` no se consideran cerrados hasta contar con evidencia reproducible de runtime nativo `wasi:http/incoming-handler`, proveedor real `wasi:http/outgoing-handler` con guards DNS/redirecciones, endurecimiento operativo real de `wasma serve` e interoperabilidad verificada con un segundo host WASI HTTP.
+> **Reconciliación M3 / `EP-019` (`ADR-020`) y Consolidación M7 / `EP-023` (2027-01-02):** `EP-019` (`WI-031`..`WI-037`) fue cerrada formalmente en **Wasma `v0.6.1`** con evidencia CI verificada de arquitectura HTTP dual, `wasi:http/incoming-handler`, `wasi:http/outgoing-handler`, `hyper+tokio`, adaptadores deterministas e interoperabilidad con `wasmtime serve`. Para evolucionar hacia aplicaciones reales en producción sin reabrir el historial cerrado de `EP-019` ni duplicar `INI-041`..`INI-043`, se crea el Milestone de consolidación **`M7` (`EP-023`)** con 6 Work Items preparados en `ready/` (**`WI-038`..`WI-043`**) organizados en 3 incrementos: *Runtime Reliability* (`WI-038`, `WI-039`), *Expressiveness & Production Readiness* (`WI-040`, `WI-041`) y *Empirical Validation & Adoption* (`WI-042`, `WI-043`).
 
 La versión del Semantic IR es independiente del SemVer de Wasma:
 

@@ -13,7 +13,7 @@ related_capabilities:
   - Native WASI HTTP Runtime
   - WASI Application Adapter Generation
 created_at: '2027-01-01'
-reconciled_at: '2027-01-01'
+reconciled_at: '2027-01-02'
 external_links: []
 horizon: M3 (3-4 weeks)
 priority: P1
@@ -77,6 +77,9 @@ INI-040 (`WI-032`), ADR-019, ADR-020.
 
 ## Work Item Candidates & Materialized Work Items
 
-- **WI-CANDIDATE-002** (`spike` / `K3` → **`WI-035`**, `ready`, P1): WASI Application Adapter Generation Design & Experimental IR Extension Assessment.
-- **WI-CANDIDATE-001 / 003 / 004** (`feature` / `K3` → **`WI-036`**, `ready`, P1): Deterministic WASI HTTP Adapter Generation, HTTP Manifest Profile & Official Skill Support.
+- **WI-CANDIDATE-002** (`spike` / `K3` → **`WI-035`**, `completed`, `EP-019` / `v0.6.1`): WASI Application Adapter Generation Design & Experimental IR Extension Assessment.
+- **WI-CANDIDATE-001 / 003 / 004** (`feature` / `K3` → **`WI-036`**, `completed`, `EP-019` / `v0.6.1`): Deterministic WASI HTTP Adapter Generation, HTTP Manifest Profile & Official Skill Support.
 - **WI-CANDIDATE-005 / 006** (`feature` / `K2` → **`WI-028`**, **`WI-030`**, `completed`, histórico): Línea base Function-based HTTP (`HttpRouter`, `wasma serve`).
+- **Consolidación `M7` / `EP-023` (2027-01-02, sin iniciar):**
+  - **`WI-040`** (`feature` / `K4`, `ready`, P1): Typed Multi-route WASI HTTP & CLI Adapter Generation (dep: `WI-035`, `WI-036`, `WI-039`).
+  - **`WI-043`** (`feature` / `K3`, `ready`, P1): Real-world Application Reference Implementations — 4 aplicaciones end-to-end coordinadas con `EP-022`/`INI-050`..`INI-052` (dep: `WI-038`..`WI-041`).

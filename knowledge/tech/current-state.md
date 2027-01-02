@@ -3,8 +3,8 @@ type: current-state
 project_state: active
 generated_by: kaddo-bootstrap
 refined_by: architecture-agent
-reconciled_at: 2027-01-01
-reconciled_by: ADR-020
+reconciled_at: 2027-01-02
+reconciled_by: EP-023-planning
 template_version: 1
 ---
 
@@ -65,9 +65,9 @@ Especificación Markdown ──▶ Agente IA / Proveedor LLM (build-time) ──
 - **Dependencias internas:** Únicamente `wasma-ir` (sin dependencia de compilador ni LLM; auditado en CI).
 
 ### `crates/cli` (`wasma-cli` → binario `wasma`)
-- **Estado:** Implementado (versión `0.5.3` en `Cargo.toml`).
-- **Responsabilidad:** Subcomandos `init`, `build`, `verify`, `test`, `run`, `exec`, `serve`, `inspect`, `profile`, `publish`, salida `--format json` e integración HTTP real de LLM (`--mode real`, sin fallback silencioso).
-- **Estado HTTP reconciliado (`ADR-020`):** `wasma serve` implementa la modalidad **Function-based HTTP** (`WI-028`, `WI-030`) con `Store` efímero por solicitud, `max_concurrency`, `socket_timeout_ms`, `/healthz`, `PORT`, `X-Request-Id` y logs JSON. Quedan pendientes en `EP-019` (`WI-031`..`WI-037`): runtime nativo `wasi:http/incoming-handler` (`wasmtime-wasi-http`), proveedor saliente real `wasi:http/outgoing-handler` con DNS/redirecciones SSRF, endurecimiento productivo de `wasma serve` (pool acotado desde aceptación, biblioteca HTTP madura, strictest-wins, readiness independiente, señales reales, integridad al arranque, carga/soak y smoke Docker real), generación determinista de adaptadores WASI HTTP y conformidad multi-host.
+- **Estado:** Implementado (versión **`0.6.1`** publicada en `origin/main`).
+- **Responsabilidad:** Subcomandos `init`, `build` (con composición determinista de adaptadores WASI HTTP/CLI), `verify`, `test`, `run`, `exec`, `serve`, `inspect`, `profile`, `publish`, salida `--format json` e integración HTTP real de LLM (`--mode real`, sin fallback silencioso).
+- **Estado HTTP en `v0.6.1` (`EP-019` cerrado / `EP-023` planificado):** `wasma serve` implementa arquitectura HTTP dual (`function` + `wasi-http`) sobre `hyper+tokio`, `wasi:http/incoming-handler` y `wasi:http/outgoing-handler` (`WI-031`..`WI-037`), `strictest-wins`, `/healthz` vs `/readyz`, integridad SHA-256 al arranque e interoperabilidad verificada con `wasmtime serve`. La siguiente fase de consolidación (**`PLAN-003` M7 / `EP-023`**, **`WI-038`..`WI-043`** en `ready`) aborda cliente HTTP/HTTPS maduro con TLS (`WI-038`), cancelación y presupuestos en streaming (`WI-039`), adaptadores multi-ruta/CLI tipados (`WI-040`), perfil estricto de integridad/ciclo de vida (`WI-041`), benchmarks multi-runtime (`WI-042`) y 4 aplicaciones de referencia reales (`WI-043`).
 
 ### `website/` (`wasma-website` → `wasma.org`)
 - **Estado:** Implementado (versión `0.2.0` en `website/package.json`), desplegado en Astro + Starlight.

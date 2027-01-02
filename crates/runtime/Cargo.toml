@@ -14,6 +14,9 @@ workspace = true
 # Host-side workers remain opt-in until AN-066 and AN-067 validate isolation
 # and operational behavior across supported platforms.
 experimental-workers = []
+# WI-031 / ADR-020: Opt-in WASI HTTP Preview 2 (`wasi:http@0.2.x`) support
+# isolated behind a dedicated feature so the default synchronous core stays lean.
+wasi-http = ["dep:wasmtime-wasi-http", "dep:http"]
 
 [dependencies]
 wasma-ir = { path = "../ir", version = "0.5.3" }
@@ -31,6 +34,9 @@ wasmtime = { version = "29.0.1", default-features = false, features = [
 # INIT-07-01 (AN-044): WASI Preview 2 host. Pinned exactly (churn risk R-05) and
 # confined to this crate (ADR-002). `preview1` is not needed.
 wasmtime-wasi = { version = "=29.0.1", default-features = false }
+# WI-031 (ADR-020): Pinned WASI HTTP host crate, strictly opt-in behind `wasi-http`.
+wasmtime-wasi-http = { version = "=29.0.1", default-features = false, optional = true }
+http = { version = "1", optional = true }
 bytes = "1"
 
 [dev-dependencies]

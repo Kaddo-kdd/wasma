@@ -2,7 +2,8 @@
 type: spike
 id: WI-031
 title: WASI HTTP Compatibility Spike (wasmtime-wasi-http & Sync/Async Strategy)
-status: ready
+status: completed
+completed_at: '2027-01-01'
 work_type: spike
 priority: P0
 knowledge_level: K3
@@ -45,9 +46,9 @@ ready_at: '2027-01-01'
 
 ## Criterios de aceptación
 
-- [ ] **AC-01:** Reporte de spike publicado con matriz de compatibilidad exacta (`wasmtime`, `wasmtime-wasi`, `wasmtime-wasi-http`, Rust `1.85.0`, `wasi:http@0.2.x`) y decisión fundamentada sobre configuración `sync`/`async`.
-- [ ] **AC-02:** Prototipo mínimo o verificación reproducible demuestra que `wasmtime-wasi-http` compila con `--locked` sin romper `ADR-002` (`wasma-runtime` sin dependencia de `wasma-compiler` ni LLM) y sin habilitar `wasi:sockets/*` por defecto.
-- [ ] **AC-03:** Se documentan explícitamente riesgos de fuel/timeout/cancelación en modo `async` y el diseño de aislamiento `Store` + `WasiCtx` + `WasiHttpCtx` + `ResourceTable` por solicitud.
+- [x] **AC-01:** Reporte de spike publicado con matriz de compatibilidad exacta (`wasmtime`, `wasmtime-wasi`, `wasmtime-wasi-http`, Rust `1.85.0`, `wasi:http@0.2.x`) y decisión fundamentada sobre configuración `sync`/`async` (`knowledge/delivery/poc-reports/WI-031-wasi-http-compatibility-spike.md`).
+- [x] **AC-02:** Prototipo mínimo y verificación reproducible (`crates/runtime/tests/wasi_http_spike.rs`) demuestran que `wasmtime-wasi-http = "=29.0.1"` compila con `--locked` sin romper `ADR-002` y sin habilitar `wasi:sockets/*` ni `outgoing-handler` por defecto (`3/3` tests, `0` warnings en `clippy --all-features`).
+- [x] **AC-03:** Documentados explícitamente los riesgos de fuel/`epoch_deadline`/timeout/cancelación en modo `async` y el diseño de aislamiento `Store` + `WasiCtx` + `WasiHttpCtx` + `ResourceTable` por solicitud.
 
 ## Fuera de alcance
 

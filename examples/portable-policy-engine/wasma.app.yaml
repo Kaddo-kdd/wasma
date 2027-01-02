@@ -1,0 +1,56 @@
+manifest_version: "1.0"
+name: "portable-policy-engine"
+version: "0.1.0"
+kind: http
+entrypoint:
+  component: "app"
+  function: "evaluate_access"
+http:
+  mode: wasi-http
+  routes:
+    - method: POST
+      path: /policy/access
+      function: evaluate_access
+      strict_body: true
+      inputs:
+        - name: role_level
+          source: body
+          type: i32
+        - name: resource_sensitivity
+          source: body
+          type: i32
+        - name: mfa_verified
+          source: body
+          type: bool
+    - method: POST
+      path: /policy/risk
+      function: risk_score
+      strict_body: true
+      inputs:
+        - name: failed_attempts
+          source: body
+          type: i32
+        - name: new_device
+          source: body
+          type: bool
+    - method: GET
+      path: /policy/ratelimit/{requests}
+      function: rate_limit_decision
+      inputs:
+        - name: requests
+          source: path
+          type: i32
+        - name: quota
+          source: query
+          type: i32
+components:
+  - name: "app"
+    source: "component.json"
+limits:
+  fuel: 500000
+  max_memory_bytes: 16777216
+  timeout_ms: 3000
+  max_external_calls: 0
+  max_concurrency: 16
+tests:
+  - "tests/suite.yaml"

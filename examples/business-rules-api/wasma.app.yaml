@@ -1,0 +1,55 @@
+manifest_version: "1.0"
+name: "business-rules-api"
+version: "0.1.0"
+kind: http
+entrypoint:
+  component: "app"
+  function: "compute_discount"
+http:
+  mode: wasi-http
+  routes:
+    - method: POST
+      path: /discount
+      function: compute_discount
+      strict_body: true
+      inputs:
+        - name: subtotal_cents
+          source: body
+          type: i32
+        - name: tier_pct
+          source: body
+          type: i32
+    - method: GET
+      path: /tax/{amount_cents}
+      function: compute_tax
+      inputs:
+        - name: amount_cents
+          source: path
+          type: i32
+        - name: rate
+          source: query
+          type: i32
+    - method: POST
+      path: /vip
+      function: is_vip_eligible
+      strict_body: true
+      inputs:
+        - name: x-orders
+          source: header
+          type: i32
+        - name: active
+          source: body
+          type: bool
+components:
+  - name: "app"
+    source: "component.json"
+limits:
+  fuel: 500000
+  max_memory_bytes: 16777216
+  timeout_ms: 5000
+  max_external_calls: 0
+  max_input_bytes: 65536
+  max_output_bytes: 65536
+  max_concurrency: 16
+tests:
+  - "tests/suite.yaml"

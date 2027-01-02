@@ -1,0 +1,11 @@
+package wasma:policy@0.1.0;
+
+interface engine {
+  evaluate-access: func(role-level: s32, resource-sensitivity: s32, mfa-verified: bool) -> bool;
+  risk-score: func(failed-attempts: s32, new-device: bool) -> s32;
+  rate-limit-decision: func(requests-in-window: s32, quota-limit: s32) -> bool;
+}
+
+world portable-policy {
+  export engine;
+}

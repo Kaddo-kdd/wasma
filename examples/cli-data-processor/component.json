@@ -1,0 +1,110 @@
+{
+  "ir_version": "1.0",
+  "spec_version": 1,
+  "functions": [
+    {
+      "name": "validate",
+      "export": true,
+      "requirements": ["REQ-CLI-01"],
+      "params": [
+        { "name": "value", "type": "i32" },
+        { "name": "min_val", "type": "i32" },
+        { "name": "max_val", "type": "i32" }
+      ],
+      "returns": "bool",
+      "body": {
+        "op": "and",
+        "left": {
+          "op": "gte_s",
+          "left": { "op": "param", "name": "value" },
+          "right": { "op": "param", "name": "min_val" }
+        },
+        "right": {
+          "op": "gte_s",
+          "left": { "op": "param", "name": "max_val" },
+          "right": { "op": "param", "name": "value" }
+        }
+      }
+    },
+    {
+      "name": "normalize",
+      "export": true,
+      "requirements": ["REQ-CLI-02"],
+      "params": [
+        { "name": "value", "type": "i32" },
+        { "name": "scale_pct", "type": "i32" }
+      ],
+      "returns": "i32",
+      "body": {
+        "op": "if",
+        "condition": {
+          "op": "lt_s",
+          "left": { "op": "param", "name": "scale_pct" },
+          "right": { "op": "const", "type": "i32", "value": 1 }
+        },
+        "then": { "op": "const", "type": "i32", "value": -1 },
+        "else": {
+          "op": "div_s",
+          "left": {
+            "op": "mul",
+            "left": { "op": "param", "name": "value" },
+            "right": { "op": "param", "name": "scale_pct" }
+          },
+          "right": { "op": "const", "type": "i32", "value": 100 }
+        }
+      }
+    },
+    {
+      "name": "score",
+      "export": true,
+      "requirements": ["REQ-CLI-03"],
+      "params": [
+        { "name": "latency_ms", "type": "i32" },
+        { "name": "error_count", "type": "i32" }
+      ],
+      "returns": "i32",
+      "body": {
+        "op": "if",
+        "condition": {
+          "op": "lt_s",
+          "left": {
+            "op": "sub",
+            "left": {
+              "op": "sub",
+              "left": { "op": "const", "type": "i32", "value": 100 },
+              "right": {
+                "op": "mul",
+                "left": { "op": "param", "name": "error_count" },
+                "right": { "op": "const", "type": "i32", "value": 20 }
+              }
+            },
+            "right": {
+              "op": "div_s",
+              "left": { "op": "param", "name": "latency_ms" },
+              "right": { "op": "const", "type": "i32", "value": 50 }
+            }
+          },
+          "right": { "op": "const", "type": "i32", "value": 0 }
+        },
+        "then": { "op": "const", "type": "i32", "value": 0 },
+        "else": {
+          "op": "sub",
+          "left": {
+            "op": "sub",
+            "left": { "op": "const", "type": "i32", "value": 100 },
+            "right": {
+              "op": "mul",
+              "left": { "op": "param", "name": "error_count" },
+              "right": { "op": "const", "type": "i32", "value": 20 }
+            }
+          },
+          "right": {
+            "op": "div_s",
+            "left": { "op": "param", "name": "latency_ms" },
+            "right": { "op": "const", "type": "i32", "value": 50 }
+          }
+        }
+      }
+    }
+  ]
+}

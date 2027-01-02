@@ -1,0 +1,33 @@
+suite: cli-data-processor
+spec_version: 1
+cases:
+  - id: validate-in-range
+    requirement: REQ-CLI-01
+    function: validate
+    args: [50, 0, 100]
+    expected: true
+  - id: validate-out-of-range
+    requirement: REQ-CLI-01
+    function: validate
+    args: [150, 0, 100]
+    expected: false
+  - id: normalize-happy-path
+    requirement: REQ-CLI-02
+    function: normalize
+    args: [400, 75]
+    expected: 300
+  - id: normalize-rejects-non-positive-scale
+    requirement: REQ-CLI-02
+    function: normalize
+    args: [400, 0]
+    expected: -1
+  - id: score-healthy
+    requirement: REQ-CLI-03
+    function: score
+    args: [100, 1]
+    expected: 78
+  - id: score-clamps-to-zero
+    requirement: REQ-CLI-03
+    function: score
+    args: [500, 10]
+    expected: 0

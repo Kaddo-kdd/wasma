@@ -1,0 +1,11 @@
+package wasma:commerce@0.1.0;
+
+interface pricing {
+  compute-discount: func(subtotal-cents: s32, tier-pct: s32) -> s32;
+  compute-tax: func(amount-cents: s64, rate-pct: s64) -> s64;
+  is-vip-eligible: func(completed-orders: s32, account-active: bool) -> bool;
+}
+
+world business-rules {
+  export pricing;
+}

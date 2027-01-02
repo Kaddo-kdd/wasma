@@ -82,4 +82,4 @@ INI-040 (`WI-032`), ADR-019, ADR-020.
 - **WI-CANDIDATE-005 / 006** (`feature` / `K2` → **`WI-028`**, **`WI-030`**, `completed`, histórico): Línea base Function-based HTTP (`HttpRouter`, `wasma serve`).
 - **Consolidación `M7` / `EP-023` (2027-01-02):**
   - **`WI-040`** (`feature` / `K4`, **`completed`**, P1, `ADR-023`): Typed Multi-route WASI HTTP & CLI Adapter Generation — despacho multi-ruta (`eval_route`/`config_byte`), bindings `body`/`path`/`query`/`header`, JSON estricto, CLI multi-comando con opciones tipadas y `--help` (`wi040_typed_multiroute_adapters_test`).
-  - **`WI-043`** (`feature` / `K3`, `ready`, P1): Real-world Application Reference Implementations — 4 aplicaciones end-to-end coordinadas con `EP-022`/`INI-050`..`INI-052` (dep: `WI-038`..`WI-041`).
+  - **`WI-043`** (`feature` / `K3`, **`completed`**, P1): Real-world Application Reference Implementations — 4 aplicaciones end-to-end verificadas (`business-rules-api`, `external-api-integration`, `cli-data-processor`, `portable-policy-engine`) + corrida empírica (`docs/agent-evaluation/wi043-empirical-run.md`, `wi043_reference_apps_test`).

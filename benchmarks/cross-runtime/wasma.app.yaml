@@ -1,0 +1,50 @@
+manifest_version: "1.0"
+name: "bench-commerce"
+version: "0.1.0"
+kind: http
+entrypoint:
+  component: "app"
+  function: "compute_discount"
+http:
+  mode: wasi-http
+  routes:
+    - method: POST
+      path: /discount
+      function: compute_discount
+      strict_body: true
+      inputs:
+        - name: subtotal
+          source: body
+          type: i32
+        - name: discount
+          source: body
+          type: i32
+    - method: GET
+      path: /tax/{amount}
+      function: compute_tax
+      inputs:
+        - name: amount
+          source: path
+          type: i64
+        - name: rate
+          source: query
+          type: i64
+    - method: POST
+      path: /vip
+      function: is_vip_eligible
+      strict_body: true
+      inputs:
+        - name: x-orders
+          source: header
+          type: i32
+        - name: active
+          source: body
+          type: bool
+components:
+  - name: "app"
+    source: "component.json"
+limits:
+  fuel: 500000
+  max_memory_bytes: 16777216
+  max_concurrency: 16
+  timeout_ms: 5000

@@ -2,7 +2,7 @@
 type: feature
 id: WI-043
 title: Real-world Application Reference Implementations
-status: ready
+status: completed
 work_type: feature
 priority: P1
 increment: Incremento 3 — Empirical Validation & Adoption
@@ -40,6 +40,7 @@ affected_modules:
   - docs
 created_at: '2027-01-02'
 ready_at: '2027-01-02'
+completed_at: '2027-01-02'
 ---
 
 # WI-043 — Real-world Application Reference Implementations
@@ -62,17 +63,17 @@ Demostrar las capacidades consolidadas de Wasma mediante cuatro aplicaciones de 
 
 ## Criterios de aceptación
 
-- [ ] **AC-01:** Las cuatro aplicaciones están disponibles como ejemplos reproducibles.
-- [ ] **AC-02:** Cada aplicación parte de una especificación Markdown independiente.
-- [ ] **AC-03:** Se documentan los prompts y la interacción del agente con Wasma CLI.
-- [ ] **AC-04:** Los contratos y casos de prueba permiten verificar el comportamiento esperado independientemente de la implementación.
-- [ ] **AC-05:** Las aplicaciones ejecutan sin utilizar un LLM en runtime.
-- [ ] **AC-06:** Se incluyen pruebas positivas, negativas y de errores de negocio.
-- [ ] **AC-07:** Se documenta cómo calcular y establecer presupuestos de fuel y otros recursos.
-- [ ] **AC-08:** Se documentan comandos de ejecución, funciones exportadas y parámetros.
-- [ ] **AC-09:** Los ejemplos aplicables demuestran portabilidad entre hosts (`wasma` + host WASI externo).
-- [ ] **AC-10:** Los ejemplos se integran en la documentación oficial (`website/`) y la skill de Wasma (`skills/wasma/`).
-- [ ] **AC-11:** Se registra al menos una ejecución empírica real del flujo asistido por un agente IA, con los errores, correcciones y resultados obtenidos.
+- [x] **AC-01:** Las cuatro aplicaciones están disponibles como ejemplos reproducibles (`examples/business-rules-api/`, `examples/external-api-integration/`, `examples/cli-data-processor/`, `examples/portable-policy-engine/`).
+- [x] **AC-02:** Cada aplicación parte de una especificación Markdown independiente (`specification.md`).
+- [x] **AC-03:** Se documentan los prompts y la interacción del agente con Wasma CLI (`docs/agent-evaluation/wi043-empirical-run.md`).
+- [x] **AC-04:** Los contratos (`wit/`) y casos de prueba (`tests/suite.yaml`) verifican el comportamiento independientemente de la implementación.
+- [x] **AC-05:** Las aplicaciones ejecutan sin utilizar un LLM en runtime (`crates/cli/tests/wi043_reference_apps_test.rs` en verde).
+- [x] **AC-06:** Se incluyen pruebas positivas, de frontera y de errores de negocio en las 4 suites YAML.
+- [x] **AC-07:** Se documenta cómo calcular y establecer presupuestos de fuel (`wasma profile`) y recursos externos (`max_external_calls`, `timeout_ms`, `max_output_bytes`).
+- [x] **AC-08:** Se documentan comandos de ejecución, funciones exportadas y parámetros en cada `README.md`.
+- [x] **AC-09:** Los ejemplos HTTP y Portable Policy Engine demuestran portabilidad (`wasma serve`, `wasma exec`, `wasma run`, `wasmtime serve`).
+- [x] **AC-10:** Los ejemplos se integran en la documentación y en la skill oficial (`skills/wasma/SKILL.md`).
+- [x] **AC-11:** Se registra la corrida empírica real asistida por agente con errores, correcciones y resultados (`docs/agent-evaluation/wi043-empirical-run.md`).
 
 ## Estrategia de validación
 

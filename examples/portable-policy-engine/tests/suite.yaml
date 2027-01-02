@@ -1,0 +1,43 @@
+suite: portable-policy-engine
+spec_version: 1
+cases:
+  - id: access-allowed-low-sensitivity-without-mfa
+    requirement: REQ-POL-01
+    function: evaluate-access
+    args: [2, 2, false]
+    expected: true
+  - id: access-denied-high-sensitivity-without-mfa
+    requirement: REQ-POL-01
+    function: evaluate-access
+    args: [5, 3, false]
+    expected: false
+  - id: access-allowed-high-sensitivity-with-mfa
+    requirement: REQ-POL-01
+    function: evaluate-access
+    args: [5, 3, true]
+    expected: true
+  - id: access-denied-insufficient-role
+    requirement: REQ-POL-01
+    function: evaluate-access
+    args: [1, 2, true]
+    expected: false
+  - id: risk-score-new-device-and-failures
+    requirement: REQ-POL-02
+    function: risk-score
+    args: [3, true]
+    expected: 70
+  - id: risk-score-clamps-negative-failures
+    requirement: REQ-POL-02
+    function: risk-score
+    args: [-2, false]
+    expected: 0
+  - id: rate-limit-allows-below-quota
+    requirement: REQ-POL-03
+    function: rate-limit-decision
+    args: [9, 10]
+    expected: true
+  - id: rate-limit-denies-at-quota
+    requirement: REQ-POL-03
+    function: rate-limit-decision
+    args: [10, 10]
+    expected: false

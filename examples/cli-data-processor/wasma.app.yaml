@@ -1,0 +1,57 @@
+manifest_version: "1.0"
+name: "cli-data-processor"
+version: "0.1.0"
+kind: cli
+entrypoint:
+  component: "app"
+cli:
+  commands:
+    - name: validate
+      description: "Validate value within [min, max]"
+      function: validate
+      args:
+        - name: value
+          kind: positional
+          type: i32
+          required: true
+        - name: min
+          kind: option
+          type: i32
+          default: "0"
+        - name: max
+          kind: option
+          type: i32
+          default: "100"
+    - name: normalize
+      description: "Scale integer metric by percentage"
+      function: normalize
+      args:
+        - name: value
+          kind: positional
+          type: i32
+          required: true
+        - name: scale
+          kind: option
+          type: i32
+          default: "100"
+    - name: score
+      description: "Compute health score (0..100) from latency and error count"
+      function: score
+      args:
+        - name: latency-ms
+          kind: positional
+          type: i32
+          required: true
+        - name: errors
+          kind: option
+          type: i32
+          default: "0"
+components:
+  - name: "app"
+    source: "component.json"
+limits:
+  fuel: 500000
+  max_memory_bytes: 16777216
+  max_output_bytes: 65536
+tests:
+  - "tests/suite.yaml"

@@ -1,0 +1,10 @@
+package wasma:fx@0.1.0;
+
+interface quote-rules {
+  apply-fx-quote: func(amount-cents: s64, fx-rate-bps: s64) -> s64;
+  approve-quote-spread: func(spread-bps: s32, max-spread-bps: s32) -> bool;
+}
+
+world fx-integration {
+  export quote-rules;
+}

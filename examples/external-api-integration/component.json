@@ -1,0 +1,73 @@
+{
+  "ir_version": "1.0",
+  "spec_version": 1,
+  "functions": [
+    {
+      "name": "apply_fx_quote",
+      "export": true,
+      "requirements": ["REQ-FX-01"],
+      "params": [
+        { "name": "amount_cents", "type": "i32" },
+        { "name": "fx_rate_bps", "type": "i32" }
+      ],
+      "returns": "i32",
+      "body": {
+        "op": "if",
+        "condition": {
+          "op": "or",
+          "left": {
+            "op": "lt_s",
+            "left": { "op": "param", "name": "amount_cents" },
+            "right": { "op": "const", "type": "i32", "value": 0 }
+          },
+          "right": {
+            "op": "or",
+            "left": {
+              "op": "lt_s",
+              "left": { "op": "param", "name": "fx_rate_bps" },
+              "right": { "op": "const", "type": "i32", "value": 1 }
+            },
+            "right": {
+              "op": "gte_s",
+              "left": { "op": "param", "name": "fx_rate_bps" },
+              "right": { "op": "const", "type": "i32", "value": 1000001 }
+            }
+          }
+        },
+        "then": { "op": "const", "type": "i32", "value": -1 },
+        "else": {
+          "op": "div_s",
+          "left": {
+            "op": "mul",
+            "left": { "op": "param", "name": "amount_cents" },
+            "right": { "op": "param", "name": "fx_rate_bps" }
+          },
+          "right": { "op": "const", "type": "i32", "value": 10000 }
+        }
+      }
+    },
+    {
+      "name": "approve_quote_spread",
+      "export": true,
+      "requirements": ["REQ-FX-02"],
+      "params": [
+        { "name": "spread_bps", "type": "i32" },
+        { "name": "max_spread_bps", "type": "i32" }
+      ],
+      "returns": "bool",
+      "body": {
+        "op": "and",
+        "left": {
+          "op": "gte_s",
+          "left": { "op": "param", "name": "spread_bps" },
+          "right": { "op": "const", "type": "i32", "value": 0 }
+        },
+        "right": {
+          "op": "gte_s",
+          "left": { "op": "param", "name": "max_spread_bps" },
+          "right": { "op": "param", "name": "spread_bps" }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+package wasma:processor@0.1.0;
+
+interface telemetry {
+  validate: func(value: s32, min-val: s32, max-val: s32) -> bool;
+  normalize: func(value: s32, scale-pct: s32) -> s32;
+  score: func(latency-ms: s32, error-count: s32) -> s32;
+}
+
+world cli-processor {
+  export telemetry;
+}

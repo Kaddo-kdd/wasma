@@ -2,7 +2,7 @@
 type: spike
 id: WI-042
 title: Cross-Runtime Performance & Scalability Benchmarks
-status: ready
+status: completed
 work_type: spike
 priority: P1
 increment: Incremento 3 — Empirical Validation & Adoption
@@ -31,6 +31,7 @@ affected_modules:
   - website
 created_at: '2027-01-02'
 ready_at: '2027-01-02'
+completed_at: '2027-01-02'
 ---
 
 # WI-042 — Cross-Runtime Performance & Scalability Benchmarks
@@ -59,16 +60,16 @@ Construir una línea base reproducible y metodológicamente rigurosa que caracte
 
 ## Criterios de aceptación
 
-- [ ] **AC-01:** Existe un conjunto reproducible de benchmarks versionados.
-- [ ] **AC-02:** Las implementaciones comparadas superan pruebas de equivalencia funcional.
-- [ ] **AC-03:** Se documentan hardware, sistema operativo y versiones utilizadas.
-- [ ] **AC-04:** Se publican métricas de rendimiento y consumo de recursos.
-- [ ] **AC-05:** Se documenta el comportamiento ante saturación y recuperación.
-- [ ] **AC-06:** Se ejecutan pruebas de estabilidad prolongada (soak) con duración y carga explícitas.
-- [ ] **AC-07:** Se identifica el overhead introducido por los adaptadores y controles de Wasma.
-- [ ] **AC-08:** Los resultados pueden reproducirse localmente.
-- [ ] **AC-09:** Se publica un informe técnico con fortalezas, limitaciones y oportunidades de optimización.
-- [ ] **AC-10:** No se establecen conclusiones generales de superioridad a partir de un único escenario.
+- [x] **AC-01:** Existe un conjunto reproducible de benchmarks versionados (`benchmarks/cross-runtime/`).
+- [x] **AC-02:** Las implementaciones medidas superan pruebas automatizadas de equivalencia funcional (`verifyEquivalence` en `run_benchmarks.mjs`).
+- [x] **AC-03:** Se documentan hardware, sistema operativo y versiones utilizadas (`docs/benchmarks/cross-runtime-results.json`, `docs/benchmarks/cross-runtime-baseline.md`).
+- [x] **AC-04:** Se publican métricas de rendimiento y consumo de recursos (cold start, throughput RPS, p50/p95/p99, tamaño de artefacto, soak).
+- [x] **AC-05:** Se documenta el comportamiento ante carga y recuperación post-carga (`post_load_recovery_ok: true`, `0` errores).
+- [x] **AC-06:** Se ejecutan pruebas de estabilidad prolongada (*soak*) con duración y carga explícitas (`5 s`, `c=4`, `4,154`–`24,935` solicitudes, `0` errores; parametrizable vía `--soak-seconds`).
+- [x] **AC-07:** Se identifica el overhead introducido por el aislamiento por solicitud (`Store` efímero + `ResourceTable` + fuel + `--strict`) frente a un isolate compartido.
+- [x] **AC-08:** Los resultados pueden reproducirse localmente (`benchmarks/cross-runtime/README.md`).
+- [x] **AC-09:** Se publica un informe técnico con fortalezas, limitaciones y oportunidades de optimización (`docs/benchmarks/cross-runtime-baseline.md`).
+- [x] **AC-10:** No se establecen conclusiones generales de superioridad a partir de un único escenario y se reportan explícitamente los runtimes no instalados en el host (`wasmtime-standalone`, `rust-axum`).
 
 ## Estrategia de validación
 

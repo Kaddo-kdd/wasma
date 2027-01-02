@@ -1,0 +1,33 @@
+suite: external-api-integration
+spec_version: 1
+cases:
+  - id: fx-convert-eur-rate-9200-bps
+    requirement: REQ-FX-01
+    function: apply-fx-quote
+    args: [100000, 9200]
+    expected: 92000
+  - id: fx-rejects-negative-amount
+    requirement: REQ-FX-01
+    function: apply-fx-quote
+    args: [-500, 9200]
+    expected: -1
+  - id: fx-rejects-zero-rate
+    requirement: REQ-FX-01
+    function: apply-fx-quote
+    args: [100000, 0]
+    expected: -1
+  - id: spread-approved-within-limit
+    requirement: REQ-FX-02
+    function: approve-quote-spread
+    args: [15, 25]
+    expected: true
+  - id: spread-rejected-above-limit
+    requirement: REQ-FX-02
+    function: approve-quote-spread
+    args: [40, 25]
+    expected: false
+  - id: spread-rejected-negative
+    requirement: REQ-FX-02
+    function: approve-quote-spread
+    args: [-1, 25]
+    expected: false

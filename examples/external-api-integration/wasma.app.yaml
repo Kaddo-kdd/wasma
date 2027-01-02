@@ -1,0 +1,48 @@
+manifest_version: "1.0"
+name: "external-api-integration"
+version: "0.1.0"
+kind: http
+entrypoint:
+  component: "app"
+  function: "apply_fx_quote"
+http:
+  mode: wasi-http
+  routes:
+    - method: POST
+      path: /quote/convert
+      function: apply_fx_quote
+      strict_body: true
+      inputs:
+        - name: amount_cents
+          source: body
+          type: i32
+        - name: fx_rate_bps
+          source: body
+          type: i32
+    - method: POST
+      path: /quote/approve
+      function: approve_quote_spread
+      strict_body: true
+      inputs:
+        - name: spread_bps
+          source: body
+          type: i32
+        - name: max_spread_bps
+          source: body
+          type: i32
+components:
+  - name: "app"
+    source: "component.json"
+capabilities:
+  wit_interfaces:
+    - "wasi:http/outgoing-handler@0.2.0"
+limits:
+  fuel: 500000
+  max_memory_bytes: 16777216
+  timeout_ms: 3000
+  max_external_calls: 2
+  max_input_bytes: 65536
+  max_output_bytes: 65536
+  max_concurrency: 8
+tests:
+  - "tests/suite.yaml"

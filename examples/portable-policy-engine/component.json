@@ -1,0 +1,98 @@
+{
+  "ir_version": "1.0",
+  "spec_version": 1,
+  "functions": [
+    {
+      "name": "evaluate_access",
+      "export": true,
+      "requirements": ["REQ-POL-01"],
+      "params": [
+        { "name": "role_level", "type": "i32" },
+        { "name": "resource_sensitivity", "type": "i32" },
+        { "name": "mfa_verified", "type": "bool" }
+      ],
+      "returns": "bool",
+      "body": {
+        "op": "and",
+        "left": {
+          "op": "gte_s",
+          "left": { "op": "param", "name": "role_level" },
+          "right": { "op": "param", "name": "resource_sensitivity" }
+        },
+        "right": {
+          "op": "or",
+          "left": {
+            "op": "lt_s",
+            "left": { "op": "param", "name": "resource_sensitivity" },
+            "right": { "op": "const", "type": "i32", "value": 3 }
+          },
+          "right": { "op": "param", "name": "mfa_verified" }
+        }
+      }
+    },
+    {
+      "name": "risk_score",
+      "export": true,
+      "requirements": ["REQ-POL-02"],
+      "params": [
+        { "name": "failed_attempts", "type": "i32" },
+        { "name": "new_device", "type": "bool" }
+      ],
+      "returns": "i32",
+      "body": {
+        "op": "add",
+        "left": {
+          "op": "if",
+          "condition": {
+            "op": "lt_s",
+            "left": { "op": "param", "name": "failed_attempts" },
+            "right": { "op": "const", "type": "i32", "value": 0 }
+          },
+          "then": { "op": "const", "type": "i32", "value": 0 },
+          "else": {
+            "op": "mul",
+            "left": { "op": "param", "name": "failed_attempts" },
+            "right": { "op": "const", "type": "i32", "value": 15 }
+          }
+        },
+        "right": {
+          "op": "if",
+          "condition": { "op": "param", "name": "new_device" },
+          "then": { "op": "const", "type": "i32", "value": 25 },
+          "else": { "op": "const", "type": "i32", "value": 0 }
+        }
+      }
+    },
+    {
+      "name": "rate_limit_decision",
+      "export": true,
+      "requirements": ["REQ-POL-03"],
+      "params": [
+        { "name": "requests_in_window", "type": "i32" },
+        { "name": "quota_limit", "type": "i32" }
+      ],
+      "returns": "bool",
+      "body": {
+        "op": "and",
+        "left": {
+          "op": "gte_s",
+          "left": { "op": "param", "name": "quota_limit" },
+          "right": { "op": "const", "type": "i32", "value": 1 }
+        },
+        "right": {
+          "op": "and",
+          "left": {
+            "op": "gte_s",
+            "left": { "op": "param", "name": "requests_in_window" },
+            "right": { "op": "const", "type": "i32", "value": 0 }
+          },
+          "right": {
+            "op": "lt_s",
+            "left": { "op": "param", "name": "requests_in_window" },
+            "right": { "op": "param", "name": "quota_limit" }
+          }
+        }
+      }
+    }
+  ]
+}

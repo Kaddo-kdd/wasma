@@ -1,0 +1,53 @@
+suite: business-rules-api
+spec_version: 1
+cases:
+  - id: discount-happy-path-10-pct
+    requirement: REQ-BR-01
+    function: compute-discount
+    args: [10000, 10]
+    expected: 9000
+  - id: discount-boundary-zero-pct
+    requirement: REQ-BR-01
+    function: compute-discount
+    args: [5000, 0]
+    expected: 5000
+  - id: discount-boundary-max-50-pct
+    requirement: REQ-BR-01
+    function: compute-discount
+    args: [2000, 50]
+    expected: 1000
+  - id: discount-rejects-negative-subtotal
+    requirement: REQ-BR-01
+    function: compute-discount
+    args: [-100, 10]
+    expected: -1
+  - id: discount-rejects-tier-above-50
+    requirement: REQ-BR-01
+    function: compute-discount
+    args: [10000, 55]
+    expected: -1
+  - id: tax-happy-path-19-pct
+    requirement: REQ-BR-02
+    function: compute-tax
+    args: [100000, 19]
+    expected: 19000
+  - id: tax-rejects-rate-above-30
+    requirement: REQ-BR-02
+    function: compute-tax
+    args: [100000, 35]
+    expected: -1
+  - id: vip-eligible-at-boundary-5
+    requirement: REQ-BR-03
+    function: is-vip-eligible
+    args: [5, true]
+    expected: true
+  - id: vip-ineligible-when-inactive
+    requirement: REQ-BR-03
+    function: is-vip-eligible
+    args: [10, false]
+    expected: false
+  - id: vip-ineligible-below-5-orders
+    requirement: REQ-BR-03
+    function: is-vip-eligible
+    args: [4, true]
+    expected: false

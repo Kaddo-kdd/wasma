@@ -1,0 +1,117 @@
+{
+  "ir_version": "1.0",
+  "spec_version": 1,
+  "functions": [
+    {
+      "name": "compute_discount",
+      "export": true,
+      "requirements": ["REQ-BR-01"],
+      "params": [
+        { "name": "subtotal_cents", "type": "i32" },
+        { "name": "tier_pct", "type": "i32" }
+      ],
+      "returns": "i32",
+      "body": {
+        "op": "if",
+        "condition": {
+          "op": "or",
+          "left": {
+            "op": "lt_s",
+            "left": { "op": "param", "name": "subtotal_cents" },
+            "right": { "op": "const", "type": "i32", "value": 0 }
+          },
+          "right": {
+            "op": "or",
+            "left": {
+              "op": "lt_s",
+              "left": { "op": "param", "name": "tier_pct" },
+              "right": { "op": "const", "type": "i32", "value": 0 }
+            },
+            "right": {
+              "op": "gte_s",
+              "left": { "op": "param", "name": "tier_pct" },
+              "right": { "op": "const", "type": "i32", "value": 51 }
+            }
+          }
+        },
+        "then": { "op": "const", "type": "i32", "value": -1 },
+        "else": {
+          "op": "sub",
+          "left": { "op": "param", "name": "subtotal_cents" },
+          "right": {
+            "op": "div_s",
+            "left": {
+              "op": "mul",
+              "left": { "op": "param", "name": "subtotal_cents" },
+              "right": { "op": "param", "name": "tier_pct" }
+            },
+            "right": { "op": "const", "type": "i32", "value": 100 }
+          }
+        }
+      }
+    },
+    {
+      "name": "compute_tax",
+      "export": true,
+      "requirements": ["REQ-BR-02"],
+      "params": [
+        { "name": "amount_cents", "type": "i32" },
+        { "name": "rate_pct", "type": "i32" }
+      ],
+      "returns": "i32",
+      "body": {
+        "op": "if",
+        "condition": {
+          "op": "or",
+          "left": {
+            "op": "lt_s",
+            "left": { "op": "param", "name": "amount_cents" },
+            "right": { "op": "const", "type": "i32", "value": 0 }
+          },
+          "right": {
+            "op": "or",
+            "left": {
+              "op": "lt_s",
+              "left": { "op": "param", "name": "rate_pct" },
+              "right": { "op": "const", "type": "i32", "value": 0 }
+            },
+            "right": {
+              "op": "gte_s",
+              "left": { "op": "param", "name": "rate_pct" },
+              "right": { "op": "const", "type": "i32", "value": 31 }
+            }
+          }
+        },
+        "then": { "op": "const", "type": "i32", "value": -1 },
+        "else": {
+          "op": "div_s",
+          "left": {
+            "op": "mul",
+            "left": { "op": "param", "name": "amount_cents" },
+            "right": { "op": "param", "name": "rate_pct" }
+          },
+          "right": { "op": "const", "type": "i32", "value": 100 }
+        }
+      }
+    },
+    {
+      "name": "is_vip_eligible",
+      "export": true,
+      "requirements": ["REQ-BR-03"],
+      "params": [
+        { "name": "completed_orders", "type": "i32" },
+        { "name": "account_active", "type": "bool" }
+      ],
+      "returns": "bool",
+      "body": {
+        "op": "and",
+        "left": {
+          "op": "gte_s",
+          "left": { "op": "param", "name": "completed_orders" },
+          "right": { "op": "const", "type": "i32", "value": 5 }
+        },
+        "right": { "op": "param", "name": "account_active" }
+      }
+    }
+  ]
+}

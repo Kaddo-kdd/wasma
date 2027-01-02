@@ -1,0 +1,263 @@
+{
+  "schema_version": "1.0",
+  "work_item": "WI-042",
+  "generated_at": "2027-01-02T14:53:47.408Z",
+  "environment": {
+    "os": "win32 10.0.26300 (x64)",
+    "cpus": 14,
+    "cpu_model": "Intel(R) Core(TM) Ultra 7 255U",
+    "total_memory_mb": 32246,
+    "node_version": "v26.15.1",
+    "wasma_version": "wasma 0.6.1"
+  },
+  "methodology": {
+    "warmup_requests": 20,
+    "measured_requests_per_rep": 100,
+    "repetitions": 3,
+    "concurrency": 8,
+    "soak_seconds": 5
+  },
+  "results": [
+    {
+      "name": "wasma-function",
+      "status": "measured",
+      "isolation_model": "Per-request ephemeral Wasmtime Store + fuel + linear memory cap + deny-by-default",
+      "artifact_bytes": 647,
+      "cold_start_ms": 70.9,
+      "equivalence_passed": true,
+      "equivalence_checks": [
+        {
+          "endpoint": "POST /discount",
+          "status": 200,
+          "value": 1850,
+          "pass": true
+        }
+      ],
+      "median_throughput_rps": 668.98,
+      "median_p50_ms": 11.205,
+      "median_p95_ms": 16.687,
+      "median_p99_ms": 18.714,
+      "repetitions": [
+        {
+          "requests": 100,
+          "concurrency": 8,
+          "ok": 100,
+          "status_503": 0,
+          "errors": 0,
+          "elapsed_ms": 174.48,
+          "throughput_rps": 573.13,
+          "p50_ms": 13.772,
+          "p95_ms": 16.687,
+          "p99_ms": 20.158
+        },
+        {
+          "requests": 100,
+          "concurrency": 8,
+          "ok": 100,
+          "status_503": 0,
+          "errors": 0,
+          "elapsed_ms": 149.48,
+          "throughput_rps": 668.98,
+          "p50_ms": 11.205,
+          "p95_ms": 16.148,
+          "p99_ms": 18.714
+        },
+        {
+          "requests": 100,
+          "concurrency": 8,
+          "ok": 100,
+          "status_503": 0,
+          "errors": 0,
+          "elapsed_ms": 144.85,
+          "throughput_rps": 690.35,
+          "p50_ms": 10.59,
+          "p95_ms": 17.008,
+          "p99_ms": 17.855
+        }
+      ],
+      "soak": {
+        "duration_s": 5,
+        "concurrency": 4,
+        "ok": 4509,
+        "errors": 0,
+        "throughput_rps": 901.54,
+        "p50_ms": 4.041,
+        "p95_ms": 6.919,
+        "p99_ms": 11.313
+      },
+      "post_load_recovery_ok": true
+    },
+    {
+      "name": "wasma-wasi-http",
+      "status": "measured",
+      "isolation_model": "Per-request ephemeral Wasmtime Store + WASI HTTP P2 ResourceTable + strict SHA-256 + fuel + epoch cancel",
+      "artifact_bytes": 58063,
+      "cold_start_ms": 437.52,
+      "equivalence_passed": true,
+      "equivalence_checks": [
+        {
+          "endpoint": "POST /discount",
+          "status": 200,
+          "value": 1850,
+          "pass": true
+        },
+        {
+          "endpoint": "GET /tax/50000?rate=10",
+          "status": 200,
+          "value": 5000,
+          "pass": true
+        },
+        {
+          "endpoint": "POST /vip",
+          "status": 200,
+          "value": true,
+          "pass": true
+        }
+      ],
+      "median_throughput_rps": 818.18,
+      "median_p50_ms": 9.652,
+      "median_p95_ms": 12.61,
+      "median_p99_ms": 13.019,
+      "repetitions": [
+        {
+          "requests": 100,
+          "concurrency": 8,
+          "ok": 100,
+          "status_503": 0,
+          "errors": 0,
+          "elapsed_ms": 153.82,
+          "throughput_rps": 650.12,
+          "p50_ms": 11.677,
+          "p95_ms": 18.45,
+          "p99_ms": 22.049
+        },
+        {
+          "requests": 100,
+          "concurrency": 8,
+          "ok": 100,
+          "status_503": 0,
+          "errors": 0,
+          "elapsed_ms": 118.91,
+          "throughput_rps": 840.97,
+          "p50_ms": 9.139,
+          "p95_ms": 12.054,
+          "p99_ms": 13.019
+        },
+        {
+          "requests": 100,
+          "concurrency": 8,
+          "ok": 100,
+          "status_503": 0,
+          "errors": 0,
+          "elapsed_ms": 122.22,
+          "throughput_rps": 818.18,
+          "p50_ms": 9.652,
+          "p95_ms": 12.61,
+          "p99_ms": 12.992
+        }
+      ],
+      "soak": {
+        "duration_s": 5,
+        "concurrency": 4,
+        "ok": 4154,
+        "errors": 0,
+        "throughput_rps": 830.49,
+        "p50_ms": 4.538,
+        "p95_ms": 7.405,
+        "p99_ms": 11.757
+      },
+      "post_load_recovery_ok": true
+    },
+    {
+      "name": "node-fastify",
+      "status": "measured",
+      "isolation_model": "Shared V8 isolate (no per-request sandbox, no fuel, no deny-by-default host policy)",
+      "artifact_bytes": 5060,
+      "cold_start_ms": 200.62,
+      "equivalence_passed": true,
+      "equivalence_checks": [
+        {
+          "endpoint": "POST /discount",
+          "status": 200,
+          "value": 1850,
+          "pass": true
+        },
+        {
+          "endpoint": "GET /tax/50000?rate=10",
+          "status": 200,
+          "value": 5000,
+          "pass": true
+        },
+        {
+          "endpoint": "POST /vip",
+          "status": 200,
+          "value": true,
+          "pass": true
+        }
+      ],
+      "median_throughput_rps": 4351.88,
+      "median_p50_ms": 1.548,
+      "median_p95_ms": 3.597,
+      "median_p99_ms": 3.824,
+      "repetitions": [
+        {
+          "requests": 100,
+          "concurrency": 8,
+          "ok": 100,
+          "status_503": 0,
+          "errors": 0,
+          "elapsed_ms": 49.58,
+          "throughput_rps": 2016.82,
+          "p50_ms": 2.501,
+          "p95_ms": 11.683,
+          "p99_ms": 12.434
+        },
+        {
+          "requests": 100,
+          "concurrency": 8,
+          "ok": 100,
+          "status_503": 0,
+          "errors": 0,
+          "elapsed_ms": 22.98,
+          "throughput_rps": 4351.88,
+          "p50_ms": 1.548,
+          "p95_ms": 3.597,
+          "p99_ms": 3.824
+        },
+        {
+          "requests": 100,
+          "concurrency": 8,
+          "ok": 100,
+          "status_503": 0,
+          "errors": 0,
+          "elapsed_ms": 18.6,
+          "throughput_rps": 5377.62,
+          "p50_ms": 1.352,
+          "p95_ms": 2.99,
+          "p99_ms": 3.631
+        }
+      ],
+      "soak": {
+        "duration_s": 5,
+        "concurrency": 4,
+        "ok": 24935,
+        "errors": 0,
+        "throughput_rps": 4986.69,
+        "p50_ms": 0.57,
+        "p95_ms": 1.79,
+        "p99_ms": 6.56
+      },
+      "post_load_recovery_ok": true
+    },
+    {
+      "name": "wasmtime-standalone",
+      "status": "skipped_not_installed",
+      "reason": "wasmtime CLI binary not installed on benchmark host"
+    },
+    {
+      "name": "rust-axum",
+      "status": "skipped_not_built",
+      "reason": "Build with: cargo build --manifest-path benchmarks/cross-runtime/rust-axum/Cargo.toml --release"
+    }
+  ]
+}

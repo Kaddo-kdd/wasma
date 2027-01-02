@@ -1,0 +1,52 @@
+manifest_version: "1.0"
+name: "business-rules-cli"
+version: "0.1.0"
+kind: cli
+entrypoint:
+  component: "app"
+cli:
+  commands:
+    - name: discount
+      description: "Compute net subtotal after tier discount"
+      function: compute_discount
+      args:
+        - name: subtotal
+          kind: positional
+          type: i32
+          required: true
+        - name: tier
+          kind: option
+          type: i32
+          default: "10"
+    - name: tax
+      description: "Compute tax amount for i64 cents"
+      function: compute_tax
+      args:
+        - name: amount
+          kind: positional
+          type: i32
+          required: true
+        - name: rate
+          kind: option
+          type: i32
+          default: "19"
+    - name: vip
+      description: "Evaluate VIP eligibility"
+      function: is_vip_eligible
+      args:
+        - name: orders
+          kind: positional
+          type: i32
+          required: true
+        - name: active
+          kind: option
+          type: bool
+          default: "true"
+components:
+  - name: "app"
+    source: "component.json"
+limits:
+  fuel: 500000
+  max_memory_bytes: 16777216
+tests:
+  - "tests/suite.yaml"

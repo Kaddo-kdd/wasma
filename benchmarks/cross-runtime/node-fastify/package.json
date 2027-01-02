@@ -1,0 +1,12 @@
+{
+  "name": "wasma-bench-node-fastify",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "fastify": "5.2.1"
+  },
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}

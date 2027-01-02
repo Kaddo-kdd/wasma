@@ -1,0 +1,56 @@
+manifest_version: "1.0"
+name: "portable-policy-cli"
+version: "0.1.0"
+kind: cli
+entrypoint:
+  component: "app"
+cli:
+  commands:
+    - name: access
+      description: "Evaluate role/sensitivity/MFA access decision"
+      function: evaluate_access
+      args:
+        - name: role
+          kind: positional
+          type: i32
+          required: true
+        - name: sensitivity
+          kind: positional
+          type: i32
+          required: true
+        - name: mfa
+          kind: option
+          type: bool
+          default: "false"
+    - name: risk
+      description: "Calculate authentication risk score"
+      function: risk_score
+      args:
+        - name: failures
+          kind: positional
+          type: i32
+          required: true
+        - name: new-device
+          kind: option
+          type: bool
+          default: "false"
+    - name: ratelimit
+      description: "Evaluate rate limit window against quota"
+      function: rate_limit_decision
+      args:
+        - name: requests
+          kind: positional
+          type: i32
+          required: true
+        - name: quota
+          kind: option
+          type: i32
+          default: "100"
+components:
+  - name: "app"
+    source: "component.json"
+limits:
+  fuel: 500000
+  max_memory_bytes: 16777216
+tests:
+  - "tests/suite.yaml"

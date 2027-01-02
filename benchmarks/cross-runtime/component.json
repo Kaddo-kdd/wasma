@@ -1,0 +1,59 @@
+{
+  "ir_version": "1.0",
+  "spec_version": 1,
+  "functions": [
+    {
+      "name": "compute_discount",
+      "export": true,
+      "requirements": ["REQ-BENCH-01"],
+      "params": [
+        { "name": "subtotal", "type": "i32" },
+        { "name": "discount", "type": "i32" }
+      ],
+      "returns": "i32",
+      "body": {
+        "op": "sub",
+        "left": { "op": "param", "name": "subtotal" },
+        "right": { "op": "param", "name": "discount" }
+      }
+    },
+    {
+      "name": "compute_tax",
+      "export": true,
+      "requirements": ["REQ-BENCH-02"],
+      "params": [
+        { "name": "amount", "type": "i64" },
+        { "name": "rate_pct", "type": "i64" }
+      ],
+      "returns": "i64",
+      "body": {
+        "op": "div_s",
+        "left": {
+          "op": "mul",
+          "left": { "op": "param", "name": "amount" },
+          "right": { "op": "param", "name": "rate_pct" }
+        },
+        "right": { "op": "const", "type": "i64", "value": 100 }
+      }
+    },
+    {
+      "name": "is_vip_eligible",
+      "export": true,
+      "requirements": ["REQ-BENCH-03"],
+      "params": [
+        { "name": "orders", "type": "i32" },
+        { "name": "active", "type": "bool" }
+      ],
+      "returns": "bool",
+      "body": {
+        "op": "and",
+        "left": {
+          "op": "gte_s",
+          "left": { "op": "param", "name": "orders" },
+          "right": { "op": "const", "type": "i32", "value": 5 }
+        },
+        "right": { "op": "param", "name": "active" }
+      }
+    }
+  ]
+}

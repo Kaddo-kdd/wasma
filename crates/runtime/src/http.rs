@@ -287,6 +287,33 @@ impl OutgoingHttpPolicy {
 
         Ok(())
     }
+
+    /// Validates all DNS-resolved IP addresses against SSRF network boundaries (`WI-033`).
+    ///
+    /// Called immediately after DNS resolution and before establishing a TCP connection
+    /// (mitigating DNS rebinding attacks where a public hostname resolves to a private/metadata IP).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OutgoingHttpError::SsrfBlocked`] if `block_private_networks` is enabled and any
+    /// resolved IP belongs to a blocked private, loopback, link-local, CGNAT, or metadata range.
+    pub fn validate_resolved_ips(
+        &self,
+        host: &str,
+        ips: &[IpAddr],
+    ) -> Result<(), OutgoingHttpError> {
+        if !self.block_private_networks {
+            return Ok(());
+        }
+        for &ip in ips {
+            if is_blocked_ssrf_ip(ip) {
+                return Err(OutgoingHttpError::SsrfBlocked {
+                    host: format!("{host} (resolved to {ip})"),
+                });
+            }
+        }
+        Ok(())
+    }
 }
 
 fn parse_http_url(url: &str) -> Result<(String, String, u16), OutgoingHttpError> {
@@ -352,6 +379,32 @@ fn parse_http_url(url: &str) -> Result<(String, String, u16), OutgoingHttpError>
     Ok((scheme.to_ascii_lowercase(), host, port))
 }
 
+/// Returns `true` when `ip` belongs to a loopback, private RFC1918/ULA, CGNAT (`100.64.0.0/10`),
+/// link-local/cloud-metadata (`169.254.0.0/16`, `fe80::/10`), unspecified, broadcast, or
+/// IPv4-mapped IPv6 private address (`WI-033`).
+#[must_use]
+pub fn is_blocked_ssrf_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => {
+            v4.is_loopback()
+                || v4.is_private()
+                || v4.is_link_local()
+                || v4.is_unspecified()
+                || v4.is_broadcast()
+                || (v4.octets()[0] == 100 && (v4.octets()[1] & 0b1100_0000) == 64)
+        }
+        IpAddr::V6(v6) => {
+            v6.is_loopback()
+                || v6.is_unspecified()
+                || (v6.segments()[0] & 0xfe00) == 0xfc00 // fc00::/7 ULA
+                || (v6.segments()[0] & 0xffc0) == 0xfe80 // fe80::/10 link-local
+                || v6
+                    .to_ipv4_mapped()
+                    .is_some_and(|v4| is_blocked_ssrf_ip(IpAddr::V4(v4)))
+        }
+    }
+}
+
 /// Returns `true` when `host` is a loopback, private RFC1918/ULA, link-local, or cloud metadata
 /// address that must be blocked by SSRF protections.
 #[allow(clippy::case_sensitive_file_extension_comparisons)]
@@ -369,25 +422,7 @@ pub fn is_blocked_ssrf_host(host: &str) -> bool {
     }
 
     if let Ok(ip) = trimmed.parse::<IpAddr>() {
-        return match ip {
-            IpAddr::V4(v4) => {
-                v4.is_loopback()
-                    || v4.is_private()
-                    || v4.is_link_local()
-                    || v4.is_unspecified()
-                    || v4.is_broadcast()
-                    || v4.octets()[0] == 100 && (v4.octets()[1] & 0b1100_0000) == 64 // CGNAT 100.64.0.0/10
-            }
-            IpAddr::V6(v6) => {
-                v6.is_loopback()
-                    || v6.is_unspecified()
-                    || (v6.segments()[0] & 0xfe00) == 0xfc00 // fc00::/7 ULA
-                    || (v6.segments()[0] & 0xffc0) == 0xfe80 // fe80::/10 link-local
-                    || v6.to_ipv4_mapped().is_some_and(|v4| {
-                        v4.is_loopback() || v4.is_private() || v4.is_link_local()
-                    })
-            }
-        };
+        return is_blocked_ssrf_ip(ip);
     }
 
     false

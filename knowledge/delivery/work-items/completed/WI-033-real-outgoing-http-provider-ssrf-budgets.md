@@ -2,7 +2,8 @@
 type: feature
 id: WI-033
 title: Real Outgoing HTTP Provider (wasi:http/outgoing-handler), DNS/Redirect SSRF Guards & External Budgets
-status: ready
+status: completed
+completed_at: '2027-01-01'
 work_type: feature
 priority: P0
 knowledge_level: K3
@@ -47,8 +48,8 @@ ready_at: '2027-01-01'
 
 ## Criterios de aceptación
 
-- [ ] **AC-01:** Un componente WASI realiza una solicitud HTTP saliente autorizada a un servidor HTTP local de prueba controlado y recibe status, headers y body reales.
-- [ ] **AC-02:** Cualquier solicitud sin capacidad concedida (`Requested ∩ Granted`), hacia destino/esquema/puerto/método/header no permitido, o hacia redes privadas/metadatos (directa, vía resolución DNS o vía redirección `301`/`302`/`307`) es rechazada explícitamente antes de establecer conexión no autorizada.
-- [ ] **AC-03:** Los presupuestos externos (máximo de llamadas, conexiones, bytes de cuerpo y timeouts) se aplican independientemente del fuel y cancelan/liberan recursos limpiamente al excederse.
-- [ ] **AC-04:** Existen pruebas positivas y negativas verificando políticas, DNS/redirecciones, timeouts y límites de tamaño contra servidores de prueba locales.
-- [ ] **AC-05:** Las suites offline sustituyen el proveedor real por `MockHttpProvider` sin requerir acceso a Internet ni romper las pruebas existentes de `WI-028`.
+- [x] **AC-01:** Un componente WASI externo (`crates/runtime/tests/fixtures/wasi_http_outbound.wasm`) realiza una solicitud HTTP saliente autorizada contra un servidor HTTP local controlado y recibe status, headers y body reales (`wi033_real_authorized_outbound_http_succeeds_against_local_server`).
+- [x] **AC-02:** Cualquier solicitud sin capacidad concedida (`Requested ∩ Granted`), destino/esquema/puerto/método/header no permitido, o red privada/metadatos (directa, IP resuelta por DNS o redirección `302` hacia `169.254.169.254`) es rechazada explícitamente antes de conectar (`wi033_ssrf_resolved_ips_and_unauthorized_redirects_are_blocked`).
+- [x] **AC-03:** Los presupuestos externos (`max_external_calls`, `max_concurrency`, `max_output_bytes`, `timeout_ms`) se aplican independientemente del fuel y cancelan/liberan recursos limpiamente al excederse (`wi033_enforces_external_call_quota_response_size_and_timeout_budgets`).
+- [x] **AC-04:** Pruebas positivas y negativas contra servidores HTTP locales pasando (`wasi_http_outgoing_test` 4/4, `wasi_http_incoming_test` 4/4, `cargo fmt --check`, `cargo clippy --all-features -- -D warnings`).
+- [x] **AC-05:** `OutgoingHttpBackend::Mock(Arc<MockHttpProvider>)` sustituye el transporte real en el mismo componente WASI sin acceso a red y sin romper `http_platform` (3/3).

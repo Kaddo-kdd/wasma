@@ -84,7 +84,7 @@ pub use http::{
     DEFAULT_MAX_HTTP_BODY_BYTES, HttpAppHost, HttpMethod, HttpRequest, HttpResponse, HttpRoute,
     HttpRouter, HttpTestCase, HttpTestCaseOutcome, MockHttpProvider, OutgoingHttpError,
     OutgoingHttpPolicy, WASI_HTTP_INCOMING_HANDLER_0_2_0, WASI_HTTP_OUTGOING_HANDLER_0_2_0,
-    WASI_HTTP_TYPES_0_2_0, is_blocked_ssrf_host, run_http_test_suite,
+    WASI_HTTP_TYPES_0_2_0, is_blocked_ssrf_host, is_blocked_ssrf_ip, run_http_test_suite,
 };
 pub use inspect::{
     ArtifactType, ComponentInspection, ExportDescriptor, FunctionSignature,
@@ -109,6 +109,6 @@ pub use wasi::{
 #[cfg(feature = "wasi-http")]
 pub use wasi_http::{
     DEFAULT_FUEL_YIELD_INTERVAL, DEFAULT_WASI_HTTP_FUEL, DEFAULT_WASI_HTTP_TIMEOUT_MS,
-    WasiHttpHost, is_wasi_http_component,
+    OutgoingHttpBackend, WasiHttpHost, is_wasi_http_component,
 };
 pub use wasmtime::component::Val;

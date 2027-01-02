@@ -12,24 +12,32 @@
 //!   `StoreLimits` (linear memory & tables), request/response body size caps, and wall-clock timeout.
 
 use std::collections::BTreeMap;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use bytes::Bytes;
 use http_body_util::combinators::BoxBody;
 use http_body_util::{BodyExt, Full};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
 use wasmtime::component::{Component as WtComponent, Linker, ResourceTable};
 use wasmtime::{Config, Engine as WtEngine, Store, StoreLimits, StoreLimitsBuilder};
 use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiImpl, WasiView};
 use wasmtime_wasi_http::bindings::ProxyPre;
 use wasmtime_wasi_http::bindings::http::types::{ErrorCode, Scheme};
-use wasmtime_wasi_http::types::{HostFutureIncomingResponse, OutgoingRequestConfig};
+use wasmtime_wasi_http::body::HyperIncomingBody;
+use wasmtime_wasi_http::types::{
+    HostFutureIncomingResponse, IncomingResponse, OutgoingRequestConfig,
+};
 use wasmtime_wasi_http::{WasiHttpCtx, WasiHttpImpl, WasiHttpView};
 
+use crate::capabilities::{CapabilityBudget, CapabilityProvider, CapabilityRequest};
 use crate::error::RuntimeError;
 use crate::http::{
-    DEFAULT_MAX_HTTP_BODY_BYTES, HttpMethod, HttpRequest, HttpResponse,
-    WASI_HTTP_OUTGOING_HANDLER_0_2_0,
+    DEFAULT_MAX_HTTP_BODY_BYTES, HttpMethod, HttpRequest, HttpResponse, MockHttpProvider,
+    OutgoingHttpError, OutgoingHttpPolicy, WASI_HTTP_OUTGOING_HANDLER_0_2_0,
 };
 use crate::inspect::ComponentInspection;
 use crate::limits::ExecutionLimits;
@@ -57,15 +65,65 @@ pub fn is_wasi_http_component(inspection: &ComponentInspection) -> bool {
             .any(|f| f.full_name.starts_with("wasi:http/incoming-handler@0.2"))
 }
 
+/// Pluggable outgoing HTTP transport backend for `wasi:http/outgoing-handler@0.2.x` (`WI-033`).
+#[derive(Clone, Default)]
+pub enum OutgoingHttpBackend {
+    /// Deny all outgoing HTTP requests (default).
+    #[default]
+    Denied,
+    /// Real HTTP/1.1 transport governed by [`OutgoingHttpPolicy`] (DNS SSRF & redirect guards)
+    /// and [`CapabilityBudget`] (call quotas, concurrent connections, payload sizes, timeouts).
+    Real {
+        policy: OutgoingHttpPolicy,
+        budget: CapabilityBudget,
+    },
+    /// Deterministic offline [`MockHttpProvider`] (zero network sockets).
+    Mock(Arc<MockHttpProvider>),
+}
+
+struct OutgoingConnGuard {
+    counter: Arc<AtomicUsize>,
+}
+
+impl Drop for OutgoingConnGuard {
+    fn drop(&mut self) {
+        self.counter.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+fn try_acquire_conn(counter: &Arc<AtomicUsize>, limit: usize) -> Option<OutgoingConnGuard> {
+    loop {
+        let cur = counter.load(Ordering::SeqCst);
+        if cur >= limit {
+            return None;
+        }
+        if counter
+            .compare_exchange(cur, cur + 1, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+        {
+            return Some(OutgoingConnGuard {
+                counter: Arc::clone(counter),
+            });
+        }
+    }
+}
+
 struct WasiHttpRequestState {
     wasi: WasiCtx,
     http: WasiHttpCtx,
     table: ResourceTable,
     limits: StoreLimits,
+    outgoing: OutgoingHttpBackend,
+    outgoing_calls: Arc<AtomicU32>,
+    outgoing_active_conns: Arc<AtomicUsize>,
 }
 
 impl WasiHttpRequestState {
-    fn new_ephemeral(limits: &ExecutionLimits) -> Self {
+    fn new_ephemeral(
+        limits: &ExecutionLimits,
+        outgoing: OutgoingHttpBackend,
+        outgoing_active_conns: Arc<AtomicUsize>,
+    ) -> Self {
         let mut lb = StoreLimitsBuilder::new();
         if let Some(inst) = limits.instance_limits {
             lb = lb
@@ -78,6 +136,9 @@ impl WasiHttpRequestState {
             http: WasiHttpCtx::new(),
             table: ResourceTable::new(),
             limits: lb.build(),
+            outgoing,
+            outgoing_calls: Arc::new(AtomicU32::new(0)),
+            outgoing_active_conns,
         }
     }
 }
@@ -101,14 +162,41 @@ impl WasiHttpView for WasiHttpRequestState {
         &mut self.table
     }
 
-    /// Deny-by-default outbound HTTP override (`WI-032`). Real authorized outbound transport
-    /// with DNS/SSRF/redirect enforcement is wired in `WI-033`.
+    /// Outgoing HTTP interceptor (`WI-033`): enforces `OutgoingHttpPolicy` (allowlists, DNS-resolved
+    /// IP SSRF checks, redirect guards) and `CapabilityBudget` (or delegates to offline
+    /// `MockHttpProvider`). Denied by default.
     fn send_request(
         &mut self,
-        _request: http::Request<wasmtime_wasi_http::body::HyperOutgoingBody>,
-        _config: OutgoingRequestConfig,
+        request: http::Request<wasmtime_wasi_http::body::HyperOutgoingBody>,
+        config: OutgoingRequestConfig,
     ) -> wasmtime_wasi_http::HttpResult<HostFutureIncomingResponse> {
-        Err(ErrorCode::HttpRequestDenied.into())
+        let backend = self.outgoing.clone();
+        let calls = Arc::clone(&self.outgoing_calls);
+        let active_conns = Arc::clone(&self.outgoing_active_conns);
+
+        match backend {
+            OutgoingHttpBackend::Denied => Err(ErrorCode::HttpRequestDenied.into()),
+            OutgoingHttpBackend::Mock(provider) => {
+                let handle = wasmtime_wasi::runtime::spawn(async move {
+                    Ok(execute_mock_outgoing(&provider, request, config).await)
+                });
+                Ok(HostFutureIncomingResponse::pending(handle))
+            }
+            OutgoingHttpBackend::Real { policy, budget } => {
+                let handle = wasmtime_wasi::runtime::spawn(async move {
+                    Ok(execute_real_outgoing(
+                        &policy,
+                        &budget,
+                        &calls,
+                        &active_conns,
+                        request,
+                        config,
+                    )
+                    .await)
+                });
+                Ok(HostFutureIncomingResponse::pending(handle))
+            }
+        }
     }
 }
 
@@ -132,6 +220,8 @@ pub struct WasiHttpHost {
     pre: Arc<ProxyPre<WasiHttpRequestState>>,
     rt: tokio::runtime::Runtime,
     limits: ExecutionLimits,
+    outgoing: OutgoingHttpBackend,
+    outgoing_active_conns: Arc<AtomicUsize>,
     max_request_bytes: usize,
     max_response_bytes: usize,
     timeout: Duration,
@@ -139,11 +229,7 @@ pub struct WasiHttpHost {
 
 impl WasiHttpHost {
     /// Compiles and pre-instantiates a `wasi:http/incoming-handler@0.2.x` component under
-    /// strict selective linking governed by `policy`.
-    ///
-    /// Any component importing unauthorized interfaces (e.g., `wasi:filesystem/*`,
-    /// `wasi:sockets/*`, or `wasi:http/outgoing-handler` without explicit grant) is rejected
-    /// before handling any request.
+    /// strict selective linking governed by `policy` (outgoing HTTP denied by default).
     ///
     /// # Errors
     ///
@@ -152,6 +238,33 @@ impl WasiHttpHost {
     pub fn from_bytes(
         bytes: &[u8],
         policy: &HostPolicy,
+        limits: ExecutionLimits,
+        max_request_bytes: usize,
+        max_response_bytes: usize,
+        timeout_ms: u64,
+    ) -> Result<Self, RuntimeError> {
+        Self::from_bytes_with_outgoing(
+            bytes,
+            policy,
+            OutgoingHttpBackend::Denied,
+            limits,
+            max_request_bytes,
+            max_response_bytes,
+            timeout_ms,
+        )
+    }
+
+    /// Compiles and pre-instantiates a `wasi:http/incoming-handler@0.2.x` component with an
+    /// explicit pluggable [`OutgoingHttpBackend`] (`Denied`, `Real`, or `Mock`) (`WI-033`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RuntimeError`] if the component fails to compile, violates policy, or does
+    /// not export `wasi:http/incoming-handler@0.2.x`.
+    pub fn from_bytes_with_outgoing(
+        bytes: &[u8],
+        policy: &HostPolicy,
+        outgoing: OutgoingHttpBackend,
         limits: ExecutionLimits,
         max_request_bytes: usize,
         max_response_bytes: usize,
@@ -192,6 +305,8 @@ impl WasiHttpHost {
             pre: Arc::new(pre),
             rt,
             limits,
+            outgoing,
+            outgoing_active_conns: Arc::new(AtomicUsize::new(0)),
             max_request_bytes: max_request_bytes.min(DEFAULT_MAX_HTTP_BODY_BYTES),
             max_response_bytes: max_response_bytes.min(DEFAULT_MAX_HTTP_BODY_BYTES),
             timeout: Duration::from_millis(timeout_ms.max(100)),
@@ -237,7 +352,11 @@ impl WasiHttpHost {
         let fuel_budget = self.limits.fuel_budget.unwrap_or(DEFAULT_WASI_HTTP_FUEL);
         let mut store = Store::new(
             self.pre.engine(),
-            WasiHttpRequestState::new_ephemeral(&self.limits),
+            WasiHttpRequestState::new_ephemeral(
+                &self.limits,
+                self.outgoing.clone(),
+                Arc::clone(&self.outgoing_active_conns),
+            ),
         );
         store.limiter(|s| &mut s.limits);
         if let Err(err) = store.set_fuel(fuel_budget) {
@@ -466,4 +585,370 @@ fn build_hyper_request<E: 'static>(
     builder
         .body(body)
         .map_err(|e| format!("invalid HTTP request metadata: {e}"))
+}
+
+fn map_outgoing_err(err: &OutgoingHttpError) -> ErrorCode {
+    match err {
+        OutgoingHttpError::SsrfBlocked { .. } => ErrorCode::DestinationIpProhibited,
+        OutgoingHttpError::DestinationDenied { .. }
+        | OutgoingHttpError::SchemeDenied { .. }
+        | OutgoingHttpError::MethodDenied { .. }
+        | OutgoingHttpError::HeaderDenied { .. } => ErrorCode::HttpRequestDenied,
+        OutgoingHttpError::InvalidUrl { .. } => ErrorCode::HttpRequestUriInvalid,
+        OutgoingHttpError::PayloadLimitExceeded { actual_bytes, .. } => {
+            ErrorCode::HttpResponseBodySize(Some(*actual_bytes as u64))
+        }
+    }
+}
+
+fn extract_method_and_url(
+    request: &http::Request<wasmtime_wasi_http::body::HyperOutgoingBody>,
+    use_tls: bool,
+) -> Result<(HttpMethod, String, BTreeMap<String, String>), ErrorCode> {
+    let method =
+        HttpMethod::parse(request.method().as_str()).ok_or(ErrorCode::HttpRequestMethodInvalid)?;
+
+    let uri = request.uri();
+    let scheme = uri
+        .scheme_str()
+        .unwrap_or(if use_tls { "https" } else { "http" });
+    let authority = uri
+        .authority()
+        .map(http::uri::Authority::as_str)
+        .or_else(|| request.headers().get("host").and_then(|v| v.to_str().ok()))
+        .ok_or(ErrorCode::HttpRequestUriInvalid)?;
+    let path_and_query = uri.path_and_query().map_or("/", |pq| pq.as_str());
+    let full_url = format!("{scheme}://{authority}{path_and_query}");
+
+    let mut headers = BTreeMap::new();
+    for (k, v) in request.headers() {
+        if let Ok(val) = v.to_str() {
+            headers.insert(k.as_str().to_string(), val.to_string());
+        }
+    }
+
+    Ok((method, full_url, headers))
+}
+
+fn build_incoming_response(
+    resp: &HttpResponse,
+    between_bytes_timeout: Duration,
+) -> Result<IncomingResponse, ErrorCode> {
+    let mut builder = http::Response::builder().status(resp.status);
+    for (k, v) in &resp.headers {
+        builder = builder.header(k.as_str(), v.as_str());
+    }
+    let body: HyperIncomingBody = Full::new(Bytes::from(resp.body.clone()))
+        .map_err(|never| match never {})
+        .boxed();
+    let http_resp = builder
+        .body(body)
+        .map_err(|_| ErrorCode::InternalError(Some("invalid response headers".to_string())))?;
+    Ok(IncomingResponse {
+        resp: http_resp,
+        worker: None,
+        between_bytes_timeout,
+    })
+}
+
+async fn execute_mock_outgoing(
+    provider: &MockHttpProvider,
+    request: http::Request<wasmtime_wasi_http::body::HyperOutgoingBody>,
+    config: OutgoingRequestConfig,
+) -> Result<IncomingResponse, ErrorCode> {
+    let (method, url, headers) = extract_method_and_url(&request, config.use_tls)?;
+    let collected = request
+        .into_body()
+        .collect()
+        .await
+        .map_err(|_| ErrorCode::HttpRequestDenied)?;
+    let body = collected.to_bytes().to_vec();
+
+    let payload = serde_json::to_vec(&HttpRequest {
+        method,
+        path: url,
+        headers,
+        body,
+    })
+    .map_err(|_| ErrorCode::InternalError(Some("serialize mock http request".to_string())))?;
+
+    let cap_req = CapabilityRequest::new(WASI_HTTP_OUTGOING_HANDLER_0_2_0, "handle", payload);
+    match provider.invoke(&cap_req) {
+        Ok(cap_resp) => {
+            let resp: HttpResponse = serde_json::from_slice(&cap_resp.payload)
+                .map_err(|_| ErrorCode::InternalError(Some("decode mock response".to_string())))?;
+            build_incoming_response(&resp, config.between_bytes_timeout)
+        }
+        Err(err) => Err(ErrorCode::InternalError(Some(err.to_string()))),
+    }
+}
+
+#[allow(clippy::too_many_lines)]
+async fn execute_real_outgoing(
+    policy: &OutgoingHttpPolicy,
+    budget: &CapabilityBudget,
+    calls_counter: &Arc<AtomicU32>,
+    active_conns: &Arc<AtomicUsize>,
+    request: http::Request<wasmtime_wasi_http::body::HyperOutgoingBody>,
+    config: OutgoingRequestConfig,
+) -> Result<IncomingResponse, ErrorCode> {
+    let (mut method, mut current_url, headers) = extract_method_and_url(&request, config.use_tls)?;
+    let collected = request
+        .into_body()
+        .collect()
+        .await
+        .map_err(|_| ErrorCode::HttpRequestDenied)?;
+    let req_body = collected.to_bytes().to_vec();
+
+    if req_body.len() > budget.max_input_bytes {
+        return Err(ErrorCode::HttpRequestBodySize(Some(req_body.len() as u64)));
+    }
+
+    let max_resp_bytes = policy.max_response_bytes.min(budget.max_output_bytes);
+    let effective_timeout_ms = policy.timeout_ms.min(budget.timeout_ms).max(50);
+    let total_timeout = Duration::from_millis(effective_timeout_ms);
+
+    let max_conns = (budget.max_concurrency as usize).max(1);
+    let _conn_guard =
+        try_acquire_conn(active_conns, max_conns).ok_or(ErrorCode::ConnectionLimitReached)?;
+
+    let mut redirects_followed: u8 = 0;
+
+    let work = async {
+        loop {
+            // 1. Charge external call budget (independent of guest fuel).
+            let call_num = calls_counter.fetch_add(1, Ordering::SeqCst) + 1;
+            if call_num > budget.max_external_calls {
+                return Err(ErrorCode::HttpRequestDenied);
+            }
+
+            // 2. Syntactic policy check (scheme, host allowlist, port, method, headers, static SSRF).
+            policy
+                .authorize_request(method, &current_url, &headers)
+                .map_err(|e| map_outgoing_err(&e))?;
+
+            let (scheme, host, port, path_and_query) = parse_target_parts(&current_url)?;
+            if scheme != "http" {
+                // Plain HTTP/1.1 socket transport; HTTPS requires TLS connector (deferred if needed).
+                return Err(ErrorCode::TlsProtocolError);
+            }
+
+            // 3. DNS resolution + resolved-IP SSRF guard (mitigates DNS rebinding).
+            let addrs: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), port))
+                .await
+                .map_err(|_| {
+                    ErrorCode::DnsError(
+                        wasmtime_wasi_http::bindings::http::types::DnsErrorPayload {
+                            rcode: Some("NXDOMAIN".to_string()),
+                            info_code: None,
+                        },
+                    )
+                })?
+                .collect();
+            if addrs.is_empty() {
+                return Err(ErrorCode::DestinationNotFound);
+            }
+            let ips: Vec<IpAddr> = addrs.iter().map(SocketAddr::ip).collect();
+            policy
+                .validate_resolved_ips(&host, &ips)
+                .map_err(|e| map_outgoing_err(&e))?;
+
+            // 4. Dial the exact validated SocketAddr (no second DNS lookup).
+            let validated_addr = addrs[0];
+            let resp = send_http1_over_tcp(
+                validated_addr,
+                &host,
+                port,
+                method,
+                &path_and_query,
+                &headers,
+                &req_body,
+                max_resp_bytes,
+            )
+            .await?;
+
+            // 5. Handle HTTP redirects under the exact same policy + max_redirects cap.
+            if matches!(resp.status, 301 | 302 | 303 | 307 | 308) {
+                if let Some(location) = resp.headers.get("location") {
+                    if redirects_followed >= policy.max_redirects {
+                        return Err(ErrorCode::HttpRequestDenied);
+                    }
+                    redirects_followed += 1;
+                    current_url = resolve_redirect_url(&scheme, &host, port, location)?;
+                    if resp.status == 303 {
+                        method = HttpMethod::Get;
+                    }
+                    continue;
+                }
+            }
+
+            return build_incoming_response(&resp, config.between_bytes_timeout);
+        }
+    };
+
+    tokio::time::timeout(total_timeout, work)
+        .await
+        .map_err(|_| ErrorCode::ConnectionTimeout)?
+}
+
+fn parse_target_parts(url: &str) -> Result<(String, String, u16, String), ErrorCode> {
+    let (scheme, rest) = url
+        .split_once("://")
+        .ok_or(ErrorCode::HttpRequestUriInvalid)?;
+    let (authority, path_tail) = match rest.find('/') {
+        Some(idx) => (&rest[..idx], &rest[idx..]),
+        None => (rest, "/"),
+    };
+    let default_port = if scheme.eq_ignore_ascii_case("https") {
+        443
+    } else {
+        80
+    };
+    let (host, port) = if let Some(bracketed) = authority.strip_prefix('[') {
+        let (ipv6, tail) = bracketed
+            .split_once(']')
+            .ok_or(ErrorCode::HttpRequestUriInvalid)?;
+        let port = if let Some(p) = tail.strip_prefix(':') {
+            p.parse::<u16>()
+                .map_err(|_| ErrorCode::HttpRequestUriInvalid)?
+        } else {
+            default_port
+        };
+        (ipv6.to_string(), port)
+    } else if let Some((h, p)) = authority.rsplit_once(':') {
+        let port = p
+            .parse::<u16>()
+            .map_err(|_| ErrorCode::HttpRequestUriInvalid)?;
+        (h.to_string(), port)
+    } else {
+        (authority.to_string(), default_port)
+    };
+    Ok((
+        scheme.to_ascii_lowercase(),
+        host,
+        port,
+        path_tail.to_string(),
+    ))
+}
+
+fn resolve_redirect_url(
+    scheme: &str,
+    host: &str,
+    port: u16,
+    location: &str,
+) -> Result<String, ErrorCode> {
+    let trimmed = location.trim();
+    if trimmed.contains("://") {
+        Ok(trimmed.to_string())
+    } else if trimmed.starts_with('/') {
+        Ok(format!("{scheme}://{host}:{port}{trimmed}"))
+    } else {
+        Err(ErrorCode::HttpRequestUriInvalid)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn send_http1_over_tcp(
+    addr: SocketAddr,
+    host: &str,
+    port: u16,
+    method: HttpMethod,
+    path_and_query: &str,
+    headers: &BTreeMap<String, String>,
+    body: &[u8],
+    max_response_bytes: usize,
+) -> Result<HttpResponse, ErrorCode> {
+    let mut stream = TcpStream::connect(addr)
+        .await
+        .map_err(|_| ErrorCode::ConnectionRefused)?;
+
+    let mut wire = format!(
+        "{} {} HTTP/1.1\r\nHost: {}:{}\r\nConnection: close\r\nContent-Length: {}\r\n",
+        method.as_str(),
+        path_and_query,
+        host,
+        port,
+        body.len()
+    );
+    for (k, v) in headers {
+        if k.eq_ignore_ascii_case("host")
+            || k.eq_ignore_ascii_case("connection")
+            || k.eq_ignore_ascii_case("content-length")
+        {
+            continue;
+        }
+        wire.push_str(k);
+        wire.push_str(": ");
+        wire.push_str(v);
+        wire.push_str("\r\n");
+    }
+    wire.push_str("\r\n");
+
+    stream
+        .write_all(wire.as_bytes())
+        .await
+        .map_err(|_| ErrorCode::ConnectionWriteTimeout)?;
+    if !body.is_empty() {
+        stream
+            .write_all(body)
+            .await
+            .map_err(|_| ErrorCode::ConnectionWriteTimeout)?;
+    }
+    stream
+        .flush()
+        .await
+        .map_err(|_| ErrorCode::ConnectionWriteTimeout)?;
+
+    // Read response bounded to headers (16 KiB) + max_response_bytes + 1 sentinel byte.
+    let read_cap = max_response_bytes.saturating_add(16 * 1024 + 1);
+    let mut raw = Vec::new();
+    let mut buf = [0u8; 4096];
+    loop {
+        let n = stream
+            .read(&mut buf)
+            .await
+            .map_err(|_| ErrorCode::ConnectionReadTimeout)?;
+        if n == 0 {
+            break;
+        }
+        raw.extend_from_slice(&buf[..n]);
+        if raw.len() > read_cap {
+            return Err(ErrorCode::HttpResponseBodySize(Some(raw.len() as u64)));
+        }
+    }
+
+    let header_end = raw
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .ok_or(ErrorCode::HttpProtocolError)?;
+    let head_str =
+        std::str::from_utf8(&raw[..header_end]).map_err(|_| ErrorCode::HttpProtocolError)?;
+    let body_bytes = raw[header_end + 4..].to_vec();
+    if body_bytes.len() > max_response_bytes {
+        return Err(ErrorCode::HttpResponseBodySize(Some(
+            body_bytes.len() as u64
+        )));
+    }
+
+    let mut lines = head_str.lines();
+    let status_line = lines.next().ok_or(ErrorCode::HttpProtocolError)?;
+    let status: u16 = status_line
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .ok_or(ErrorCode::HttpProtocolError)?;
+
+    let mut resp_headers = BTreeMap::new();
+    for line in lines {
+        if let Some((k, v)) = line.split_once(':') {
+            resp_headers.insert(k.trim().to_ascii_lowercase(), v.trim().to_string());
+        }
+    }
+
+    Ok(HttpResponse {
+        status,
+        headers: resp_headers,
+        body: body_bytes,
+        fuel_consumed: None,
+    })
 }

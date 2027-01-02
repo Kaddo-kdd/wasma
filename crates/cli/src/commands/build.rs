@@ -703,8 +703,18 @@ fn build_application_manifest(
                     .as_ref()
                     .map_or(&[][..], |h| h.routes.as_slice());
 
-                let composed = if http_routes.is_empty() {
-                    let Some(fn_name) = manifest.entrypoint.function.as_deref() else {
+                let is_legacy_single_route = http_routes.is_empty()
+                    || (http_routes.len() == 1
+                        && http_routes[0].inputs.is_empty()
+                        && http_routes[0].strict_body.is_none()
+                        && http_routes[0].response.is_none());
+
+                let composed = if is_legacy_single_route {
+                    let Some(fn_name) = http_routes
+                        .first()
+                        .map(|r| r.function.as_str())
+                        .or(manifest.entrypoint.function.as_deref())
+                    else {
                         return emit_error(
                             format,
                             "http.mode 'wasi-http' requires either entrypoint.function or at least one route in http.routes",

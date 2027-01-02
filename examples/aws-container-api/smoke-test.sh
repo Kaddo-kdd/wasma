@@ -41,7 +41,7 @@ echo "${RESP}" | grep -q '1995'
 echo "[5/5] Verifying structured JSON logs and graceful SIGTERM shutdown..."
 docker stop -t 5 "${CONTAINER_NAME}" >/dev/null
 LOGS="$(docker logs "${CONTAINER_NAME}" 2>&1)"
-echo "${LOGS}" | grep -q '"event":"startup"'
-echo "${LOGS}" | grep -q '"event":"request"'
+echo "${LOGS}" | grep -q '"event":"server_started"'
+echo "${LOGS}" | grep -q '"path":"/discount"'
 
 echo "PASS: AWS container smoke test succeeded."

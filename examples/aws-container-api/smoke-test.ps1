@@ -45,7 +45,7 @@ try {
     Write-Host "[5/5] Verifying structured JSON logs and graceful SIGTERM shutdown..."
     docker stop -t 5 $containerName | Out-Null
     $logs = (docker logs $containerName 2>&1) -join "`n"
-    if ($logs -notmatch '"event":"startup"' -or $logs -notmatch '"event":"request"') {
+    if ($logs -notmatch '"event":"server_started"' -or $logs -notmatch '"path":"/discount"') {
         throw "Expected structured JSON logs not found:`n$logs"
     }
 

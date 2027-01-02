@@ -2,7 +2,7 @@
 type: spike
 id: WI-035
 title: WASI Application Adapter Generation Design & Experimental IR Extension Assessment
-status: ready
+status: completed
 work_type: spike
 priority: P1
 knowledge_level: K3
@@ -32,6 +32,7 @@ affected_modules:
   - crates/cli
 created_at: '2027-01-01'
 ready_at: '2027-01-01'
+completed_at: '2027-01-01'
 ---
 
 # WI-035 — WASI Application Adapter Generation Design & Experimental IR Extension Assessment
@@ -49,9 +50,9 @@ ready_at: '2027-01-01'
 
 ## Criterios de aceptación
 
-- [ ] **AC-01:** Reporte de diseño/spike publicado en `knowledge/delivery/poc-reports/` comparando alternativas de generación/composición determinista de adaptadores WASI HTTP y CLI.
-- [ ] **AC-02:** Decisión documentada sobre extensiones mínimas del IR (demostrando que `Semantic IR v1.0` permanece intacto y retrocompatible, y sin acoplar HTTP al núcleo semántico).
-- [ ] **AC-03:** Contrato técnico especificado para `WI-036`: perfil HTTP del manifiesto, pipeline `wasma build` de ensamblado de adaptador y actualización de la skill oficial de Wasma.
+- [x] **AC-01:** Reporte de diseño/spike publicado en `knowledge/delivery/poc-reports/` comparando alternativas de generación/composición determinista de adaptadores WASI HTTP y CLI. (`knowledge/delivery/poc-reports/WI-035-wasi-adapter-generation-design.md` — compara Opción A/B/C y `wac`/`wasm-compose`/`wasm-encoder`, seleccionando Opción C).
+- [x] **AC-02:** Decisión documentada sobre extensiones mínimas del IR (demostrando que `Semantic IR v1.0` permanece intacto y retrocompatible, y sin acoplar HTTP al núcleo semántico). (`Semantic IR v1.0` confirmado suficiente con 0 cambios requeridos para `WI-036`/`WI-037`).
+- [x] **AC-03:** Contrato técnico especificado para `WI-036`: perfil HTTP del manifiesto, pipeline `wasma build` de ensamblado de adaptador y actualización de la skill oficial de Wasma. (Sección 4 de `WI-035-wasi-adapter-generation-design.md`).
 
 ## Fuera de alcance
 
